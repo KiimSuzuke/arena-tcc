@@ -94,7 +94,7 @@ builder.Services.AddSingleton<CatalogoCampeoes>();
 // Sincroniza o catálogo de campeões do Data Dragon com o PostgreSQL.
 builder.Services.AddSingleton<SincronizadorCampeoes>();
 
-// Envio de e-mail da recuperação de senha (SMTP opcional, via user-secrets).
+// Envio de e-mails (Brevo/Resend por HTTPS ou SMTP). Ver EnviadorEmail.cs.
 builder.Services.AddSingleton<EnviadorEmail>();
 
 builder.Services.AddScoped<
@@ -283,6 +283,11 @@ app.MapPost("/api/campeonatos", async Task<IResult> (
         return requisicaoInvalida;
     }
 
+    if (await PlataformaEndpoints.ExigirEmailVerificado(context, dataSource, cancellationToken) is IResult semVerificacao)
+    {
+        return semVerificacao;
+    }
+
     var organizadorId = ArenaHttp.UsuarioId(context);
 
     var erros = new Dictionary<string, string[]>();
@@ -423,6 +428,7 @@ app.MapGet("/api/campeonatos/{id:int}", async Task<IResult> (
 app.MapPost("/api/usuarios", async Task<IResult> (
     CriarUsuarioRequest dados,
     IConfiguration configuracao,
+    EnviadorEmail enviadorEmail,
     NpgsqlDataSource dataSource,
     IPasswordHasher<CriarUsuarioRequest> passwordHasher,
     CancellationToken cancellationToken) =>
@@ -528,13 +534,18 @@ app.MapPost("/api/usuarios", async Task<IResult> (
                 : null
         );
 
+        // Código de verificação de e-mail (quando o envio está configurado).
+        var verificacaoEnviada = await PlataformaEndpoints.EnviarCodigo(
+            dataSource, enviadorEmail, (int)resultado!, email, nome, cancellationToken);
+
         // A resposta não inclui a senha nem o hash.
         return Results.Json(
             new
             {
                 id = (int)resultado!,
                 nome,
-                email
+                email,
+                verificacaoEnviada
             },
             statusCode: StatusCodes.Status201Created
         );
@@ -685,8 +696,13 @@ app.MapGet("/api/me", async Task<IResult> (
     context.Response.Headers.CacheControl = "no-store";
 
     const string sql = """
-        SELECT nome, email, foto_png
-        FROM public.usuarios
+        SELECT nome, email, foto_png, email_verificado, administrador, senha_hash,
+               COALESCE((
+                   SELECT jsonb_agg(jsonb_build_object('provedor', l.provedor, 'rotulo', l.rotulo))
+                   FROM public.usuario_logins_externos l
+                   WHERE l.usuario_id = u.id
+               ), '[]'::jsonb)::text
+        FROM public.usuarios u
         WHERE id = $1;
         """;
 
@@ -720,7 +736,11 @@ app.MapGet("/api/me", async Task<IResult> (
         id,
         nome = leitor.GetString(0),
         email = leitor.GetString(1),
-        foto
+        foto,
+        emailVerificado = leitor.GetBoolean(3),
+        administrador = leitor.GetBoolean(4),
+        senhaDefinida = LoginExternoEndpoints.TemSenha(leitor.GetString(5)),
+        logins = System.Text.Json.JsonDocument.Parse(leitor.GetString(6)).RootElement.Clone()
     });
 }).RequireAuthorization();
 
@@ -968,6 +988,11 @@ app.MapPost("/api/equipes", async Task<IResult> (
         out var capitaoId))
     {
         return Results.Unauthorized();
+    }
+
+    if (await PlataformaEndpoints.ExigirEmailVerificado(context, dataSource, cancellationToken) is IResult semVerificacao)
+    {
+        return semVerificacao;
     }
 
     var nome = dados.Nome?.Trim() ?? "";
@@ -1251,6 +1276,14 @@ app.MapearGestaoEquipes();
 app.MapearJogadores();
 app.MapearAdministracao();
 app.MapearRecuperacaoSenha();
+app.MapearPlataforma();
+app.MapearLoginExterno();
+app.MapearAtendimento();
+app.MapearBlog();
+app.MapearTransmissoes();
+app.MapearAcademia();
+app.MapearAnalise();
+app.MapearCoach();
 
 if (servirSite)
 {

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import LoginExterno from "../components/LoginExterno";
 import { Link } from "react-router";
 import { cadastrarUsuario } from "../services/UsuariosService";
 
@@ -62,7 +63,7 @@ export default function Cadastro() {
     setSalvando(true);
 
     try {
-      await cadastrarUsuario({
+      const criada = await cadastrarUsuario({
         nome: nomeLimpo,
         email: email.trim(),
         senha,
@@ -70,7 +71,7 @@ export default function Cadastro() {
 
       setSenha("");
       setConfirmacao("");
-      setContaCriada(true);
+      setContaCriada(criada?.verificacaoEnviada ? "codigo" : true);
     } catch (error) {
       setErro(
         error instanceof TypeError
@@ -94,6 +95,12 @@ export default function Cadastro() {
         <section className="cadastro-sucesso" role="status">
           <h2>Conta criada com sucesso!</h2>
           <p>Seu cadastro foi salvo. Você ainda não está conectado.</p>
+          {contaCriada === "codigo" && (
+            <p>
+              Enviamos um código de confirmação para o seu e-mail. Depois de entrar,
+              digite-o em <strong>Confirmar e-mail</strong>.
+            </p>
+          )}
 
           <Link to="/login" className="botao-primario">
             Entrar na minha conta
@@ -228,6 +235,14 @@ export default function Cadastro() {
               </Link>
             )}
           </div>
+
+          <LoginExterno />
+
+          <p className="login-cadastro">
+            Ao criar a conta você concorda com os{" "}
+            <Link to="/termos">Termos de Uso</Link> e a{" "}
+            <Link to="/privacidade">Política de Privacidade</Link>.
+          </p>
         </form>
       )}
     </main>

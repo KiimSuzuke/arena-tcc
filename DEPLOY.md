@@ -47,7 +47,45 @@ Não é preciso rodar nenhum script: as tabelas são criadas pelo backend.
 | --- | --- |
 | `Arena__Origens` | Outros endereços do site (domínio próprio), separados por vírgula |
 | `Arena__DadosDemonstracao` | `false` para não criar a demonstração |
-| `Email__Host`, `Email__Porta`, `Email__Usuario`, `Email__Senha`, `Email__Remetente` | E-mail de recuperação de senha (SMTP) |
+| `Arena__EmailAtendimento` | Caixa que recebe o Contato e os pedidos de Coach (padrão: pensenumpense@gmail.com) |
+| `Arena__Empresa__RazaoSocial`, `Arena__Empresa__Cnpj`, `Arena__Empresa__Endereco` | Dados da empresa exibidos nos Termos, na Privacidade e no rodapé |
+| `Arena__ExigirEmailVerificado` | `false` para não exigir e-mail confirmado ao criar equipes, campeonatos e pedidos de coaching |
+
+### E-mails (verificação, contato, coach, recuperação de senha)
+
+O plano gratuito do Render **bloqueia SMTP** (portas 25, 465 e 587). Use um
+provedor com API HTTPS:
+
+1. Crie uma conta gratuita no [Brevo](https://www.brevo.com) (300 e-mails/dia).
+2. Em *Senders & IP → Senders*, adicione e confirme o remetente (por exemplo
+   pensenumpense@gmail.com; com domínio próprio, autentique o domínio para
+   evitar a caixa de spam).
+3. Em *SMTP & API → API Keys*, gere uma chave.
+4. No Render → Environment, crie:
+   - `Email__ChaveApi` = a chave do Brevo (começa com `xkeysib-`)
+   - `Email__Remetente` = o remetente confirmado
+5. Salve e faça o deploy. Em Administração → E-mails, use **Enviar e-mail de teste**.
+
+O Resend também funciona (`Email__ChaveApi` começando com `re_`), mas exige domínio próprio.
+
+### Entrar com Google
+
+1. [Google Cloud Console](https://console.cloud.google.com) → crie um projeto →
+   *APIs e serviços → Tela de consentimento OAuth* (externo, nome ARENA, e-mail de suporte).
+2. *Credenciais → Criar credenciais → ID do cliente OAuth → Aplicativo da Web*.
+3. URI de redirecionamento autorizado: `https://arena-tcc.onrender.com/api/auth/google/retorno`
+4. No Render: `Autenticacao__Google__ClientId` e `Autenticacao__Google__ClientSecret`.
+
+### Riot Sign On (RSO)
+
+O RSO só é liberado pela Riot para produtos aprovados:
+
+1. [developer.riotgames.com](https://developer.riotgames.com) → *Register Product* (Production key) descrevendo o ARENA.
+2. Após a aprovação, peça o acesso ao RSO e cadastre o redirect
+   `https://arena-tcc.onrender.com/api/auth/riot/retorno`.
+3. No Render: `Autenticacao__Riot__ClientId` e `Autenticacao__Riot__ClientSecret`.
+
+Sem essas variáveis os botões simplesmente não aparecem.
 
 ## Levar o banco local para a Neon (opcional)
 
@@ -63,6 +101,7 @@ Apague `arena_local.sql` depois: ele contém dados dos usuários.
 
 ## Atualizar depois
 
-Cada push para o GitHub publica uma nova versão automaticamente. Mudanças no
+Depois do push para o GitHub, no Render use **Manual Deploy → Deploy latest commit**
+(ou ative o deploy automático conectando o app do Render ao GitHub). Mudanças no
 banco entram como um novo arquivo em `database/migracoes` (nome em ordem
 alfabética); ele é aplicado uma vez na próxima inicialização.

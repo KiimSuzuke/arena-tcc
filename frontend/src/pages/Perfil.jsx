@@ -15,6 +15,7 @@ import {
   ativarChave,
   excluirConta,
 } from "../services/ContaService";
+import ContasVinculadas from "../components/ContasVinculadas";
 import "./MinhaConta.css";
 
 const perfilInicial = {
@@ -389,6 +390,8 @@ export default function Perfil() {
         </section>
       ) : configuracoes ? (
         <>
+          <ContasVinculadas />
+
           <section className="mc-card">
             <h2><Icone nome="chave" /> Capitão de Time</h2>
             <p>
@@ -656,8 +659,8 @@ export default function Perfil() {
                   maxLength={100}
                 />
                 <p className="mc-ajuda">
-                  Informação do perfil. Não verifica titularidade nem
-                  conecta ao Riot Sign On.
+                  Informação do perfil. Para comprovar a conta, vincule o
+                  Riot Sign On em Configurações (quando disponível).
                 </p>
               </section>
 

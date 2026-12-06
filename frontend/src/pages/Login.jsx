@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import LoginExterno from "../components/LoginExterno";
 import { entrar, consultarSessao } from "../services/AuthService";
 import { useConta } from "../context/ContaContext";
 
 export default function Login() {
   const { setUsuario } = useConta();
   const navigate = useNavigate();
+  const [parametros] = useSearchParams();
+  const erroExterno = parametros.get("erro");
 
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -37,7 +40,7 @@ export default function Login() {
 
       setSenha("");
       setUsuario(usuario);
-      navigate("/campeonatos", { replace: true });
+      navigate("/dashboard", { replace: true });
     } catch (error) {
       setErro(
         error instanceof TypeError
@@ -126,6 +129,10 @@ export default function Login() {
             </Link>
           )}
         </div>
+
+        {erroExterno && <p className="mensagem-erro" role="alert">{erroExterno}</p>}
+
+        <LoginExterno />
 
         <p className="login-cadastro">
           Ainda não tem uma conta?{" "}

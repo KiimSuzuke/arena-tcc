@@ -31,6 +31,13 @@ import Rankings from "./pages/Rankings";
 import Administracao from "./pages/Administracao";
 import PaginaLegal from "./pages/PaginaLegal";
 import { EsqueciSenha, RedefinirSenha } from "./pages/RecuperarSenha";
+import Coach from "./pages/Coach";
+import Blog, { BlogEditor, BlogPost } from "./pages/Blog";
+import Transmissoes from "./pages/Transmissoes";
+import Academia, { CursoAcademia } from "./pages/Academia";
+import Analise from "./pages/Analise";
+import VerificarEmail from "./pages/VerificarEmail";
+import { AvisoVerificacao } from "./components/LoginExterno";
 
 import Cabecalho from "./components/Cabecalho";
 import RodapeArena from "./components/RodapeArena";
@@ -42,12 +49,16 @@ import "./VisualArena.css";
 import "./EstruturaArena.css";
 import "./ServicosContato.css";
 import "./pages/Torneios.css";
+import "./GestaoArena.css";
+import "./LolArena.css";
+import "./PlataformaArena.css";
 
 export default function App() {
   return (
     <BrowserRouter>
       <ContaProvider>
         <Cabecalho />
+        <AvisoVerificacao />
 
         <Routes>
           <Route path="/" element={<Inicio />} />
@@ -59,10 +70,20 @@ export default function App() {
 
           <Route path="/time" element={<TimeArena />} />
 
-          <Route
-            path="/blog"
-            element={<PaginaArena tipo="blog" />}
-          />
+          <Route path="/blog" element={<Blog />} />
+          <Route path="/blog/novo" element={<BlogEditor />} />
+          <Route path="/blog/editar/:id" element={<BlogEditor />} />
+          <Route path="/blog/:slug" element={<BlogPost />} />
+
+          <Route path="/coach" element={<Coach />} />
+          <Route path="/coach/:campeaoId" element={<Coach />} />
+          <Route path="/transmissoes" element={<Transmissoes />} />
+          <Route path="/academia" element={<Academia />} />
+          <Route path="/academia/:slug" element={<CursoAcademia />} />
+          <Route path="/academia/:slug/:aula" element={<CursoAcademia />} />
+          <Route path="/analise" element={<Analise />} />
+          <Route path="/analise/:id" element={<Analise />} />
+          <Route path="/verificar-email" element={<VerificarEmail />} />
 
           <Route path="/servicos" element={<Servicos />} />
 

@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { MarcaArena, linksArena } from "./IdentidadeArena";
+import { consultarPlataforma } from "../services/PlataformaService";
 
 const redes = [
   { nome: "Instagram", sigla: "IG" },
@@ -11,6 +13,15 @@ const redes = [
 ];
 
 export default function RodapeArena() {
+  const [plataforma, setPlataforma] = useState(null);
+
+  useEffect(() => {
+    consultarPlataforma().then(setPlataforma).catch(() => null);
+  }, []);
+
+  const empresa = plataforma?.empresa;
+  const contato = plataforma?.contato;
+
   return (
     <footer className="ar-rodape">
       <div className="ar-rodape-grade">
@@ -62,7 +73,17 @@ export default function RodapeArena() {
             ))}
           </div>
 
-          <p className="ar-redes-aviso">Canais oficiais em breve.</p>
+          {contato?.discord && (
+            <p className="ar-redes-aviso">
+              Discord: <strong>{contato.discord}</strong>
+            </p>
+          )}
+          {contato?.email && (
+            <p className="ar-redes-aviso">
+              <a href={`mailto:${contato.email}`}>{contato.email}</a>
+            </p>
+          )}
+          {contato?.horario && <p className="ar-redes-aviso">{contato.horario}</p>}
 
           <Link to="/privacidade">Política de Privacidade</Link>
           <Link to="/termos">Termos de Uso</Link>
@@ -71,12 +92,14 @@ export default function RodapeArena() {
 
       <div className="ar-rodape-base">
         <p>
-          ARENA é um projeto independente, sem vínculo ou endosso da
-          Riot Games. League of Legends e suas marcas pertencem
-          à Riot Games.
+          ARENA não é endossado pela Riot Games e não reflete as opiniões da
+          Riot Games. League of Legends e suas marcas pertencem à Riot Games, Inc.
         </p>
 
-        <span>© {new Date().getFullYear()} ARENA</span>
+        <span>
+          © {new Date().getFullYear()} {empresa?.razaoSocial || empresa?.nome || "ARENA"}
+          {empresa?.cnpj && <> · CNPJ {empresa.cnpj}</>}
+        </span>
       </div>
     </footer>
   );

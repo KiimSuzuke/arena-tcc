@@ -5,10 +5,6 @@ import { consultarStatusAdmin } from "../services/JogadoresService";
 import { CardsServicos } from "./TimeArena";
 
 const paginas = {
-  blog: {
-    titulo: "Blog",
-    texto: "As notícias e publicações do ARENA aparecerão aqui.",
-  },
   rankings: {
     titulo: "Rankings",
     texto:
@@ -93,6 +89,11 @@ export default function PaginaArena({ tipo }) {
                 <Link to="/campeoes">Biblioteca de campeões ↗</Link>
                 <Link to="/drafts">Drafts ↗</Link>
                 <Link to="/rankings">Rankings ↗</Link>
+                <Link to="/analise">Minha análise ↗</Link>
+                <Link to="/academia">Academia ↗</Link>
+                <Link to="/coach">Coach ↗</Link>
+                <Link to="/transmissoes">Transmissões ↗</Link>
+                {!usuario.emailVerificado && <Link to="/verificar-email">Confirmar e-mail ↗</Link>}
                 <LinkAdministracao />
               </div>
             </>

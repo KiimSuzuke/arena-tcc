@@ -11,6 +11,7 @@ import {
   MarcaArena,
   linksArena,
 } from "./IdentidadeArena";
+import { PainelNotificacoes, useNotificacoes } from "./Notificacoes";
 
 export default function Cabecalho() {
   const {
@@ -30,6 +31,8 @@ export default function Cabecalho() {
   const botaoContaRef = useRef(null);
   const botaoSinoRef = useRef(null);
   const botaoMenuRef = useRef(null);
+
+  const notificacoes = useNotificacoes(usuario);
 
   const location = useLocation();
   const navigate = useNavigate();
@@ -147,31 +150,36 @@ export default function Cabecalho() {
             ref={botaoSinoRef}
             type="button"
             className="ar-botao-icone"
-            aria-label="Notificações"
+            aria-label={
+              notificacoes.naoLidas > 0
+                ? `Notificações: ${notificacoes.naoLidas} não lida(s)`
+                : "Notificações"
+            }
             aria-expanded={painel === "avisos"}
             aria-controls="ar-painel-avisos"
-            onClick={() =>
-              setPainel((atual) => atual === "avisos" ? null : "avisos")
-            }
+            onClick={() => {
+              setPainel((atual) => atual === "avisos" ? null : "avisos");
+              if (painel !== "avisos") notificacoes.atualizar();
+            }}
           >
             <IconeArena nome="sino" />
+            {notificacoes.naoLidas > 0 && (
+              <span className="nt-contador" aria-hidden="true">
+                {notificacoes.naoLidas > 9 ? "9+" : notificacoes.naoLidas}
+              </span>
+            )}
           </button>
 
           <div
             id="ar-painel-avisos"
-            className="ar-dropdown"
+            className="ar-dropdown nt-painel"
             hidden={painel !== "avisos"}
           >
-            <strong>Notificações</strong>
-            <p>
-              O centro de notificações está em desenvolvimento.
-              As candidaturas continuam na página de cada equipe.
-            </p>
-
-            <Link to="/equipes" onClick={() => setPainel(null)}>
-              <IconeArena nome="grupo" />
-              Ver equipes
-            </Link>
+            <PainelNotificacoes
+              usuario={usuario}
+              notificacoes={notificacoes}
+              aoFechar={() => setPainel(null)}
+            />
           </div>
         </div>
 

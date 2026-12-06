@@ -170,6 +170,58 @@ public static class ArenaHttp
         return builder;
     }
 
+    // Filtro para grupos/rotas restritos a administradores.
+    public static TBuilder ApenasAdministradores<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        builder.AddEndpointFilter(async (contexto, proximo) =>
+        {
+            var http = contexto.HttpContext;
+            var banco = http.RequestServices.GetRequiredService<NpgsqlDataSource>();
+
+            if (!await EhAdministrador(banco, UsuarioId(http), http.RequestAborted))
+            {
+                return Erro("Área restrita a administradores.", 403);
+            }
+
+            return await proximo(contexto);
+        });
+
+        return builder;
+    }
+
+    // Texto curto para URL: "Título com Acentos!" -> "titulo-com-acentos".
+    public static string Slug(string texto)
+    {
+        var normalizado = texto.Trim().ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormD);
+        var saida = new System.Text.StringBuilder();
+
+        foreach (var c in normalizado)
+        {
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.NonSpacingMark)
+                continue;
+
+            if (char.IsAsciiLetterOrDigit(c)) saida.Append(c);
+            else if (saida.Length > 0 && saida[^1] != '-') saida.Append('-');
+        }
+
+        var slug = saida.ToString().Trim('-');
+        return slug.Length > 100 ? slug[..100].Trim('-') : slug;
+    }
+
+    // Aceita somente links http(s) absolutos (capas, vídeos).
+    public static string? UrlSegura(string? url)
+    {
+        url = url?.Trim();
+        if (string.IsNullOrEmpty(url)) return null;
+
+        return url.Length <= 500 &&
+               Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+               (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+            ? uri.ToString()
+            : null;
+    }
+
     public static NpgsqlCommand Comando(
         NpgsqlConnection conexao,
         NpgsqlTransaction? transacao,

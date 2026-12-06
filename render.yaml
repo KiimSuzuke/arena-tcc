@@ -16,3 +16,17 @@ services:
       # E-mail da conta que será administradora (crie a conta no site com ele).
       - key: Arena__AdministradorEmail
         sync: false
+      # E-mails por API HTTPS (Brevo/Resend). Ver DEPLOY.md.
+      - key: Email__ChaveApi
+        sync: false
+      - key: Email__Remetente
+        sync: false
+      # Login com Google e Riot Sign On (opcionais).
+      - key: Autenticacao__Google__ClientId
+        sync: false
+      - key: Autenticacao__Google__ClientSecret
+        sync: false
+      - key: Autenticacao__Riot__ClientId
+        sync: false
+      - key: Autenticacao__Riot__ClientSecret
+        sync: false

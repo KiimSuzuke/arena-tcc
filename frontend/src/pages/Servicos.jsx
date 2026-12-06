@@ -20,40 +20,43 @@ const servicos = [
     titulo: "Análise de Desempenho",
     icone: "grafico",
     descricao:
-      "Uma ferramenta planejada para acompanhar sua evolução e ajudar você a entender os pontos fortes do seu jogo.",
+      "Acompanhe sua evolução partida a partida e entenda os pontos fortes do seu jogo com dados reais dos campeonatos.",
     recursos: [
-      "Estatísticas individuais",
-      "Histórico de evolução",
-      "Indicadores de desempenho",
-      "Visão geral do jogador",
+      "KDA, vitórias e tendência",
+      "Desempenho por campeão",
+      "Comparação com a média da posição",
+      "Meta de picks e bans dos Drafts",
     ],
-    planejado: true,
+    destino: "/analise",
+    acao: "Ver minha análise",
   },
   {
     titulo: "Coaching Personalizado",
     icone: "controle",
     descricao:
-      "Uma proposta de acompanhamento para jogadores que desejam estudar suas partidas e desenvolver novas habilidades.",
+      "Coaching de Mid Lane com foco em Katarina: guias de confronto contra cada campeão e sessões individuais com o coach.",
     recursos: [
+      "Guias de matchup",
       "Revisão de partidas",
-      "Orientações individuais",
       "Plano de evolução",
-      "Estudo de campeões",
+      "Agendamento online",
     ],
-    planejado: true,
+    destino: "/coach",
+    acao: "Conhecer o coach",
   },
   {
     titulo: "Transmissões ao Vivo",
     icone: "tv",
     descricao:
-      "Um espaço planejado para reunir as transmissões das competições e aproximar a comunidade de cada disputa.",
+      "As transmissões das competições e as lives do coach reunidas no ARENA, com agenda e reprises.",
     recursos: [
       "Partidas ao vivo",
       "Cobertura de torneios",
       "Melhores momentos",
       "Agenda de transmissões",
     ],
-    planejado: true,
+    destino: "/transmissoes",
+    acao: "Assistir",
   },
   {
     titulo: "Suporte a Times",
@@ -73,14 +76,15 @@ const servicos = [
     titulo: "Academia ARENA",
     icone: "academia",
     descricao:
-      "Uma iniciativa planejada para reunir conteúdos de aprendizado e ajudar jogadores a evoluir de maneira organizada.",
+      "Cursos gratuitos para evoluir de maneira organizada, com aulas curtas e progresso salvo na sua conta.",
     recursos: [
       "Fundamentos do jogo",
-      "Trabalho em equipe",
+      "Mid Lane essencial",
       "Mentalidade competitiva",
-      "Conteúdo educativo",
+      "Progresso por aula",
     ],
-    planejado: true,
+    destino: "/academia",
+    acao: "Começar a estudar",
   },
 ];
 

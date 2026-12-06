@@ -49,12 +49,15 @@ public static class ContatoEndpoints
                 ContatoRequest dados,
                 HttpContext context,
                 NpgsqlDataSource banco,
+                EnviadorEmail enviador,
                 ILogger<ContatoRequest> logger,
                 CancellationToken cancellationToken) =>
             {
                 context.Response.Headers.CacheControl = "no-store";
 
-                if (context.Request.Headers["X-Arena-Request"] != "1")
+                if (
+                    context.Request.Headers["X-Arena-Request"] != "1" ||
+                    !ArenaHttp.OrigemPermitida(context.Request.Headers.Origin.ToString()))
                 {
                     return Results.StatusCode(
                         StatusCodes.Status403Forbidden);
@@ -114,11 +117,15 @@ public static class ContatoEndpoints
                     await using var comando = banco.CreateCommand(
                         """
                         INSERT INTO mensagens_contato
-                            (protocolo, nome, email, assunto, mensagem)
+                            (protocolo, nome, email, assunto, mensagem, usuario_id)
                         VALUES
-                            (@protocolo, @nome, @email, @assunto, @mensagem);
+                            (@protocolo, @nome, @email, @assunto, @mensagem, @usuario);
                         """
                     );
+
+                    var usuarioId = ArenaHttp.UsuarioId(context);
+                    comando.Parameters.AddWithValue(
+                        "usuario", usuarioId > 0 ? (object)usuarioId : DBNull.Value);
 
                     comando.Parameters.AddWithValue(
                         "protocolo", protocolo);
@@ -145,6 +152,49 @@ public static class ContatoEndpoints
                             StatusCodes.Status503ServiceUnavailable
                     );
                 }
+
+                // Encaminha para a caixa do atendimento (responder = remetente)
+                // e confirma o recebimento para quem escreveu.
+                var curto = protocolo.ToString()[..8].ToUpperInvariant();
+                var encaminhada = false;
+
+                if (enviador.Atendimento is string caixa)
+                {
+                    encaminhada = await enviador.TentarEnviar(
+                        caixa,
+                        $"[ARENA Contato #{curto}] {assunto}",
+                        $"Nova mensagem pelo formulário de Contato.\n\n" +
+                        $"Nome: {nome}\nE-mail: {email}\nProtocolo: {protocolo}\n\n" +
+                        $"{mensagem}\n\n" +
+                        "Responda pelo painel de Administração (aba Atendimento) ou diretamente a este e-mail.",
+                        cancellationToken,
+                        responderPara: email,
+                        botao: ("Abrir no painel", ArenaHttp.SitePrincipal + "/admin?aba=atendimento"));
+                }
+
+                if (encaminhada)
+                {
+                    await using var marcar = banco.CreateCommand(
+                        "UPDATE mensagens_contato SET email_encaminhado = TRUE WHERE protocolo = $1");
+                    marcar.Parameters.AddWithValue(protocolo);
+                    await marcar.ExecuteNonQueryAsync(cancellationToken);
+                }
+
+                await enviador.TentarEnviar(
+                    email,
+                    $"Recebemos a sua mensagem — protocolo #{curto}",
+                    $"Olá, {nome}!\n\n" +
+                    $"Recebemos a sua mensagem \"{assunto}\" e vamos responder neste e-mail.\n\n" +
+                    "Atendimento: segunda a sexta, das 10h às 22h (horário de Brasília).\n\n" +
+                    $"Protocolo: {protocolo}",
+                    cancellationToken);
+
+                await PlataformaEndpoints.NotificarAdministradores(
+                    banco, "atendimento",
+                    "Nova mensagem de contato",
+                    $"{nome}: {assunto}",
+                    "/admin?aba=atendimento",
+                    cancellationToken);
 
                 return Results.Json(
                     new

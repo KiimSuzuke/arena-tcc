@@ -1,7 +1,9 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 import IconeServico from "../components/IconeServico";
 import { enviarContato } from "../services/ContatoService";
+import { consultarPlataforma } from "../services/PlataformaService";
+import { useConta } from "../context/ContaContext";
 
 const perguntas = [
   {
@@ -17,7 +19,7 @@ const perguntas = [
   {
     titulo: "Como funciona a análise de desempenho?",
     resposta:
-      "Esse recurso está planejado. Quando estiver disponível, o ARENA informará quais dados poderão ser consultados e como conectar sua conta.",
+      "Acesse Análise de Desempenho em Serviços. Ela calcula KDA, vitórias, campeões e posições a partir das partidas registradas nos campeonatos do ARENA, além do meta de picks e bans dos Drafts.",
   },
   {
     titulo: "Como crio minha própria equipe?",
@@ -27,7 +29,12 @@ const perguntas = [
   {
     titulo: "Como sei que minha mensagem foi recebida?",
     resposta:
-      "Após o envio, o formulário é substituído pela confirmação “Mensagem enviada!”. Isso significa que sua mensagem foi registrada pelo ARENA.",
+      "Após o envio aparece a confirmação com o número do protocolo e enviamos uma cópia para o seu e-mail. A resposta chega no mesmo e-mail, em horário de atendimento.",
+  },
+  {
+    titulo: "Como agendo uma sessão de coaching?",
+    resposta:
+      "Abra Coach no menu, role até Agendar coach e preencha o pedido. O coach confirma a data pelo ARENA e por e-mail.",
   },
 ];
 
@@ -39,7 +46,15 @@ const camposIniciais = {
 };
 
 export default function Contato() {
-  const [campos, setCampos] = useState(camposIniciais);
+  const { usuario } = useConta();
+  const [plataforma, setPlataforma] = useState(null);
+  const [campos, setCampos] = useState(() =>
+    usuario ? { ...camposIniciais, nome: usuario.nome, email: usuario.email } : camposIniciais
+  );
+
+  useEffect(() => {
+    consultarPlataforma().then(setPlataforma).catch(() => null);
+  }, []);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState("");
   const [protocolo, setProtocolo] = useState("");
@@ -144,7 +159,9 @@ export default function Contato() {
               <h3>Mensagem enviada!</h3>
 
               <p>
-                Recebemos sua mensagem. Obrigado por entrar em contato!
+                Recebemos sua mensagem. Protocolo{" "}
+                <strong>#{protocolo.slice(0, 8).toUpperCase()}</strong>. A resposta
+                chega no seu e-mail.
               </p>
 
               <button
@@ -263,11 +280,42 @@ export default function Contato() {
             <div>
               <h2>Fale com o ARENA</h2>
               <p>
-                Use o formulário para enviar dúvidas, sugestões
-                ou relatar um problema.
+                Use o formulário para dúvidas, parcerias, sugestões
+                ou para relatar um problema.
               </p>
+              {plataforma?.contato?.email && (
+                <p>
+                  E-mail:{" "}
+                  <a href={`mailto:${plataforma.contato.email}`}>{plataforma.contato.email}</a>
+                </p>
+              )}
             </div>
           </div>
+
+          {plataforma?.contato?.discord && (
+            <div className="sc-info-item">
+              <IconeServico nome="controle" />
+
+              <div>
+                <h2>Discord</h2>
+                <p>
+                  Adicione <strong className="sc-discord">{plataforma.contato.discord}</strong>{" "}
+                  no Discord para falar direto com a equipe.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {plataforma?.contato?.horario && (
+            <div className="sc-info-item">
+              <IconeServico nome="check" />
+
+              <div>
+                <h2>Horário de atendimento</h2>
+                <p>{plataforma.contato.horario}.</p>
+              </div>
+            </div>
+          )}
 
           <div className="sc-info-item">
             <IconeServico nome="email" />

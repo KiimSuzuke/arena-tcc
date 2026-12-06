@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
+import { AdminAtendimento, AdminCoach, AdminEmail } from "../components/AdminPlataforma";
 import { useConta } from "../context/ContaContext";
 import { mensagemErro } from "../services/api";
 import { sincronizarCampeoes } from "../services/CampeoesService";
@@ -18,6 +19,8 @@ export default function Administracao() {
   const [ocupado, setOcupado] = useState(false);
   const [chave, setChave] = useState({ equipeId: "", email: "", codigo: "" });
   const [filtro, setFiltro] = useState("");
+  const [parametros, setParametros] = useSearchParams();
+  const aba = parametros.get("aba") ?? "geral";
 
   const carregar = useCallback(async (signal) => {
     try {
@@ -82,13 +85,42 @@ export default function Administracao() {
       <div className="titulo-pagina">
         <p className="categoria">ADMINISTRAÇÃO</p>
         <h1>Painel do ARENA</h1>
-        <p>Usuários, permissões, campeonatos e catálogo de campeões.</p>
+        <p>Usuários, atendimento, coaching, e-mails, campeonatos e catálogo de campeões.</p>
       </div>
 
       {mensagem && <p className="gs-mensagem" role="status">{mensagem}</p>}
       {erro && <p className="gs-erro" role="alert">{erro}</p>}
 
       {dados && (
+        <div className="gs-abas" role="tablist">
+          {[
+            ["geral", "Visão geral"],
+            ["atendimento", "Atendimento"],
+            ["coach", "Coach"],
+            ["email", "E-mails"],
+          ].map(([id, rotulo]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              className="gs-aba"
+              aria-selected={aba === id}
+              onClick={() => setParametros(id === "geral" ? {} : { aba: id })}
+            >
+              {rotulo}
+            </button>
+          ))}
+          <Link className="gs-aba" to="/blog">Blog</Link>
+          <Link className="gs-aba" to="/transmissoes">Transmissões</Link>
+          <Link className="gs-aba" to="/academia">Academia</Link>
+        </div>
+      )}
+
+      {dados && aba === "atendimento" && <AdminAtendimento />}
+      {dados && aba === "coach" && <AdminCoach />}
+      {dados && aba === "email" && <AdminEmail />}
+
+      {dados && aba === "geral" && (
         <>
           <div className="gs-numeros">
             {Object.entries({

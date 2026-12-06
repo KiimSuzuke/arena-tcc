@@ -1,5 +1,3 @@
-using System.Net;
-using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text;
 using Arena.Api.Models;
@@ -7,44 +5,6 @@ using Microsoft.AspNetCore.Identity;
 using Npgsql;
 
 namespace Arena.Api;
-
-// Envio de e-mail por SMTP. Configuração opcional (user-secrets), por exemplo:
-//   dotnet user-secrets set "Email:Host" "smtp.seuprovedor.com"
-//   dotnet user-secrets set "Email:Porta" "587"
-//   dotnet user-secrets set "Email:Usuario" "..."
-//   dotnet user-secrets set "Email:Senha" "..."
-//   dotnet user-secrets set "Email:Remetente" "arena@seudominio.com"
-// Sem essa configuração nenhum e-mail é enviado.
-public sealed class EnviadorEmail
-{
-    private readonly IConfiguration configuracao;
-
-    public EnviadorEmail(IConfiguration configuracao)
-    {
-        this.configuracao = configuracao;
-    }
-
-    public bool Configurado =>
-        !string.IsNullOrWhiteSpace(configuracao["Email:Host"]) &&
-        !string.IsNullOrWhiteSpace(configuracao["Email:Remetente"]);
-
-    public async Task Enviar(string para, string assunto, string corpo, CancellationToken ct)
-    {
-        using var cliente = new SmtpClient(
-            configuracao["Email:Host"],
-            int.TryParse(configuracao["Email:Porta"], out var porta) ? porta : 587)
-        {
-            EnableSsl = true,
-            Credentials = string.IsNullOrWhiteSpace(configuracao["Email:Usuario"])
-                ? null
-                : new NetworkCredential(configuracao["Email:Usuario"], configuracao["Email:Senha"])
-        };
-
-        using var mensagem = new MailMessage(configuracao["Email:Remetente"]!, para, assunto, corpo);
-
-        await cliente.SendMailAsync(mensagem, ct);
-    }
-}
 
 // Recuperação de senha com token de uso único (1 hora). Apenas o hash do
 // token é gravado. A resposta é sempre a mesma, exista ou não a conta.
@@ -136,7 +96,8 @@ public static class RecuperacaoSenhaEndpoints
                 $"Recebemos um pedido para redefinir a sua senha no ARENA.\n\n" +
                 $"Abra o link abaixo em até 1 hora:\n{link}\n\n" +
                 "Se você não fez esse pedido, ignore esta mensagem.",
-                ct
+                ct,
+                botao: ("Redefinir senha", link)
             );
         }
         else

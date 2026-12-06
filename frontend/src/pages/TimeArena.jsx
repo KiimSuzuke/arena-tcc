@@ -15,14 +15,14 @@ const recursos = [
     titulo: "Análise de Dados",
     texto:
       "Estatísticas individuais e coletivas para ajudar jogadores e equipes a entender seu desempenho.",
-    planejado: true,
+    planejado: false,
   },
   {
     icone: "tv",
     titulo: "Transmissões ao Vivo",
     texto:
-      "Um espaço para reunir transmissões e aproximar a comunidade das disputas de cada campeonato.",
-    planejado: true,
+      "As transmissões dos campeonatos e as lives do coach, com agenda e reprises, dentro do ARENA.",
+    planejado: false,
   },
   {
     icone: "grupo",
@@ -113,9 +113,9 @@ export default function TimeArena() {
           </p>
 
           <p>
-            Este é um projeto em evolução. Cada etapa amplia as ferramentas
-            disponíveis para a comunidade, mantendo o foco em uma
-            experiência clara para jogadores e capitães.
+            Hoje o ARENA é uma plataforma de e-sports completa: campeonatos
+            com Draft, análise de desempenho, transmissões, Academia,
+            coaching e um blog com as novidades da comunidade.
           </p>
         </div>
       </section>
@@ -154,10 +154,10 @@ export default function TimeArena() {
           <li>
             <span className="ar-marco">03</span>
             <div>
-              <h3>Os Próximos Passos</h3>
+              <h3>Plataforma de e-Sports</h3>
               <p>
-                Expandir a gestão das competições e desenvolver novos
-                recursos de acompanhamento e estatísticas.
+                Coach de Mid Lane, transmissões ao vivo, Academia ARENA,
+                análise de desempenho, notificações e blog.
               </p>
             </div>
           </li>

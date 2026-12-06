@@ -61,6 +61,52 @@ checar "perfil competitivo da equipe" '[[ $(get /equipes/$EQUIPE/perfil | jq ".r
 JOGADOR=$(get /equipes/$EQUIPE/perfil | jq ".integrantes[0].usuarioId")
 checar "perfil público do jogador sem e-mail" '[[ $(get /jogadores/$JOGADOR | jq "has(\"email\")") == false ]]'
 
+echo "5. Plataforma: contato, notificações e atendimento"
+PLAT=$(get /plataforma)
+checar "contato com Discord e horário" '[[ $(echo "$PLAT" | jq -r ".contato.discord") == "yuutinhaqwq" && $(echo "$PLAT" | jq -r ".contato.horario") != "null" ]]'
+checar "Google e Riot desligados sem credenciais" '[[ $(echo "$PLAT" | jq ".googleAtivo or .riotAtivo") == false ]]'
+checar "login Google sem credenciais volta ao login com aviso" '[[ $(curl -s -o /dev/null -w "%{redirect_url}" "$API/auth/google") == *"/login?erro="* ]]'
+checar "verificação de e-mail responde 503 sem provedor" '[[ $(post /conta/verificacao/enviar) == 503 ]]'
+checar "mensagem de contato registrada" '[[ $(post /contato "{\"nome\":\"Visitante CI\",\"email\":\"visitante@arena.test\",\"assunto\":\"Parceria\",\"mensagem\":\"Mensagem de teste do CI.\"}") == 201 ]]'
+PROTOCOLO=$(jq -r ".protocolo" /tmp/resposta)
+checar "administrador notificado" '[[ $(get /notificacoes | jq ".naoLidas") -ge 1 ]]'
+checar "marcar todas como lidas" '[[ $(post /notificacoes/lidas) == 200 && $(get /notificacoes | jq ".naoLidas") -eq 0 ]]'
+checar "mensagem na caixa do atendimento" '[[ $(get /admin/atendimento | jq "[.mensagens[] | select(.protocolo == \"$PROTOCOLO\")] | length") -eq 1 ]]'
+checar "mudar status do atendimento" '[[ $(post /admin/atendimento/$PROTOCOLO/status "{\"status\":\"em_analise\",\"notas\":\"ok\"}") == 200 ]]'
+
+echo "6. Blog"
+checar "publicar post" '[[ $(post /blog/admin/posts "{\"titulo\":\"Post do CI\",\"resumo\":\"Resumo\",\"conteudo\":\"## Título\\n\\nTexto do post publicado pelo CI.\",\"categoria\":\"noticia\",\"status\":\"publicado\"}") == 201 ]]'
+POST=$(jq ".id" /tmp/resposta); SLUG=$(jq -r ".slug" /tmp/resposta)
+checar "post público" '[[ $(get /blog/posts/$SLUG | jq -r ".titulo") == "Post do CI" ]]'
+checar "anunciar post" '[[ $(post /blog/admin/posts/$POST/anunciar) == 200 ]]'
+checar "anúncio vira notificação" '[[ $(get /notificacoes | jq "[.itens[] | select(.tipo == \"anuncio\")] | length") -ge 1 ]]'
+checar "anúncio só uma vez" '[[ $(post /blog/admin/posts/$POST/anunciar) == 400 ]]'
+
+echo "7. Academia"
+checar "três cursos publicados" '[[ $(get /academia | jq ".cursos | length") -ge 3 ]]'
+AULA=$(get /academia/cursos/fundamentos-do-lol | jq ".aulas[0].id")
+checar "concluir aula" '[[ $(post /academia/aulas/$AULA/concluir "{\"concluida\":true}") == 200 ]]'
+checar "progresso salvo" '[[ $(get /academia | jq "[.cursos[] | select(.slug == \"fundamentos-do-lol\")][0].concluidas") -eq 1 ]]'
+
+echo "8. Coach"
+checar "Katarina no coach" '[[ $(get /coach | jq -r ".campeoes[0].id") == "Katarina" ]]'
+checar "dados oficiais do Data Dragon" '[[ $(get /campeoes/Katarina/detalhes | jq ".habilidades | length") -eq 4 ]]'
+checar "publicar guia contra Ahri" '[[ $(post /coach/admin/campeoes/Katarina/guias/Ahri "{\"dificuldade\":3,\"resumo\":\"Teste\",\"conteudo\":\"## Plano\\n- Guia de teste do CI.\",\"status\":\"publicado\"}") == 200 ]]'
+checar "guia publicado" '[[ $(get /coach/campeoes/Katarina/guias/Ahri | jq ".dificuldade") -eq 3 ]]'
+checar "criar modalidade" '[[ $(post /coach/admin/servicos "{\"titulo\":\"Sessão CI\",\"duracaoMin\":60,\"ativo\":true,\"ordem\":1}") == 200 ]]'
+checar "pedir coaching" '[[ $(post /coach/agendamentos "{\"campeaoId\":\"Katarina\",\"riotId\":\"Teste#BR1\",\"elo\":\"Ouro\",\"objetivo\":\"Melhorar a fase de rotas.\",\"disponibilidade\":\"Terça 20h\"}") == 201 ]]'
+PEDIDO=$(jq ".id" /tmp/resposta)
+checar "confirmar pedido com data" '[[ $(post /coach/admin/agendamentos/$PEDIDO "{\"status\":\"confirmado\",\"dataMarcada\":\"2030-01-10T23:00:00Z\",\"resposta\":\"Até lá\"}") == 200 ]]'
+checar "jogador vê o pedido confirmado" '[[ $(get /coach/agendamentos/meus | jq -r ".[0].status") == "confirmado" ]]'
+
+echo "9. Transmissões e análise"
+checar "cadastrar transmissão pelo link" '[[ $(post /transmissoes "{\"titulo\":\"Live CI\",\"plataforma\":\"twitch\",\"canal\":\"https://www.twitch.tv/arena_ci\"}") == 201 ]]'
+LIVE=$(jq ".id" /tmp/resposta)
+checar "marcar ao vivo" '[[ $(post /transmissoes/$LIVE/status "{\"status\":\"ao_vivo\"}") == 200 && $(get /transmissoes | jq -r ".aoVivo[0].canal") == "arena_ci" ]]'
+checar "link inválido recusado" '[[ $(post /transmissoes "{\"titulo\":\"Ruim\",\"plataforma\":\"youtube\",\"canal\":\"https://exemplo.com/x\"}") == 400 ]]'
+checar "meta dos Drafts" '[[ $(get /analise | jq ".drafts.jogos") -ge 4 ]]'
+checar "análise do jogador" '[[ $(get /analise/jogadores/$JOGADOR | jq ".resumo.partidas") -ge 1 ]]'
+
 rm -f "$COOKIES"
 echo
 if [[ $FALHAS -eq 0 ]]; then echo "Todos os testes passaram."; else echo "$FALHAS teste(s) falharam."; exit 1; fi
