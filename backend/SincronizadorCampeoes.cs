@@ -177,7 +177,8 @@ public sealed class SincronizadorCampeoes : IDisposable
             conexao,
             transacao,
             "UPDATE public.lol_campeoes SET ativo = FALSE WHERE NOT (id = ANY($1))",
-            campeoes.Select(c => c.Id).ToArray()))
+            // (object): sem o cast, o C# espalharia o array em vários parâmetros.
+            (object)campeoes.Select(c => c.Id).ToArray()))
         {
             await desativar.ExecuteNonQueryAsync(ct);
         }
