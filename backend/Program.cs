@@ -42,6 +42,28 @@ var connectionString =
         "A conexão 'Arena' não foi configurada."
     );
 
+// Diagnóstico da conexão no log, sem expor a senha.
+{
+    var partes = ArenaHttp.NormalizarConexao(connectionString)
+        .Split(';', StringSplitOptions.RemoveEmptyEntries)
+        .Select(p => p.Split('=', 2))
+        .Where(p => p.Length == 2)
+        .ToDictionary(p => p[0].Trim().ToLowerInvariant(), p => p[1].Trim());
+
+    partes.TryGetValue("password", out var senhaDiagnostico);
+    senhaDiagnostico ??= "";
+
+    Console.WriteLine(
+        "[ARENA] Conexão: host={0}; banco={1}; usuário={2}; senha com {3} caracteres{4}; formato de origem={5}",
+        partes.GetValueOrDefault("host", "?"),
+        partes.GetValueOrDefault("database", "?"),
+        partes.GetValueOrDefault("username", "?"),
+        senhaDiagnostico.Length,
+        senhaDiagnostico.StartsWith("npg_") ? " (prefixo npg_)" : senhaDiagnostico.Contains('*') ? " (CONTÉM ASTERISCOS)" : "",
+        connectionString.Contains("://") ? "URL" : "chave=valor"
+    );
+}
+
 // Registra a fonte de conexões com o PostgreSQL.
 // Aceita também a URL postgresql:// fornecida por serviços na nuvem.
 builder.Services.AddSingleton<NpgsqlDataSource>(_ =>
