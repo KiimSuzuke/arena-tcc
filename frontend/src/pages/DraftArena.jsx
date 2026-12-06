@@ -646,8 +646,8 @@ function Resumo({ draft, picks, equipe, acoes, podeTrocar, ocupado, executar, er
                 return (
                   <figure key={codigo} className="dr-carta">
                     {pick && <img src={urlRetrato(pick.campeaoId)} alt="" loading="lazy" />}
-                    <figcaption>
-                      <span>{nome.toUpperCase()}</span>
+                    <figcaption title={nome}>
+                      <span>{codigo === "AD" ? "ADC" : codigo}</span>
                       <strong>{pick?.campeaoNome ?? "—"}</strong>
                       {jogador?.nome ?? "Sem jogador"}
                     </figcaption>
