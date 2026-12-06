@@ -1,96 +1,68 @@
 # Publicar o ARENA na internet
 
-Arquitetura publicada: **um único serviço** no Render (Docker) que serve o site
-React e a API no mesmo endereço, e um **PostgreSQL na Neon**. As duas
-plataformas têm plano gratuito. Nenhuma senha vai para o código: a conexão com
-o banco fica numa variável de ambiente do Render.
+Um único serviço no **Render** (Docker) serve o site React e a API no mesmo
+endereço, e o banco fica na **Neon** (PostgreSQL gratuito e permanente; o banco
+gratuito do Render expira em 30 dias). A senha do banco nunca vai para o
+código: fica numa variável de ambiente do Render.
 
-> Limitações do plano gratuito do Render: o serviço "dorme" após ~15 min sem
-> acesso (o primeiro acesso depois disso demora ~1 min) e, a cada reinício,
-> quem estava conectado precisa entrar de novo. Para a banca, abra o site
-> alguns minutos antes.
+Na primeira inicialização o próprio backend:
 
-## 1. Testar localmente
+1. aplica os scripts de `database/migracoes` (uma vez cada, registrados em `arena_migracoes`);
+2. sincroniza os campeões com o Riot Data Dragon;
+3. cria o campeonato de demonstração, se o banco não tiver nenhum campeonato;
+4. dá o papel de administrador à conta de `Arena__AdministradorEmail` (na hora do cadastro).
 
-Antes de publicar, rode o projeto no seu computador (veja `EVOLUCAO-ARENA.md`)
-e confirme que `dotnet build` e `npm.cmd run build` terminam sem erro.
+> Plano gratuito do Render: o serviço "dorme" após ~15 min sem acesso e o
+> primeiro acesso depois disso leva cerca de 1 min. Abra o site alguns minutos
+> antes da banca. As sessões ficam salvas no banco e sobrevivem aos reinícios.
 
-## 2. Colocar o código no GitHub
+## 1. Código no GitHub
 
-1. Crie uma conta em https://github.com (se ainda não tiver) e instale o
-   GitHub Desktop.
-2. File → Add local repository → escolha a pasta `arena-tcc` → aceite criar
-   o repositório.
-3. Confira que **não** aparecem `node_modules`, `bin`, `obj` nem arquivos `.env`
-   (o `.gitignore` já os exclui). A senha do banco local fica no
-   user-secrets do .NET, fora da pasta do projeto.
-4. Commit → Publish repository (pode ser **privado**).
+Repositório com todo o projeto (sem `node_modules`, `bin`, `obj` e sem senhas).
+Cada envio (push) dispara o GitHub Actions (`.github/workflows/ci.yml`), que
+compila tudo e roda `testes/ponta-a-ponta.sh` contra um PostgreSQL de teste.
 
-## 3. Criar o banco na Neon
+## 2. Banco na Neon
 
-1. Crie uma conta em https://neon.tech → New project → região mais próxima
-   (ex.: São Paulo, se disponível) → PostgreSQL 16 ou superior.
-2. Em **Connection details**, copie os dados de conexão.
-3. Monte a connection string no formato do Npgsql:
+1. https://neon.tech → entrar com o GitHub → criar um projeto (PostgreSQL 16+).
+2. Em **Connect**, copie a connection string (`postgresql://...`). O backend
+   aceita esse formato diretamente.
 
-   ```
-   Host=ep-xxxx.sa-east-1.aws.neon.tech;Database=neondb;Username=neondb_owner;Password=SUA_SENHA;SSL Mode=Require
-   ```
+Não é preciso rodar nenhum script: as tabelas são criadas pelo backend.
 
-4. Leve o seu banco local para a Neon (no PowerShell, na pasta `arena-tcc`):
+## 3. Site no Render
 
-   ```powershell
-   # estrutura + dados do banco local
-   pg_dump -h localhost -U SEU_USUARIO -d SEU_BANCO --no-owner --no-privileges -f arena_local.sql
-
-   # envia para a Neon (use a URL "postgresql://..." que a Neon mostra)
-   psql "postgresql://neondb_owner:SUA_SENHA@ep-xxxx.neon.tech/neondb?sslmode=require" -v ON_ERROR_STOP=1 -f arena_local.sql
-
-   # aplica a migração nova, se ainda não estava no banco local
-   psql "postgresql://...neon..." -v ON_ERROR_STOP=1 -f database\migracoes\2026-12-06_01_campeoes_draft_gestao.sql
-   ```
-
-   Também dá para fazer pelo DBeaver: conecte na Neon e execute os dois scripts.
-   Apague `arena_local.sql` depois (ele contém os dados dos usuários).
-
-5. Defina o administrador no banco da Neon:
-
-   ```sql
-   UPDATE public.usuarios SET administrador = TRUE WHERE email = 'seu-email@exemplo.com';
-   ```
-
-## 4. Publicar no Render
-
-1. Crie uma conta em https://render.com entrando com o GitHub.
-2. New + → **Blueprint** → escolha o repositório `arena-tcc`. O Render lê o
-   `render.yaml` e cria o serviço `arena-tcc` (Docker, plano free).
-3. Quando pedir `ConnectionStrings__Arena`, cole a connection string do passo 3.3.
-4. Aguarde o build (alguns minutos na primeira vez). O endereço fica parecido
-   com `https://arena-tcc.onrender.com`.
-
-O backend aceita automaticamente o endereço do Render (`RENDER_EXTERNAL_URL`).
-Para usar um domínio próprio, acrescente a variável
-`Arena__Origens = https://seu-dominio.com.br`.
+1. https://render.com → entrar com o GitHub.
+2. New + → **Blueprint** → escolha o repositório. O `render.yaml` cria o serviço.
+3. Preencha as variáveis pedidas:
+   - `ConnectionStrings__Arena`: a connection string da Neon;
+   - `Arena__AdministradorEmail`: o e-mail que você vai usar para criar a sua conta no site.
+4. Aguarde o build (~5 min na primeira vez). O endereço fica como
+   `https://arena-tcc.onrender.com`.
+5. Abra o site e **cadastre-se com o e-mail de administrador**.
 
 ### Variáveis opcionais
 
 | Variável | Para quê |
 | --- | --- |
-| `Arena__Origens` | Outros endereços do site, separados por vírgula |
-| `Arena__FrontendUrl` | Endereço usado no link do e-mail de senha |
-| `Email__Host`, `Email__Porta`, `Email__Usuario`, `Email__Senha`, `Email__Remetente` | Envio do e-mail de recuperação de senha (SMTP) |
+| `Arena__Origens` | Outros endereços do site (domínio próprio), separados por vírgula |
+| `Arena__DadosDemonstracao` | `false` para não criar a demonstração |
+| `Email__Host`, `Email__Porta`, `Email__Usuario`, `Email__Senha`, `Email__Remetente` | E-mail de recuperação de senha (SMTP) |
 
-Sem SMTP, a tela "Esqueci minha senha" avisa que o recurso não está disponível
-no site publicado.
+## Levar o banco local para a Neon (opcional)
 
-## 5. Conferir
+Só se quiser os dados do seu computador online, num projeto Neon vazio,
+**antes** do primeiro deploy (com dados existentes a demonstração não é criada):
 
-- Abra o endereço do Render, crie uma conta e entre.
-- Abra **Campeões** (a primeira visita sincroniza o catálogo com a Riot).
-- Crie um campeonato de teste e faça um Draft.
+```powershell
+pg_dump -h localhost -U SEU_USUARIO -d SEU_BANCO --no-owner --no-privileges -f arena_local.sql
+psql "postgresql://...neon..." -v ON_ERROR_STOP=1 -f arena_local.sql
+```
+
+Apague `arena_local.sql` depois: ele contém dados dos usuários.
 
 ## Atualizar depois
 
-Cada commit enviado ao GitHub (Push origin no GitHub Desktop) publica uma nova
-versão automaticamente. Mudanças no banco continuam sendo feitas por scripts
-em `database/migracoes`, executados na Neon antes do push.
+Cada push para o GitHub publica uma nova versão automaticamente. Mudanças no
+banco entram como um novo arquivo em `database/migracoes` (nome em ordem
+alfabética); ele é aplicado uma vez na próxima inicialização.
