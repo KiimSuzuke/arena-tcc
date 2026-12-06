@@ -42,7 +42,15 @@ public static class ArenaHttp
     // postgresql://usuario:senha@host/banco?sslmode=require (Neon, Render...).
     public static string NormalizarConexao(string conexao)
     {
-        conexao = conexao.Trim();
+        // Tolera o que os painéis costumam entregar ao copiar:
+        // DATABASE_URL='postgresql://...', psql 'postgresql://...', aspas, espaços.
+        var url = System.Text.RegularExpressions.Regex.Match(
+            conexao,
+            @"postgres(?:ql)?://[^\s'""`]+",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase
+        );
+
+        conexao = url.Success ? url.Value : conexao.Trim().Trim('\'', '"', '`');
 
         if (
             !conexao.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) &&
