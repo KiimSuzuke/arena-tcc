@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>6f3689e8-e43c-44ef-a9bb-509f4c8f7a75</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Npgsql" Version="10.0.3" />
+  </ItemGroup>
+
+  <!-- Scripts do banco embutidos para a preparação automática (MigradorBanco). -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\database\migracoes\*.sql" LogicalName="migracoes/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\database\demo\*.sql" LogicalName="demo/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

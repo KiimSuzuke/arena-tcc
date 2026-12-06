@@ -1,0 +1,13 @@
+# Dependências e compilação
+node_modules/
+dist/
+bin/
+obj/
+.vs/
+
+# Segredos: nunca enviar ao GitHub
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+*.dump

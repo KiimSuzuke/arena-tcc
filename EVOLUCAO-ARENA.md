@@ -1,0 +1,121 @@
+# Evolução do ARENA — campeões, Draft 5v5 e gestão (dez/2026)
+
+Registro das mudanças feitas sobre o projeto existente. Nenhuma tecnologia foi
+trocada (React + Vite, ASP.NET Core Minimal API, PostgreSQL + Npgsql) e nenhuma
+dependência nova foi adicionada.
+
+## Como rodar depois desta atualização
+
+1. Faça backup do banco e aplique a migração: veja `database/README.md`.
+2. Defina o primeiro administrador (SQL no mesmo README).
+3. Backend (a porta do `launchSettings.json` agora é 5050, igual ao frontend):
+   ```powershell
+   cd backend
+   dotnet build
+   dotnet run
+   ```
+4. Frontend:
+   ```powershell
+   cd frontend
+   npm.cmd install
+   npm.cmd run dev
+   ```
+   Para outro endereço de API, crie `frontend/.env.local` com
+   `VITE_API_URL=http://localhost:5050/api`.
+
+## Fluxo completo do Draft
+
+1. Crie um campeonato (`/campeonatos/novo`). Quem cria vira organizador.
+2. Os capitães inscrevem as equipes (`/torneios/lol/inscricao`).
+3. Na página do campeonato, aba **Confrontos**, gere a tabela (pontos corridos,
+   MD1/MD3/MD5) — ou cadastre partidas manualmente na classificação.
+4. Em cada confronto, clique em **Jogos e Draft**. Crie o jogo 1 escolhendo o lado azul.
+5. **Criar Draft**: os jogadores já vêm escalados pelas posições do elenco
+   (definidas pelo capitão na página do time). Ajuste se precisar e clique em **Iniciar Draft**.
+6. O organizador registra cada ban e pick. Cada ação é salva no banco na hora;
+   quem abrir a página acompanha ao vivo (atualização a cada 2 s).
+7. Ao final aparecem as duas composições, os bans e a **ordem do Draft para
+   reproduzir no cliente do LoL** (botão Copiar roteiro).
+8. Registre o vencedor do jogo. Na MD3/MD5 crie o próximo jogo; a série fecha
+   sozinha quando alguém atinge as vitórias necessárias.
+9. Com a série finalizada, registre as estatísticas (campeão, lane, K/D/A) na
+   própria página da partida.
+
+**Regra de tempo esgotado** (controlada pelo servidor, nunca escolhe campeão
+aleatório): ban vazio e o Draft segue; no pick o Draft pausa até o organizador retomar.
+
+**Cliente do LoL:** o ARENA prepara o Draft; os picks e bans são repetidos
+manualmente no cliente. A LCU é uma API local sem suporte oficial da Riot e
+não foi integrada.
+
+## Arquivos criados
+
+Backend: `ArenaHttp.cs`, `SincronizadorCampeoes.cs`, `CampeoesEndpoints.cs`,
+`SeriesEndpoints.cs`, `DraftRegras.cs`, `DraftEndpoints.cs`,
+`GestaoCampeonatosEndpoints.cs`, `GestaoEquipesEndpoints.cs`,
+`JogadoresEndpoints.cs`, `AdministracaoEndpoints.cs`, `RecuperacaoSenhaEndpoints.cs`.
+
+Frontend: `services/api.js`, `services/DraftService.js`, `services/GestaoService.js`,
+`services/JogadoresService.js`, `components/GradeCampeoes.jsx`,
+`components/GestaoCampeonato.jsx`, `components/EquipeCompetitivo.jsx`,
+`pages/Campeoes.jsx`, `pages/DraftArena.jsx`, `pages/PartidaArena.jsx`,
+`pages/HistoricoDrafts.jsx`, `pages/PerfilJogador.jsx`, `pages/Rankings.jsx`,
+`pages/Administracao.jsx`, `pages/RecuperarSenha.jsx`, `LolArena.css`, `GestaoArena.css`.
+
+Banco: `database/migracoes/2026-12-06_01_campeoes_draft_gestao.sql`, `database/README.md`.
+
+## Arquivos alterados (mudanças localizadas)
+
+| Arquivo | Mudança |
+| --- | --- |
+| `backend/Program.cs` | `POST /api/campeonatos` exige login e registra o criador como organizador (antes, qualquer visitante criava campeonatos); registro dos módulos novos |
+| `backend/ConfrontosEndpoints.cs` | Formato da série no cadastro e na consulta (com placar); resultado direto só para MD1 |
+| `backend/Properties/launchSettings.json` | Porta 5050 |
+| `frontend/src/App.jsx` | Rotas novas; `/rankings` agora é real |
+| `frontend/src/services/*.js`, `Inicio.jsx`, `InicioAoVivo.jsx`, `ClassificacaoTorneio.jsx` | Endereço da API centralizado em `services/api.js` |
+| `frontend/src/services/CampeonatosService.js` | Envia sessão e `X-Arena-Request` ao criar campeonato; corrigida mensagem de erro com aspas simples |
+| `frontend/src/services/CampeoesService.js` | Funções do catálogo do backend (a função antiga foi mantida) |
+| `frontend/src/components/ConfrontosTorneio.jsx` | Formato da série, placar e link "Jogos e Draft" |
+| `frontend/src/components/EstatisticasPartida.css` | Removido texto de conversa colado no fim do arquivo (quebrava o build) |
+| `frontend/src/components/EstatisticasPartida.jsx` | Formulário agora aparece na página da partida (antes não era usado em nenhuma tela) |
+| `frontend/src/pages/DetalhesCampeonato.jsx` | Painel de gestão para organizadores |
+| `frontend/src/pages/DetalhesEquipe.jsx` | Elenco com posições, histórico competitivo e gestão do capitão |
+| `frontend/src/pages/NovoCampeonato.jsx` | Abre a página do campeonato criado |
+| `frontend/src/pages/Login.jsx` | Link "Esqueci minha senha" |
+| `frontend/src/pages/PaginaArena.jsx` | Atalhos novos no Dashboard e link de administração |
+| `frontend/src/pages/Torneios.jsx` | Acessos a Rankings, Drafts e Campeões |
+| `frontend/src/components/IdentidadeArena.jsx` | Link "Campeões" no menu |
+| `Cabecalho.jsx`, `EquipeArena.jsx`, `InicioAoVivo.jsx`, `ContaContext.jsx` | Correções do lint (7 erros → 0), sem mudar comportamento |
+
+## Recuperação de senha
+
+Sem SMTP configurado, em desenvolvimento o link aparece no terminal da API.
+Para enviar e-mails de verdade, configure com `dotnet user-secrets`:
+`Email:Host`, `Email:Porta`, `Email:Usuario`, `Email:Senha`, `Email:Remetente`
+e, se o site não estiver em `http://localhost:5173`, `Arena:FrontendUrl`.
+
+## Pontos em aberto
+
+- Administradores gerenciam qualquer campeonato nas telas novas; nas telas
+  antigas de confrontos (criar partida e resultado MD1 na classificação) ainda
+  é preciso estar na lista de organizadores.
+- Blog, Política de Privacidade e Termos de Uso continuam como páginas provisórias.
+- As rotas `/campeonatos` e `/torneios` continuam como dois caminhos para os torneios.
+
+## Segunda rodada (6/12/2026, tarde)
+
+- **Estatísticas pelo Draft:** ao escolher um jogador no formulário de K/D/A,
+  o campeão e a lane vêm do Draft concluído mais recente da partida
+  (`EstatisticasEndpoints.cs`, `EstatisticasPartida.jsx`).
+- **Administradores nas telas antigas:** criar partida, registrar resultado
+  MD1 e estatísticas agora aceitam administradores, além dos organizadores
+  (`ConfrontosEndpoints.cs`, `EstatisticasEndpoints.cs`).
+- **Política de Privacidade e Termos de Uso** reais (`pages/PaginaLegal.jsx`),
+  escritos a partir dos dados que o ARENA guarda, com os direitos da LGPD e o
+  aviso exigido pela Riot. Revise com o orientador.
+- **Excluir conta** também apaga favoritos e códigos de recuperação de senha.
+- **Pronto para publicar:** origens aceitas configuráveis (`Arena:Origens`,
+  `RENDER_EXTERNAL_URL`) em vez de `localhost` fixo em 8 arquivos; o backend
+  serve o React compilado (`wwwroot`) no mesmo endereço da API; IP real do
+  visitante atrás do proxy; `Dockerfile`, `render.yaml`, `.gitignore`.
+  Passo a passo em `DEPLOY.md`.

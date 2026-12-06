@@ -1,0 +1,46 @@
+/* Base global: tipografia, dimensões e acessibilidade. */
+
+:root {
+  font-family: Arial, Helvetica, sans-serif;
+  color: #f3f4fa;
+  background: #101117;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+a:hover,
+a:focus,
+a:active {
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 3px solid #b8a5ff;
+  outline-offset: 4px;
+}
+
+#root {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}

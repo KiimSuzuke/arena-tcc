@@ -1,0 +1,73 @@
+# Verificação automática do ARENA a cada envio ao GitHub:
+# compila frontend e backend (com o Npgsql real), sobe um PostgreSQL,
+# aplica as migrações, cria a demonstração e testa os fluxos pela API.
+name: ARENA — build e testes
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: arena
+          POSTGRES_PASSWORD: arena
+          POSTGRES_DB: arena_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U arena"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Frontend — dependências, lint e build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          npm run build
+
+      - name: Backend — build
+        run: dotnet build backend/Arena.Api.csproj -c Release
+
+      - name: Subir a API (migrações + demonstração)
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_HTTP_PORTS: 5050
+          ConnectionStrings__Arena: Host=localhost;Database=arena_ci;Username=arena;Password=arena
+          Arena__MigrarAoIniciar: "true"
+          Arena__DadosDemonstracao: "true"
+          Arena__ChavesNoBanco: "true"
+          Arena__AdministradorEmail: admin.ci@arena.test
+        run: |
+          nohup dotnet run --project backend/Arena.Api.csproj -c Release --no-build > api.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:5050/api/campeonatos > /dev/null && break
+            sleep 2
+          done
+          curl -sf http://localhost:5050/api/campeonatos > /dev/null || (cat api.log; exit 1)
+
+      - name: Testes de ponta a ponta
+        run: bash testes/ponta-a-ponta.sh http://localhost:5050
+
+      - name: Log da API
+        if: always()
+        run: cat api.log || true

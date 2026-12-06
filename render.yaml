@@ -1,0 +1,16 @@
+# Blueprint do Render (render.com): New + > Blueprint > escolha o repositório.
+services:
+  - type: web
+    name: arena-tcc
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/campeonatos
+    envVars:
+      # Connection string do PostgreSQL (Neon), no formato do Npgsql:
+      # Host=...;Database=...;Username=...;Password=...;SSL Mode=Require
+      - key: ConnectionStrings__Arena
+        sync: false
+      # E-mail da conta que será administradora (crie a conta no site com ele).
+      - key: Arena__AdministradorEmail
+        sync: false

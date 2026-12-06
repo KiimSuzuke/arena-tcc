@@ -1,0 +1,620 @@
+.arena-liga {
+  --liga-fundo: #101117;
+  --liga-painel: #1a1c26;
+  --liga-borda: #343746;
+  --liga-texto: #f3f4fa;
+  --liga-suave: #a7aaba;
+  --liga-destaque: #b8a5ff;
+
+  width: 100%;
+  margin: 40px auto 0;
+  color: var(--liga-texto);
+  font-family: inherit;
+}
+
+.arena-liga,
+.arena-liga * {
+  box-sizing: border-box;
+}
+
+/* Cabeçalho */
+
+.arena-liga .arena-liga-topo {
+  padding: 18px 16px 24px;
+  text-align: center;
+}
+
+.arena-liga .arena-liga-marca {
+  display: block;
+  margin-bottom: 16px;
+  color: var(--liga-suave);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+}
+
+.arena-liga .arena-liga-titulo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.arena-liga .arena-liga-titulo h3 {
+  margin: 0;
+  color: var(--liga-texto);
+  font-size: clamp(22px, 3vw, 34px);
+  line-height: 1.2;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.arena-liga .arena-liga-trofeu {
+  display: grid;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid #685b91;
+  border-radius: 15px;
+  background: #242031;
+  color: var(--liga-destaque);
+}
+
+.arena-liga .arena-liga-subtitulo {
+  margin: 12px 0;
+  color: var(--liga-suave);
+  font-size: 14px;
+}
+
+.arena-liga .arena-liga-etiquetas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.arena-liga .arena-liga-etiqueta {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border: 1px solid var(--liga-borda);
+  border-radius: 999px;
+  background: var(--liga-painel);
+  color: #d7d9e3;
+  font-size: 11px;
+}
+
+.arena-liga .arena-liga-status-ponto {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--liga-destaque);
+}
+
+/* Navegação */
+
+.arena-liga .arena-liga-navegacao {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 30px;
+  padding: 6px;
+  border: 1px solid var(--liga-borda);
+  border-radius: 12px;
+  background: #151720;
+}
+
+.arena-liga .arena-liga-aba {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 39px;
+  padding: 10px 15px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #c5c7d4;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.arena-liga .arena-liga-aba.ativa {
+  background: var(--liga-destaque);
+  color: #171220;
+}
+
+.arena-liga .arena-liga-aba small {
+  font-size: 9px;
+  font-weight: 400;
+}
+
+.arena-liga .arena-liga-aba:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.arena-liga a.arena-liga-aba:hover {
+  background: #292c3b;
+  color: #ffffff;
+}
+
+/* Seleção */
+
+.arena-liga .arena-liga-filtros {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.arena-liga .arena-liga-campo {
+  display: flex;
+  flex: 1 1 240px;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 390px;
+}
+
+.arena-liga .arena-liga-campo label {
+  color: var(--liga-suave);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.arena-liga .arena-liga-campo select {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid var(--liga-borda);
+  border-radius: 9px;
+  background: var(--liga-fundo);
+  color: var(--liga-texto);
+  font: inherit;
+  font-size: 14px;
+  color-scheme: dark;
+}
+
+.arena-liga .arena-liga-botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid #494c60;
+  border-radius: 9px;
+  background: #292c3b;
+  color: var(--liga-texto);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color 180ms ease,
+    background 180ms ease;
+}
+
+.arena-liga .arena-liga-botao:hover:not(:disabled) {
+  border-color: var(--liga-destaque);
+  background: #343045;
+}
+
+.arena-liga .arena-liga-botao:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* Divisões */
+
+.arena-liga .arena-liga-divisoes {
+  display: grid;
+  gap: 30px;
+}
+
+.arena-liga .arena-liga-divisao {
+  --divisao-cor: #b8a5ff;
+
+  overflow: hidden;
+  border: 1px solid var(--liga-borda);
+  border-top: 2px solid var(--divisao-cor);
+  border-radius: 15px;
+  background: #151720;
+  animation: arena-liga-entrada 300ms ease both;
+}
+
+.arena-liga .arena-liga-divisao[data-divisao="s"] {
+  --divisao-cor: #f5c85d;
+}
+
+.arena-liga .arena-liga-divisao[data-divisao="a"] {
+  --divisao-cor: #b8a5ff;
+}
+
+.arena-liga .arena-liga-divisao[data-divisao="b"] {
+  --divisao-cor: #79baff;
+}
+
+.arena-liga .arena-liga-divisao[data-divisao="c"] {
+  --divisao-cor: #56d5be;
+}
+
+.arena-liga .arena-liga-divisao[data-divisao="d"] {
+  --divisao-cor: #b9bfd1;
+}
+
+.arena-liga .arena-liga-divisao-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 21px 22px;
+  border-bottom: 1px solid var(--liga-borda);
+  background: #1a1c26;
+}
+
+.arena-liga .arena-liga-divisao-identidade {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+}
+
+.arena-liga .arena-liga-divisao-emblema {
+  display: grid;
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 1px solid var(--divisao-cor);
+  border-radius: 12px;
+  background: #12141c;
+  color: var(--divisao-cor);
+  font-size: 23px;
+  font-weight: 800;
+}
+
+.arena-liga .arena-liga-divisao-identidade h4 {
+  margin: 0 0 5px;
+  color: var(--divisao-cor);
+  font-size: 18px;
+}
+
+.arena-liga .arena-liga-divisao-identidade p {
+  margin: 0;
+  color: var(--liga-suave);
+  font-size: 11px;
+}
+
+.arena-liga .arena-liga-quantidade {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--divisao-cor);
+  border-radius: 999px;
+  color: var(--divisao-cor);
+  font-size: 11px;
+}
+
+/* Tabela */
+
+.arena-liga .arena-liga-tabela-rolagem {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.arena-liga .arena-liga-tabela {
+  width: 100%;
+  min-width: 760px;
+  margin: 0;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.arena-liga .arena-liga-tabela th {
+  padding: 13px 12px;
+  border-bottom: 1px solid var(--liga-borda);
+  background: #11131b;
+  color: #959aaf;
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  white-space: nowrap;
+}
+
+.arena-liga .arena-liga-tabela th:nth-child(2) {
+  text-align: left;
+}
+
+.arena-liga .arena-liga-tabela td {
+  height: 59px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #262938;
+  vertical-align: middle;
+}
+
+.arena-liga .arena-liga-tabela tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.arena-liga .arena-liga-tabela tbody tr {
+  background: #151720;
+  transition: background 180ms ease;
+}
+
+.arena-liga .arena-liga-tabela tbody tr:nth-child(even) {
+  background: #181a24;
+}
+
+.arena-liga .arena-liga-tabela tbody tr:hover {
+  background: #252735;
+}
+
+.arena-liga .arena-liga-tabela tbody tr.arena-liga-lider {
+  background: #20232c;
+}
+
+.arena-liga .arena-liga-lider td:first-child {
+  box-shadow: inset 3px 0 var(--divisao-cor);
+}
+
+.arena-liga .arena-liga-col-posicao {
+  width: 48px;
+}
+
+.arena-liga .arena-liga-posicao {
+  color: #bfc3d2;
+  font-weight: 700;
+  text-align: center;
+}
+
+.arena-liga .arena-liga-time {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 220px;
+  color: var(--liga-texto);
+  text-decoration: none;
+}
+
+.arena-liga .arena-liga-time:hover .arena-liga-time-nome {
+  color: var(--divisao-cor);
+}
+
+.arena-liga .arena-liga-time-emblema {
+  display: grid;
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border: 1px solid #4a4f64;
+  border-radius: 8px;
+  background: #252937;
+  color: #e4e7f1;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.arena-liga .arena-liga-time-nome {
+  font-size: 12px;
+  font-weight: 700;
+  transition: color 180ms ease;
+}
+
+.arena-liga .arena-liga-time-sigla {
+  padding: 3px 5px;
+  border-radius: 4px;
+  background: #292c3b;
+  color: var(--divisao-cor);
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.arena-liga .arena-liga-numero {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.arena-liga .arena-liga-vitorias {
+  color: #5bd6a2;
+  font-weight: 700;
+}
+
+.arena-liga .arena-liga-derrotas {
+  color: #ef8393;
+  font-weight: 700;
+}
+
+.arena-liga .arena-liga-pontos {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 35px;
+  min-height: 28px;
+  padding: 4px 7px;
+  border: 1px solid var(--divisao-cor);
+  border-radius: 6px;
+  color: var(--divisao-cor);
+  font-weight: 800;
+}
+
+/* Histórico */
+
+.arena-liga .arena-liga-resultados {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  min-width: 152px;
+}
+
+.arena-liga .arena-liga-resultado {
+  display: grid;
+  width: 21px;
+  height: 21px;
+  place-items: center;
+  border: 1px solid;
+  border-radius: 50%;
+  font-size: 9px;
+  font-weight: 800;
+}
+
+.arena-liga .resultado-vitoria {
+  border-color: #4bc592;
+  background: #17392d;
+  color: #8befbf;
+}
+
+.arena-liga .resultado-derrota {
+  border-color: #d56b80;
+  background: #3b202a;
+  color: #ffacba;
+}
+
+.arena-liga .arena-liga-sem-historico {
+  display: block;
+  min-width: 152px;
+  color: #9297ab;
+  font-size: 11px;
+  text-align: center;
+}
+
+/* Mensagens e rodapé */
+
+.arena-liga .arena-liga-divisao-rodape {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--liga-borda);
+  color: var(--liga-suave);
+  font-size: 10px;
+}
+
+.arena-liga .arena-liga-observacao {
+  margin: 18px 0;
+  color: var(--liga-suave);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.arena-liga .arena-liga-aviso {
+  padding: 28px;
+  border: 1px solid var(--liga-borda);
+  border-radius: 13px;
+  background: var(--liga-painel);
+  color: #c9ccda;
+  line-height: 1.7;
+  text-align: center;
+}
+
+.arena-liga .arena-liga-aviso h4 {
+  margin: 0 0 8px;
+  color: var(--liga-texto);
+}
+
+.arena-liga .arena-liga-aviso p {
+  margin: 0 0 12px;
+}
+
+.arena-liga .arena-liga-aviso.erro {
+  border-color: #85505e;
+  background: #2a1c24;
+  color: #ffc0cc;
+}
+
+.arena-liga .arena-liga-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.arena-liga abbr {
+  text-decoration: none;
+}
+
+.arena-liga a:focus-visible,
+.arena-liga button:focus-visible,
+.arena-liga select:focus-visible,
+.arena-liga .arena-liga-tabela-rolagem:focus-visible {
+  outline: 2px solid var(--liga-destaque);
+  outline-offset: 3px;
+}
+
+@keyframes arena-liga-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 640px) {
+  .arena-liga .arena-liga-topo {
+    padding-inline: 0;
+  }
+
+  .arena-liga .arena-liga-titulo {
+    gap: 10px;
+  }
+
+  .arena-liga .arena-liga-navegacao {
+    width: 100%;
+  }
+
+  .arena-liga .arena-liga-aba {
+    flex: 1 1 40%;
+    padding: 10px;
+  }
+
+  .arena-liga .arena-liga-campo {
+    max-width: none;
+  }
+
+  .arena-liga .arena-liga-filtros > button {
+    width: 100%;
+  }
+
+  .arena-liga .arena-liga-divisao-cabecalho {
+    padding: 16px 12px;
+    gap: 10px;
+  }
+
+  .arena-liga .arena-liga-divisao-identidade h4 {
+    font-size: 16px;
+  }
+
+  .arena-liga .arena-liga-quantidade {
+    padding: 5px 8px;
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arena-liga *,
+  .arena-liga *::before,
+  .arena-liga *::after {
+    animation: none;
+    transition: none;
+  }
+}
