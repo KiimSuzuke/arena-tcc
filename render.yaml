@@ -4,6 +4,8 @@ services:
     name: arena-tcc
     runtime: docker
     plan: free
+    # Mesma região do banco na Neon (AWS US East 2, Ohio).
+    region: ohio
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/campeonatos
     envVars:
