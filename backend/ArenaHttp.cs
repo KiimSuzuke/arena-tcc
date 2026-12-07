@@ -174,6 +174,29 @@ public static class ArenaHttp
         return null;
     }
 
+    // Como ComProtecaoDeEscrita, mas sem exigir login (ex.: chat de
+    // suporte de visitantes): escritas só precisam do cabeçalho e da origem.
+    public static TBuilder ComProtecaoAnonima<TBuilder>(this TBuilder builder)
+        where TBuilder : IEndpointConventionBuilder
+    {
+        builder.AddEndpointFilter(async (contexto, proximo) =>
+        {
+            var http = contexto.HttpContext;
+            http.Response.Headers.CacheControl = "no-store";
+
+            if (!HttpMethods.IsGet(http.Request.Method) &&
+                (http.Request.Headers["X-Arena-Request"] != "1" ||
+                 !OrigemPermitida(http.Request.Headers.Origin.ToString())))
+            {
+                return Erro("Requisição inválida.", 403);
+            }
+
+            return await proximo(contexto);
+        });
+
+        return builder;
+    }
+
     // Filtro para grupos/rotas: GET passa direto; demais métodos exigem
     // sessão, X-Arena-Request e origem permitida.
     public static TBuilder ComProtecaoDeEscrita<TBuilder>(this TBuilder builder)

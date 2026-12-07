@@ -35,7 +35,7 @@ public static class SuporteEndpoints
         app.MapGet("/api/suporte/status", (AssistenteSuporte assistente) =>
             Results.Ok(new { online = assistente.Online(), horario = assistente.Horario, ia = assistente.IaConfigurada }));
 
-        var grupo = app.MapGroup("/api/suporte").ComProtecaoDeEscrita();
+        var grupo = app.MapGroup("/api/suporte").ComProtecaoAnonima();
 
         grupo.MapPost("/conversas", NovaConversa).RequireRateLimiting("suporte-novo");
         grupo.MapGet("/conversa", ConversaAtual);
