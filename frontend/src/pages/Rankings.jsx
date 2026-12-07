@@ -1,282 +1,395 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { mensagemErro } from "../services/api";
-import { listarCampeoesArena, POSICOES } from "../services/CampeoesService";
-import { consultarRankings } from "../services/JogadoresService";
+import { consultarScore } from "../services/PlataformaService";
 import "../GestaoArena.css";
 import "../PlataformaArena.css";
 
-const nomePosicao = (codigo) => POSICOES.find((p) => p.codigo === codigo)?.nome ?? codigo ?? "—";
-const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
+const ROTAS = [
+  ["", "ALL"],
+  ["TOP", "TOP"],
+  ["MID", "MID"],
+  ["JGL", "JUNGLE"],
+  ["AD", "ADC"],
+  ["SUP", "SUPORT"],
+];
 
-function Iniciais({ nome }) {
-  const texto = nome.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
-  return <span className="rk-avatar" aria-hidden="true">{texto}</span>;
+const NOME_ROTA = { TOP: "Top", JGL: "Jungle", MID: "Mid", AD: "ADC", SUP: "Suporte" };
+const POR_PAGINA = 25;
+const EIXOS = [
+  ["combate", "Combate"],
+  ["dano", "Dano"],
+  ["farm", "Farm"],
+  ["visao", "Visão"],
+  ["objetivos", "Objetivos"],
+];
+
+function Divisao({ valor }) {
+  if (!valor) return <span className="rk2-div vazia">—</span>;
+  return <span className={`rk2-div div-${valor.toLowerCase()}`}>{valor}</span>;
 }
 
-// Pódio dos três primeiros (2º, 1º, 3º, como num pódio de verdade).
-function Podio({ itens, render }) {
-  const ordem = [itens[1], itens[0], itens[2]].filter(Boolean);
+function Posicao({ n }) {
+  if (n <= 3) {
+    return (
+      <span className={`rk2-medalha m${n}`} aria-label={`${n}º lugar`}>
+        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M7 2h4l1 5-3 2zM17 2h-4l-1 5 3 2z" fill="currentColor" opacity=".7" />
+          <circle cx="12" cy="15" r="6.5" fill="currentColor" />
+          <text x="12" y="18.2" textAnchor="middle" fontSize="8" fontWeight="900" fill="#141020">{n}</text>
+        </svg>
+      </span>
+    );
+  }
+  return <span className="rk2-numero">{n}</span>;
+}
+
+function Avatar({ nome }) {
+  const ini = nome.trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
+  return <span className="rk2-avatar" aria-hidden="true">{ini}</span>;
+}
+
+// Radar de 5 eixos (0–100). Eixo sem dado fica no centro e com aviso.
+function Radar({ valores }) {
+  const tamanho = 220;
+  const centro = tamanho / 2;
+  const raio = 78;
+  const ponto = (i, v) => {
+    const ang = -Math.PI / 2 + (i * 2 * Math.PI) / EIXOS.length;
+    return [centro + Math.cos(ang) * raio * v, centro + Math.sin(ang) * raio * v];
+  };
+  const pontos = EIXOS.map(([k], i) => ponto(i, (valores?.[k] ?? 0) / 100));
+
   return (
-    <ol className="rk-podio">
-      {ordem.map((item) => {
-        const lugar = itens.indexOf(item) + 1;
+    <svg className="rk2-radar" viewBox={`0 0 ${tamanho} ${tamanho}`} role="img"
+      aria-label={EIXOS.map(([k, n]) => `${n}: ${valores?.[k] ?? "sem dados"}`).join(", ")}>
+      {[0.25, 0.5, 0.75, 1].map((n) => (
+        <polygon key={n} className="rk2-radar-grade" points={EIXOS.map((_, i) => ponto(i, n).join(",")).join(" ")} />
+      ))}
+      {EIXOS.map((_, i) => {
+        const [x, y] = ponto(i, 1);
+        return <line key={i} className="rk2-radar-grade" x1={centro} y1={centro} x2={x} y2={y} />;
+      })}
+      <polygon className="rk2-radar-area" points={pontos.map((p) => p.join(",")).join(" ")} />
+      {pontos.map(([x, y], i) => <circle key={i} className="rk2-radar-ponto" cx={x} cy={y} r="3" />)}
+      {EIXOS.map(([k, n], i) => {
+        const [x, y] = ponto(i, 1.22);
         return (
-          <li key={lugar} className={`rk-lugar rk-lugar-${lugar}`}>
-            <span className="rk-medalha">{lugar}º</span>
-            {render(item)}
-          </li>
+          <text key={k} x={x} y={y + 3} textAnchor="middle" className="rk2-radar-rotulo">
+            {n}{valores?.[k] === null || valores?.[k] === undefined ? "*" : ""}
+          </text>
         );
       })}
-    </ol>
+    </svg>
   );
 }
 
-// Rankings calculados a partir dos resultados, estatísticas e Drafts reais.
+function Ordenavel({ campo, ordem, setOrdem, children, numero }) {
+  const ativo = ordem.campo === campo;
+  return (
+    <th className={numero ? "numero" : undefined} aria-sort={ativo ? (ordem.desc ? "descending" : "ascending") : "none"}>
+      <button type="button" onClick={() => setOrdem({ campo, desc: ativo ? !ordem.desc : true })}>
+        {children} <span aria-hidden="true">{ativo ? (ordem.desc ? "▼" : "▲") : "⇅"}</span>
+      </button>
+    </th>
+  );
+}
+
+function ordenar(lista, ordem) {
+  const valor = (x) => {
+    const v = x[ordem.campo];
+    if (ordem.campo === "divisao") return v ? "DCBAS".indexOf(v) : -1;
+    return typeof v === "string" ? v.toLowerCase() : v ?? -1;
+  };
+  return [...lista].sort((a, b) => {
+    const va = valor(a);
+    const vb = valor(b);
+    const r = va < vb ? -1 : va > vb ? 1 : 0;
+    return ordem.desc ? -r : r;
+  });
+}
+
 export default function Rankings() {
-  const [dados, setDados] = useState(null);
-  const [faixa, setFaixa] = useState([]);
-  const [erro, setErro] = useState("");
   const [aba, setAba] = useState("jogadores");
-  const [busca, setBusca] = useState("");
+  const [split, setSplit] = useState("");
+  const [rota, setRota] = useState("");
+  const [dados, setDados] = useState(null);
+  const [erro, setErro] = useState("");
+  const [pagina, setPagina] = useState(1);
+  const [ordem, setOrdem] = useState({ campo: "score", desc: true });
+  const [timeRadar, setTimeRadar] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
-
-    consultarRankings(controller.signal)
-      .then(setDados)
+    consultarScore(split, rota, controller.signal)
+      .then((r) => {
+        setDados(r);
+        setErro("");
+      })
       .catch((error) => !controller.signal.aborted && setErro(mensagemErro(error)));
-
-    // Faixa decorativa com campeões do catálogo.
-    listarCampeoesArena(controller.signal)
-      .then((r) => setFaixa(r.campeoes.slice(0, 160).filter((_, i) => i % 13 === 0).slice(0, 12)))
-      .catch(() => null);
-
     return () => controller.abort();
-  }, []);
+  }, [split, rota]);
 
-  const jogadores = useMemo(
-    () => (dados?.jogadores ?? []).filter((j) => j.nome.toLowerCase().includes(busca.trim().toLowerCase())),
-    [dados, busca]
-  );
+  const lista = useMemo(() => {
+    if (!dados) return [];
+    const base = aba === "jogadores" ? dados.jogadores : aba === "times" ? dados.times : dados.ligas;
+    return ordenar(base, ordem);
+  }, [dados, aba, ordem]);
 
-  const equipes = useMemo(
-    () => (dados?.equipes ?? []).filter((e) => `${e.nome} ${e.sigla}`.toLowerCase().includes(busca.trim().toLowerCase())),
-    [dados, busca]
-  );
+  const paginas = Math.max(1, Math.ceil(lista.length / POR_PAGINA));
+  const atual = Math.min(pagina, paginas);
+  const visiveis = lista.slice((atual - 1) * POR_PAGINA, atual * POR_PAGINA);
+  const posicaoOriginal = useMemo(() => {
+    const base = aba === "jogadores" ? dados?.jogadores : aba === "times" ? dados?.times : dados?.ligas;
+    return new Map((base ?? []).map((x, i) => [x.id, i + 1]));
+  }, [dados, aba]);
+
+  const time = dados?.times.find((t) => String(t.id) === timeRadar) ?? dados?.times[0];
+  const destaques = dados?.destaques;
+
+  function trocarAba(id) {
+    setAba(id);
+    setPagina(1);
+    setOrdem({ campo: id === "ligas" ? "score" : "score", desc: true });
+  }
+
+  const titulo = { jogadores: "Ranking de Jogadores", times: "Ranking de Times", ligas: "Ligas e Campeonatos" }[aba];
+  const rotulo = { jogadores: "jogadores", times: "times", ligas: "ligas" }[aba];
 
   return (
-    <main className="rk-pagina">
-      {faixa.length > 0 && (
-        <div className="rk-faixa" aria-hidden="true">
-          {faixa.map((c) => <img key={c.id} src={c.imagem} alt="" />)}
-        </div>
-      )}
+    <main className="rk2-pagina">
+      <div className="rk2-layout">
+        <section className="rk2-principal">
+          <div className="rk2-abas" role="tablist">
+            {[
+              ["jogadores", "Jogadores", "M8 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c0-3.3 2.7-6 6-6s6 2.7 6 6Zm12 0c0-1.5-.4-2.9-1.1-4.1A6 6 0 0 1 22 20Z"],
+              ["times", "Times", "M3 21V10l9-6 9 6v11h-6v-6H9v6Z"],
+              ["ligas", "Ligas", "M7 3h10v3a5 5 0 0 1-10 0Zm-4 1h3v2a3 3 0 0 1-3-2Zm15 0h3a3 3 0 0 1-3 2ZM10 14h4v3h3v4H7v-4h3Z"],
+            ].map(([id, nome, icone]) => (
+              <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => trocarAba(id)}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d={icone} /></svg>
+                {nome}
+              </button>
+            ))}
+          </div>
 
-      <header className="rk-topo">
-        <span className="rk-icone" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M8 21V11M12 21V4M16 21v-7M4 21h16" />
-          </svg>
-        </span>
-        <h1>Rankings &amp; Estatísticas</h1>
-        <p>Calculados com as partidas finalizadas, as estatísticas e os Drafts dos campeonatos do ARENA.</p>
-      </header>
+          <h1 className="rk2-titulo">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M7 3h10v3a5 5 0 0 1-10 0Zm-4 1h3v2a3 3 0 0 1-3-2Zm15 0h3a3 3 0 0 1-3 2ZM10 14h4v3h3v4H7v-4h3Z" />
+            </svg>
+            {titulo}
+          </h1>
 
-      {erro && <p className="gs-erro" role="alert">{erro}</p>}
-      {!dados && !erro && <p role="status" className="rk-carregando">Carregando rankings...</p>}
-
-      {dados && (
-        <>
-          <div className="rk-controles">
-            <div className="rk-abas" role="tablist">
-              {[
-                ["jogadores", "Jogadores"],
-                ["equipes", "Equipes"],
-                ["campeoes", "Campeões"],
-              ].map(([id, rotulo]) => (
-                <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => setAba(id)}>
-                  {rotulo}
-                </button>
-              ))}
-            </div>
-            {aba !== "campeoes" && (
-              <input
-                type="search"
-                className="rk-busca"
-                placeholder={aba === "jogadores" ? "Buscar jogador" : "Buscar equipe"}
-                aria-label="Buscar"
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-              />
+          <div className="rk2-filtros">
+            <span className="rk2-rotulo">SPLIT</span>
+            <button type="button" aria-pressed={split === ""} onClick={() => { setSplit(""); setPagina(1); }}>Todos</button>
+            {dados?.splits.map((s) => (
+              <button key={s} type="button" aria-pressed={split === s} onClick={() => { setSplit(s); setPagina(1); }}>{s}</button>
+            ))}
+            {aba !== "ligas" && (
+              <>
+                <span className="rk2-rotulo">ROLE</span>
+                {ROTAS.map(([id, nome]) => (
+                  <button key={nome} type="button" aria-pressed={rota === id} onClick={() => { setRota(id); setPagina(1); }}>{nome}</button>
+                ))}
+              </>
             )}
           </div>
 
-          {aba === "jogadores" && (
-            jogadores.length === 0 ? (
-              <p className="rk-vazio">Nenhuma estatística registrada ainda.</p>
-            ) : (
-              <>
-                {!busca && jogadores.length >= 3 && (
-                  <Podio
-                    itens={jogadores.slice(0, 3)}
-                    render={(j) => (
-                      <Link to={`/jogadores/${j.id}`} className="rk-podio-card">
-                        {j.principal ? <img src={j.principal.imagem} alt="" /> : <Iniciais nome={j.nome} />}
-                        <strong>{j.nome}</strong>
-                        <span>{j.equipe ? `[${j.equipe.sigla}] ` : ""}{nomePosicao(j.lane)}</span>
-                        <em>KDA {Number(j.kda).toFixed(2)}</em>
-                      </Link>
-                    )}
-                  />
-                )}
+          {erro && <p className="gs-erro" role="alert">{erro}</p>}
+          {!dados && !erro && <p className="rk2-vazio" role="status">Carregando rankings...</p>}
 
-                <div className="rk-tabela-envoltorio">
-                  <table className="rk-tabela">
-                    <thead>
-                      <tr>
-                        <th>#</th>
-                        <th>Jogador</th>
-                        <th>Posição</th>
-                        <th>Main</th>
-                        <th className="numero">Partidas</th>
-                        <th className="numero">Win rate</th>
-                        <th className="numero">K / D / A</th>
-                        <th className="numero">KDA</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {jogadores.map((j) => {
-                        const posicao = dados.jogadores.indexOf(j) + 1;
-                        const wr = pct(j.vitorias, j.decididas);
-                        return (
-                          <tr key={j.id}>
-                            <td><span className="rk-posicao" data-top={posicao <= 3}>{posicao}</span></td>
-                            <td>
-                              <Link to={`/jogadores/${j.id}`} className="rk-jogador">
-                                <Iniciais nome={j.nome} />
-                                <span>
-                                  <strong>{j.nome}</strong>
-                                  {j.equipe && <small>[{j.equipe.sigla}] {j.equipe.nome}</small>}
-                                </span>
-                              </Link>
-                            </td>
-                            <td>{nomePosicao(j.lane)}</td>
-                            <td>{j.principal && <img className="rk-main" src={j.principal.imagem} alt={j.principal.nome} title={j.principal.nome} />}</td>
-                            <td className="numero">{j.partidas}</td>
-                            <td className="numero">
-                              <span className="rk-wr" data-alto={wr >= 50}>{j.decididas ? `${wr}%` : "—"}</span>
-                            </td>
-                            <td className="numero">{j.abates} / {j.mortes} / {j.assistencias}</td>
-                            <td className="numero"><strong>{Number(j.kda).toFixed(2)}</strong></td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )
+          {dados && lista.length === 0 && (
+            <p className="rk2-vazio">
+              Nenhum dado para estes filtros. O Score aparece quando o organizador lança as estatísticas das partidas.
+            </p>
           )}
 
-          {aba === "equipes" && (
-            equipes.length === 0 ? (
-              <p className="rk-vazio">Ainda não há partidas finalizadas.</p>
-            ) : (
-              <>
-                {!busca && equipes.length >= 3 && (
-                  <Podio
-                    itens={equipes.slice(0, 3)}
-                    render={(e) => (
-                      <Link to={`/equipes/${e.id}`} className="rk-podio-card">
-                        <span className="rk-avatar rk-sigla">{e.sigla}</span>
-                        <strong>{e.nome}</strong>
-                        <span>{e.vitorias}V · {e.derrotas}D</span>
-                        <em>{pct(e.vitorias, e.partidas)}% de vitórias</em>
-                      </Link>
-                    )}
-                  />
-                )}
-                <div className="rk-tabela-envoltorio">
-                  <table className="rk-tabela">
-                    <thead>
-                      <tr>
-                        <th>#</th>
-                        <th>Equipe</th>
-                        <th className="numero">Partidas</th>
-                        <th className="numero">Vitórias</th>
-                        <th className="numero">Derrotas</th>
-                        <th className="numero">Win rate</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {equipes.map((e) => {
-                        const posicao = dados.equipes.indexOf(e) + 1;
-                        const wr = pct(e.vitorias, e.partidas);
-                        return (
-                          <tr key={e.id}>
-                            <td><span className="rk-posicao" data-top={posicao <= 3}>{posicao}</span></td>
-                            <td>
-                              <Link to={`/equipes/${e.id}`} className="rk-jogador">
-                                <span className="rk-avatar rk-sigla">{e.sigla}</span>
-                                <strong>{e.nome}</strong>
-                              </Link>
-                            </td>
-                            <td className="numero">{e.partidas}</td>
-                            <td className="numero">{e.vitorias}</td>
-                            <td className="numero">{e.derrotas}</td>
-                            <td className="numero"><span className="rk-wr" data-alto={wr >= 50}>{wr}%</span></td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )
-          )}
-
-          {aba === "campeoes" && (
-            dados.campeoesDraft.length === 0 ? (
-              <p className="rk-vazio">Nenhum Draft registrado.</p>
-            ) : (
-              <div className="rk-tabela-envoltorio">
-                <table className="rk-tabela">
-                  <thead>
+          {dados && lista.length > 0 && (
+            <div className="rk2-tabela-envoltorio">
+              <table className="rk2-tabela">
+                <thead>
+                  {aba === "jogadores" && (
                     <tr>
                       <th>#</th>
-                      <th>Campeão</th>
-                      <th className="numero">Picks</th>
-                      <th className="numero">Bans</th>
-                      <th className="numero">Presença</th>
+                      <Ordenavel campo="nome" ordem={ordem} setOrdem={setOrdem}>JOGADOR</Ordenavel>
+                      <th>CAMPEÕES</th>
+                      <Ordenavel campo="partidas" ordem={ordem} setOrdem={setOrdem} numero>PARTIDAS</Ordenavel>
+                      <Ordenavel campo="divisao" ordem={ordem} setOrdem={setOrdem}>DIVISÃO</Ordenavel>
+                      <Ordenavel campo="score" ordem={ordem} setOrdem={setOrdem} numero>SCORE</Ordenavel>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {dados.campeoesDraft.map((c, i) => (
-                      <tr key={c.campeaoId}>
-                        <td><span className="rk-posicao" data-top={i < 3}>{i + 1}</span></td>
-                        <td>
-                          <span className="rk-jogador">
-                            <img className="rk-main" src={c.imagem} alt="" />
-                            <strong>{c.nome}</strong>
-                          </span>
-                        </td>
-                        <td className="numero">{c.picks}</td>
-                        <td className="numero">{c.bans}</td>
-                        <td className="numero">{c.total}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )
+                  )}
+                  {aba === "times" && (
+                    <tr>
+                      <th>#</th>
+                      <Ordenavel campo="nome" ordem={ordem} setOrdem={setOrdem}>TIME</Ordenavel>
+                      <Ordenavel campo="partidas" ordem={ordem} setOrdem={setOrdem} numero>PARTIDAS</Ordenavel>
+                      <Ordenavel campo="vitorias" ordem={ordem} setOrdem={setOrdem} numero>V - D</Ordenavel>
+                      <Ordenavel campo="divisao" ordem={ordem} setOrdem={setOrdem}>DIVISÃO</Ordenavel>
+                      <Ordenavel campo="score" ordem={ordem} setOrdem={setOrdem} numero>SCORE</Ordenavel>
+                    </tr>
+                  )}
+                  {aba === "ligas" && (
+                    <tr>
+                      <Ordenavel campo="nome" ordem={ordem} setOrdem={setOrdem}>LIGA</Ordenavel>
+                      <Ordenavel campo="split" ordem={ordem} setOrdem={setOrdem}>SPLIT</Ordenavel>
+                      <Ordenavel campo="divisao" ordem={ordem} setOrdem={setOrdem}>DIVISÃO</Ordenavel>
+                      <Ordenavel campo="equipes" ordem={ordem} setOrdem={setOrdem} numero>TIMES</Ordenavel>
+                      <Ordenavel campo="partidas" ordem={ordem} setOrdem={setOrdem} numero>PARTIDAS</Ordenavel>
+                      <th>LÍDER</th>
+                      <Ordenavel campo="score" ordem={ordem} setOrdem={setOrdem} numero>SCORE MÉDIO</Ordenavel>
+                    </tr>
+                  )}
+                </thead>
+                <tbody>
+                  {aba === "jogadores" && visiveis.map((j) => (
+                    <tr key={j.id}>
+                      <td><Posicao n={posicaoOriginal.get(j.id)} /></td>
+                      <td>
+                        <Link to={`/jogadores/${j.id}`} className="rk2-jogador">
+                          <Avatar nome={j.nome} />
+                          <strong>{j.nome}</strong>
+                          <small>{j.equipe.nome}{j.divisao && ` · DIV ${j.divisao}`} · {NOME_ROTA[j.lane]}</small>
+                        </Link>
+                      </td>
+                      <td>
+                        <span className="rk2-campeoes">
+                          {j.campeoes.map((c) => c.imagem && <img key={c.id} src={c.imagem} alt={c.id} title={c.id} />)}
+                        </span>
+                      </td>
+                      <td className="numero">{j.partidas}</td>
+                      <td><Divisao valor={j.divisao} /></td>
+                      <td className="numero"><strong className="rk2-score">{Math.round(j.score)}</strong></td>
+                    </tr>
+                  ))}
+
+                  {aba === "times" && visiveis.map((t) => (
+                    <tr key={t.id}>
+                      <td><Posicao n={posicaoOriginal.get(t.id)} /></td>
+                      <td>
+                        <Link to={`/equipes/${t.id}`} className="rk2-jogador">
+                          <span className="rk2-avatar quadrado">{t.sigla}</span>
+                          <strong>{t.nome}</strong>
+                        </Link>
+                      </td>
+                      <td className="numero">{t.partidas}</td>
+                      <td className="numero">{t.vitorias} - {t.derrotas}</td>
+                      <td><Divisao valor={t.divisao} /></td>
+                      <td className="numero"><strong className="rk2-score">{Math.round(t.score)}</strong></td>
+                    </tr>
+                  ))}
+
+                  {aba === "ligas" && visiveis.map((l) => (
+                    <tr key={l.id}>
+                      <td><Link to={`/campeonatos/${l.id}`} className="rk2-jogador"><strong>{l.nome}</strong></Link></td>
+                      <td>{l.split ?? "—"}</td>
+                      <td><Divisao valor={l.divisao} /></td>
+                      <td className="numero">{l.equipes}</td>
+                      <td className="numero">{l.partidas}</td>
+                      <td>{l.lider ? <Link to={`/jogadores/${l.lider.id}`}>{l.lider.nome}</Link> : "—"}</td>
+                      <td className="numero"><strong className="rk2-score">{l.score === null ? "—" : Math.round(l.score)}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
 
-          <p className="rk-rodape">
-            Quer ver a sua evolução? Abra a <Link to="/analise">Análise de Desempenho</Link>.
-          </p>
-        </>
-      )}
+          {dados && lista.length > 0 && (
+            <nav className="rk2-paginacao" aria-label="Páginas">
+              <button type="button" disabled={atual === 1} onClick={() => setPagina(atual - 1)}>← Anterior</button>
+              <span>Página {atual} de {paginas} ({lista.length} {rotulo})</span>
+              <button type="button" disabled={atual === paginas} onClick={() => setPagina(atual + 1)}>Próxima →</button>
+            </nav>
+          )}
+
+          <details className="rk2-como">
+            <summary>Como o Score é calculado?</summary>
+            <p>
+              Cada partida recebe uma nota de 0 a 100 comparando o jogador com todos que jogaram na mesma rota:
+              Combate (KDA e participação em abates) 40%, Vitória 20%, Dano 15%, Farm 10%, Visão 10% e Objetivos 5%.
+              Quando a partida não tem algum dado (por exemplo, dano), o peso dele é redistribuído. O Score é a média
+              das notas. Só entram partidas reais lançadas pelos organizadores.
+            </p>
+          </details>
+        </section>
+
+        <aside className="rk2-lateral">
+          <section className="rk2-caixa">
+            <h2>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 21V10h4v11Zm6 0V3h4v18Zm6 0v-7h4v7Z" /></svg>
+              Força Média por Divisão
+            </h2>
+            {dados?.divisoes.length ? (
+              <ul className="rk2-divisoes">
+                {dados.divisoes.map((d) => (
+                  <li key={d.divisao}>
+                    <Divisao valor={d.divisao} />
+                    <span>Divisão {d.divisao}</span>
+                    <strong className={`div-texto-${d.divisao.toLowerCase()}`}>{Math.round(d.score)}</strong>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="rk2-ajuda">Defina a divisão (S, A, B, C ou D) de cada campeonato na gestão para ver esta comparação.</p>
+            )}
+          </section>
+
+          <section className="rk2-caixa">
+            <h2>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" /></svg>
+              Análise por Time
+            </h2>
+            {dados?.times.length ? (
+              <>
+                <select className="rk2-select" value={time ? String(time.id) : ""} onChange={(e) => setTimeRadar(e.target.value)} aria-label="Escolher time">
+                  {dados.times.map((t) => (
+                    <option key={t.id} value={t.id}>{t.nome.toUpperCase()}{t.divisao ? ` — DIV ${t.divisao}` : ""}</option>
+                  ))}
+                </select>
+                {time && (
+                  <>
+                    <p className="rk2-ajuda centro">
+                      {time.nome}{time.divisao && ` · Divisão ${time.divisao}`} · {time.partidas} partidas
+                    </p>
+                    <Radar valores={time.radar} />
+                    {!dados.temDadosExtras && (
+                      <p className="rk2-ajuda">* Sem dados de dano, farm, visão e objetivos ainda: preencha-os nas estatísticas das partidas.</p>
+                    )}
+                  </>
+                )}
+              </>
+            ) : (
+              <p className="rk2-ajuda">Sem partidas com estatísticas.</p>
+            )}
+          </section>
+
+          <section className="rk2-caixa">
+            <h2>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6Z" /></svg>
+              Destaques
+            </h2>
+            {destaques?.melhorMedia ? (
+              <ul className="rk2-destaques">
+                {[
+                  ["Melhor Média", destaques.melhorMedia && `${destaques.melhorMedia.nome} (${destaques.melhorMedia.valor})`],
+                  ["Melhor Nota", destaques.melhorNota && `${destaques.melhorNota.nome} (${destaques.melhorNota.valor})`],
+                  ["Melhor Time", destaques.melhorTime && `${destaques.melhorTime.nome} (${destaques.melhorTime.valor})`],
+                  ["Melhor Role", destaques.melhorRota && `${(NOME_ROTA[destaques.melhorRota.rota] ?? destaques.melhorRota.rota).toUpperCase()} (${destaques.melhorRota.valor})`],
+                  ["Mais Consistente", destaques.maisConsistente && destaques.maisConsistente.nome],
+                ].map(([nome, valor]) => valor && (
+                  <li key={nome}>
+                    <span>{nome}</span>
+                    <strong>{valor}</strong>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="rk2-ajuda">Os destaques aparecem com as primeiras partidas.</p>
+            )}
+          </section>
+        </aside>
+      </div>
     </main>
   );
 }

@@ -14,6 +14,7 @@ import {
   salvarServicoCoach,
   testarEmail,
   consultarCoach,
+  consultarSeguranca,
 } from "../services/PlataformaService";
 
 const STATUS_CONTATO = {
@@ -380,6 +381,73 @@ export function AdminEmail() {
       </button>
       {estado.mensagem && <p className="gs-mensagem" role="status">{estado.mensagem}</p>}
       {estado.erro && <p className="gs-erro" role="alert">{estado.erro}</p>}
+    </section>
+  );
+}
+
+export function AdminSeguranca() {
+  const [dados, setDados] = useState(null);
+  const [erro, setErro] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    consultarSeguranca(controller.signal)
+      .then(setDados)
+      .catch((error) => !controller.signal.aborted && setErro(mensagemErro(error)));
+    return () => controller.abort();
+  }, []);
+
+  return (
+    <section className="gs-painel">
+      <h2>Segurança</h2>
+      <p>
+        Login bloqueado por 15 minutos depois de 5 senhas erradas na mesma conta (além do limite por IP), cabeçalhos
+        de segurança no site inteiro e registro de toda ação feita por administradores.
+      </p>
+      {erro && <p className="gs-erro" role="alert">{erro}</p>}
+      {dados && (
+        <>
+          <div className="gs-numeros">
+            <div className="gs-numero"><span>SENHAS ERRADAS (24H)</span><strong>{dados.falhasLogin24h}</strong></div>
+            <div className="gs-numero"><span>CONTAS BLOQUEADAS AGORA</span><strong>{dados.contasBloqueadas.length}</strong></div>
+          </div>
+          {dados.contasBloqueadas.length > 0 && (
+            <ul className="gs-lista">
+              {dados.contasBloqueadas.map((c) => (
+                <li key={c.email} className="gs-item">
+                  <div className="gs-item-info">
+                    <strong>{c.email}</strong>
+                    <small>{c.falhas} tentativas · última {formatarData(c.ultima, true)}</small>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h3>Auditoria (últimas ações de administradores)</h3>
+          {dados.auditoria.length === 0 ? (
+            <p>Nenhuma ação registrada ainda.</p>
+          ) : (
+            <div className="gs-tabela-envoltorio">
+              <table className="gs-tabela">
+                <thead>
+                  <tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Resultado</th><th>IP</th></tr>
+                </thead>
+                <tbody>
+                  {dados.auditoria.map((a) => (
+                    <tr key={a.id}>
+                      <td>{formatarData(a.criadoEm, true)}</td>
+                      <td>{a.usuario ?? "—"}</td>
+                      <td><code>{a.metodo} {a.rota}</code></td>
+                      <td>{a.status}</td>
+                      <td>{a.ip}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
     </section>
   );
 }

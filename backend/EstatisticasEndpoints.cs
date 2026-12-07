@@ -13,7 +13,11 @@ public static class EstatisticasEndpoints
         int? Abates,
         int? Mortes,
         int? Assistencias,
-        int Versao
+        int Versao,
+        int? Dano = null,
+        int? Farm = null,
+        int? Visao = null,
+        int? Objetivos = null
     );
 
     public static void MapearEstatisticas(this WebApplication app)
@@ -176,6 +180,10 @@ public static class EstatisticasEndpoints
                             'abates', d.abates,
                             'mortes', d.mortes,
                             'assistencias', d.assistencias,
+                            'dano', d.dano,
+                            'farm', d.farm,
+                            'visao', d.visao,
+                            'objetivos', d.objetivos,
                             'versao', d.versao
                         )
                         ORDER BY d.equipe_id, d.lane, d.usuario_id
@@ -237,6 +245,10 @@ public static class EstatisticasEndpoints
             dados.Versao < 0 ||
             campeaoId.Length is < 1 or > 80 ||
             lane is not ("TOP" or "JGL" or "MID" or "AD" or "SUP") ||
+            dados.Dano is < 0 or > 500000 ||
+            dados.Farm is < 0 or > 3000 ||
+            dados.Visao is < 0 or > 1000 ||
+            dados.Objetivos is < 0 or > 100 ||
             dados.Abates is null or < 0 or > 1000 ||
             dados.Mortes is null or < 0 or > 1000 ||
             dados.Assistencias is null or < 0 or > 1000
@@ -445,9 +457,13 @@ public static class EstatisticasEndpoints
                 abates,
                 mortes,
                 assistencias,
+                dano,
+                farm,
+                visao,
+                objetivos,
                 versao
             )
-            SELECT $1, $2, $3, $4, $5, $6, $7, $8, 1
+            SELECT $1, $2, $3, $4, $5, $6, $7, $8, $10, $11, $12, $13, 1
             WHERE $9 = 0
                OR EXISTS (
                    SELECT 1
@@ -463,6 +479,10 @@ public static class EstatisticasEndpoints
                 abates = EXCLUDED.abates,
                 mortes = EXCLUDED.mortes,
                 assistencias = EXCLUDED.assistencias,
+                dano = EXCLUDED.dano,
+                farm = EXCLUDED.farm,
+                visao = EXCLUDED.visao,
+                objetivos = EXCLUDED.objetivos,
                 versao = public.arena_desempenhos.versao + 1
             WHERE public.arena_desempenhos.versao = $9
               AND public.arena_desempenhos.equipe_id = $3
@@ -481,8 +501,16 @@ public static class EstatisticasEndpoints
             dados.Abates.Value,
             dados.Mortes.Value,
             dados.Assistencias.Value,
-            dados.Versao
+            dados.Versao,
+            dados.Dano is int dano ? (object)dano : DBNull.Value,
+            dados.Farm is int farm ? (object)farm : DBNull.Value,
+            dados.Visao is int visao ? (object)visao : DBNull.Value,
+            dados.Objetivos is int objetivos ? (object)objetivos : DBNull.Value
         );
+        salvar.Parameters[9].NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Integer;
+        salvar.Parameters[10].NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Integer;
+        salvar.Parameters[11].NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Integer;
+        salvar.Parameters[12].NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Integer;
 
         var resultado = await salvar.ExecuteScalarAsync(ct);
 

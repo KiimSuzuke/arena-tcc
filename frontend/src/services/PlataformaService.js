@@ -183,3 +183,13 @@ export const acaoSala = (id, acao, corpo) =>
   requisitar(`/salas/${id}/${acao}`, { metodo: "POST", corpo });
 export const fixarTransmissao = (id, fixada) =>
   requisitar(`/transmissoes/${id}/fixar`, { metodo: "POST", corpo: { fixada } });
+
+// Ranking por Score (0–100) e painel de segurança.
+export const consultarScore = (split, rota, signal) => {
+  const p = new URLSearchParams();
+  if (split) p.set("split", split);
+  if (rota) p.set("rota", rota);
+  const q = p.toString();
+  return requisitar(`/rankings/score${q ? `?${q}` : ""}`, { signal });
+};
+export const consultarSeguranca = (signal) => requisitar("/admin/seguranca", { signal });

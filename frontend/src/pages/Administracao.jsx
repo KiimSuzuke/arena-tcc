@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { AdminAtendimento, AdminCoach, AdminEmail } from "../components/AdminPlataforma";
+import { AdminAtendimento, AdminCoach, AdminEmail, AdminSeguranca } from "../components/AdminPlataforma";
 import { useConta } from "../context/ContaContext";
 import { mensagemErro } from "../services/api";
 import { sincronizarCampeoes } from "../services/CampeoesService";
@@ -98,6 +98,7 @@ export default function Administracao() {
             ["atendimento", "Atendimento"],
             ["coach", "Coach"],
             ["email", "E-mails"],
+            ["seguranca", "Segurança"],
           ].map(([id, rotulo]) => (
             <button
               key={id}
@@ -119,6 +120,7 @@ export default function Administracao() {
       {dados && aba === "atendimento" && <AdminAtendimento />}
       {dados && aba === "coach" && <AdminCoach />}
       {dados && aba === "email" && <AdminEmail />}
+      {dados && aba === "seguranca" && <AdminSeguranca />}
 
       {dados && aba === "geral" && (
         <>

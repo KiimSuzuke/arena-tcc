@@ -23,7 +23,9 @@ public static class GestaoCampeonatosEndpoints
         string? Formato,
         DateTimeOffset? InicioEm,
         string? Premiacao,
-        string? Regulamento
+        string? Regulamento,
+        string? Divisao = null,
+        string? Split = null
     );
 
     public sealed record ExcluirRequest(string? Confirmacao);
@@ -80,7 +82,8 @@ public static class GestaoCampeonatosEndpoints
                     'id', c.id, 'nome', c.nome, 'jogo', c.jogo, 'status', c.status,
                     'equipesInscritas', c.equipes_inscritas, 'limiteEquipes', c.limite_equipes,
                     'descricao', c.descricao, 'formato', c.formato, 'inicioEm', c.inicio_em,
-                    'premiacao', c.premiacao, 'regulamento', c.regulamento
+                    'premiacao', c.premiacao, 'regulamento', c.regulamento,
+                    'divisao', c.divisao, 'split', c.split
                 ),
                 'totalPartidas', (
                     SELECT COUNT(*) FROM public.campeonato_partidas p WHERE p.campeonato_id = c.id
@@ -159,6 +162,8 @@ public static class GestaoCampeonatosEndpoints
         var formato = Texto(dados.Formato, 120, "formato", erros);
         var premiacao = Texto(dados.Premiacao, 1000, "premiacao", erros);
         var regulamento = Texto(dados.Regulamento, 8000, "regulamento", erros);
+        var divisao = dados.Divisao?.Trim().ToUpperInvariant() is { Length: 1 } d && "SABCD".Contains(d) ? d : null;
+        var split = Texto(dados.Split, 20, "split", erros);
 
         if (erros.Count > 0) return Results.ValidationProblem(erros);
 
@@ -167,7 +172,8 @@ public static class GestaoCampeonatosEndpoints
             """
             UPDATE public.campeonatos
             SET nome = $2, limite_equipes = $3, status = $4, descricao = $5,
-                formato = $6, inicio_em = $7, premiacao = $8, regulamento = $9
+                formato = $6, inicio_em = $7, premiacao = $8, regulamento = $9,
+                divisao = $10, split = $11
             WHERE id = $1 AND equipes_inscritas <= $3
             RETURNING id
             """,
@@ -176,7 +182,9 @@ public static class GestaoCampeonatosEndpoints
             (object?)formato ?? DBNull.Value,
             dados.InicioEm is DateTimeOffset inicio ? (object)inicio.UtcDateTime : DBNull.Value,
             (object?)premiacao ?? DBNull.Value,
-            (object?)regulamento ?? DBNull.Value
+            (object?)regulamento ?? DBNull.Value,
+            (object?)divisao ?? DBNull.Value,
+            (object?)split ?? DBNull.Value
         );
 
         comando.Parameters[4].NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Text;

@@ -170,6 +170,19 @@ checar "jogo 1 concluído com 20 ações" '[[ $(get /salas/$SALA | jq ".estado.j
 checar "próximo jogo trocando lados" '[[ $(post /salas/$SALA/proximo "{\"codigo\":\"$CB\",\"trocarLados\":true}") == 200 && $(jq -r ".estado.jogos[1].azul" /tmp/resposta) == "B" ]]'
 checar "Fearless bloqueia os picks do jogo 1" '[[ $(get /salas/$SALA | jq "[.bloqueadosSerie[]] | length") -eq 10 ]]'
 
+echo "14. Score, cabeçalhos e bloqueio de login"
+SCORE=$(get /rankings/score)
+checar "ranking por Score com jogadores e times" '[[ $(echo "$SCORE" | jq ".jogadores | length") -ge 10 && $(echo "$SCORE" | jq ".times | length") -ge 4 ]]'
+checar "Score entre 0 e 100 e campeões mais jogados" '[[ $(echo "$SCORE" | jq "[.jogadores[] | select(.score < 0 or .score > 100)] | length") -eq 0 && $(echo "$SCORE" | jq ".jogadores[0].campeoes | length") -ge 1 ]]'
+checar "filtro por rota" '[[ $(get "/rankings/score?rota=MID" | jq "[.jogadores[] | select(.lane != \"MID\")] | length") -eq 0 ]]'
+checar "destaques calculados" '[[ $(echo "$SCORE" | jq -r ".destaques.melhorMedia.nome") != "null" ]]'
+checar "cabeçalho nosniff" '[[ $(curl -sI "$API/plataforma" | grep -ci "x-content-type-options: nosniff") -eq 1 ]]'
+checar "sem cabeçalho Server" '[[ $(curl -sI "$API/plataforma" | grep -ci "^server:") -eq 0 ]]'
+post /logout > /dev/null
+sleep 61
+for i in 1 2 3 4 5; do post /login "{\"email\":\"jogador.ci@arena.test\",\"senha\":\"errada-$i-Senha\"}" > /dev/null; done
+checar "conta bloqueada após 5 senhas erradas" '[[ $(post /login "{\"email\":\"jogador.ci@arena.test\",\"senha\":\"$SENHA\"}") == 429 && $(jq -r ".codigo" /tmp/resposta) == "conta_bloqueada" ]]'
+
 rm -f "$COOKIES"
 echo
 if [[ $FALHAS -eq 0 ]]; then echo "Todos os testes passaram."; else echo "$FALHAS teste(s) falharam."; exit 1; fi

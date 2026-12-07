@@ -14,8 +14,22 @@ const vazio = {
   abates: "",
   mortes: "",
   assistencias: "",
+  dano: "",
+  farm: "",
+  visao: "",
+  objetivos: "",
   versao: 0,
 };
+
+// Campos opcionais que melhoram o Score (dano, farm, visão e objetivos).
+const EXTRAS = [
+  ["dano", "Dano a campeões", 500000],
+  ["farm", "Farm (CS)", 3000],
+  ["visao", "Placar de visão", 1000],
+  ["objetivos", "Objetivos (participações)", 100],
+];
+
+const opcional = (valor) => (valor === "" || valor === null || valor === undefined ? null : Number(valor));
 
 export default function EstatisticasPartida({
   campeonatoId,
@@ -90,6 +104,10 @@ export default function EstatisticasPartida({
       abates: String(registro.abates),
       mortes: String(registro.mortes),
       assistencias: String(registro.assistencias),
+      dano: registro.dano ?? "",
+      farm: registro.farm ?? "",
+      visao: registro.visao ?? "",
+      objetivos: registro.objetivos ?? "",
       versao: registro.versao,
     });
 
@@ -184,6 +202,10 @@ export default function EstatisticasPartida({
           abates: Number(campos.abates),
           mortes: Number(campos.mortes),
           assistencias: Number(campos.assistencias),
+          dano: opcional(campos.dano),
+          farm: opcional(campos.farm),
+          visao: opcional(campos.visao),
+          objetivos: opcional(campos.objetivos),
           versao: campos.versao,
         }
       );
@@ -201,6 +223,10 @@ export default function EstatisticasPartida({
         abates: Number(campos.abates),
         mortes: Number(campos.mortes),
         assistencias: Number(campos.assistencias),
+        dano: opcional(campos.dano),
+        farm: opcional(campos.farm),
+        visao: opcional(campos.visao),
+        objetivos: opcional(campos.objetivos),
         versao: resultado.versao,
       };
 
@@ -419,6 +445,22 @@ export default function EstatisticasPartida({
                       value={campos[campo]}
                       onChange={atualizar}
                       required
+                    />
+                  </label>
+                ))}
+
+                {EXTRAS.map(([campo, titulo, maximo]) => (
+                  <label key={campo} htmlFor={`${prefixo}-${campo}`}>
+                    {titulo} <small>(opcional)</small>
+                    <input
+                      id={`${prefixo}-${campo}`}
+                      name={campo}
+                      type="number"
+                      min="0"
+                      max={maximo}
+                      step="1"
+                      value={campos[campo]}
+                      onChange={atualizar}
                     />
                   </label>
                 ))}

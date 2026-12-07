@@ -158,6 +158,8 @@ function Informacoes({ dados, campeonatoId, onSalvo }) {
     inicioEm: paraCampoData(c.inicioEm),
     premiacao: c.premiacao ?? "",
     regulamento: c.regulamento ?? "",
+    divisao: c.divisao ?? "",
+    split: c.split ?? "",
   });
 
   const mudar = (evento) =>
@@ -221,6 +223,19 @@ function Informacoes({ dados, campeonatoId, onSalvo }) {
         <div className="gs-campo largo">
           <label htmlFor="gs-descricao">Descrição</label>
           <textarea id="gs-descricao" name="descricao" value={campos.descricao} onChange={mudar} maxLength={2000} />
+        </div>
+
+        <div className="gs-campo">
+          <label htmlFor="gs-divisao">Divisão (Rankings)</label>
+          <select id="gs-divisao" name="divisao" value={campos.divisao} onChange={mudar}>
+            <option value="">Sem divisão</option>
+            {["S", "A", "B", "C", "D"].map((d) => <option key={d} value={d}>Divisão {d}</option>)}
+          </select>
+        </div>
+
+        <div className="gs-campo">
+          <label htmlFor="gs-split">Split / temporada</label>
+          <input id="gs-split" name="split" value={campos.split} onChange={mudar} maxLength={20} placeholder="Ex.: 2026-1" />
         </div>
 
         <div className="gs-campo largo">

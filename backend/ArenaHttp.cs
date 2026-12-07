@@ -184,7 +184,9 @@ public static class ArenaHttp
                 return Erro("Área restrita a administradores.", 403);
             }
 
-            return await proximo(contexto);
+            var resultado = await proximo(contexto);
+            await Seguranca.Auditar(http, resultado);
+            return resultado;
         });
 
         return builder;

@@ -191,6 +191,9 @@ if (atrasDeProxy)
     });
 }
 
+// Não anuncia o servidor web nas respostas.
+builder.WebHost.ConfigureKestrel(opcoes => opcoes.AddServerHeader = false);
+
 var app = builder.Build();
 
 // Diagnóstico do envio de e-mails no log (sem mostrar a chave).
@@ -210,10 +213,17 @@ if (atrasDeProxy)
 
 app.UseExceptionHandler();
 
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHsts();
+}
+
 // Site publicado: o React compilado fica em wwwroot e é servido pelo próprio
 // backend, no mesmo endereço da API (sem CORS e com o cookie de sessão).
 var pastaSite = Path.Combine(app.Environment.ContentRootPath, "wwwroot");
 var servirSite = File.Exists(Path.Combine(pastaSite, "index.html"));
+
+app.UsarCabecalhos(comPoliticaDeConteudo: servirSite);
 
 if (servirSite)
 {
@@ -610,6 +620,12 @@ app.MapPost("/api/login", async Task<IResult> (
         );
     }
 
+    // Bloqueio por conta: 5 senhas erradas em 15 minutos.
+    if (await Seguranca.ContaBloqueada(dataSource, email, cancellationToken))
+    {
+        return Seguranca.Bloqueio();
+    }
+
     const string sql = """
         SELECT id, nome, email, senha_hash
         FROM public.usuarios
@@ -631,6 +647,9 @@ app.MapPost("/api/login", async Task<IResult> (
 
         if (!await leitor.ReadAsync(cancellationToken))
         {
+            await leitor.DisposeAsync();
+            await Seguranca.RegistrarTentativa(dataSource, email, Seguranca.Ip(context), false, cancellationToken);
+
             return Results.Json(
                 new { mensagem = "E-mail ou senha incorretos." },
                 statusCode: StatusCodes.Status401Unauthorized
@@ -657,6 +676,8 @@ app.MapPost("/api/login", async Task<IResult> (
 
     if (verificacao == PasswordVerificationResult.Failed)
     {
+        await Seguranca.RegistrarTentativa(dataSource, email, Seguranca.Ip(context), false, cancellationToken);
+
         return Results.Json(
             new { mensagem = "E-mail ou senha incorretos." },
             statusCode: StatusCodes.Status401Unauthorized
@@ -681,6 +702,8 @@ app.MapPost("/api/login", async Task<IResult> (
 
         await atualizar.ExecuteNonQueryAsync(cancellationToken);
     }
+
+    await Seguranca.RegistrarTentativa(dataSource, email, Seguranca.Ip(context), true, cancellationToken);
 
     var claims = new[]
     {
@@ -1316,6 +1339,8 @@ app.MapearAnalise();
 app.MapearCoach();
 app.MapearPlayoffs();
 app.MapearSalasDraft();
+app.MapearScore();
+app.MapearSeguranca();
 app.MapearLolDados();
 
 if (servirSite)

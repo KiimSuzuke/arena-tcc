@@ -1,0 +1,202 @@
+using Npgsql;
+
+namespace Arena.Api;
+
+// Ranking por Score (0 a 100), calculado pela view public.arena_notas a
+// partir das estatísticas reais das partidas. Filtros: split e rota.
+public static class ScoreEndpoints
+{
+    private static readonly string[] Rotas = { "TOP", "JGL", "MID", "AD", "SUP" };
+
+    public static void MapearScore(this WebApplication app)
+    {
+        app.MapGet("/api/rankings/score", Consultar);
+    }
+
+    private static async Task<IResult> Consultar(
+        string? split,
+        string? rota,
+        HttpContext context,
+        NpgsqlDataSource banco,
+        CancellationToken ct)
+    {
+        context.Response.Headers.CacheControl = "public, max-age=30";
+
+        var filtroSplit = string.IsNullOrWhiteSpace(split) || split.Length > 20 ? null : split.Trim();
+        var filtroRota = Rotas.Contains(rota) ? rota : null;
+
+        await using var comando = ArenaHttp.Comando(
+            banco,
+            """
+            WITH n AS (
+                SELECT a.*
+                FROM public.arena_notas a
+                JOIN public.usuarios u ON u.id = a.usuario_id AND u.desativado = FALSE
+                WHERE ($1::varchar IS NULL OR a.split = $1::varchar)
+                  AND ($2::varchar IS NULL OR a.lane = $2::varchar)
+            ),
+            jog AS (
+                SELECT usuario_id,
+                       COUNT(*) AS partidas,
+                       ROUND(AVG(nota), 1) AS score,
+                       ROUND(COALESCE(STDDEV_SAMP(nota), 0)::numeric, 1) AS desvio,
+                       ROUND((100 * AVG(combate))::numeric) AS combate,
+                       ROUND((100 * AVG(p_dano))::numeric) AS dano,
+                       ROUND((100 * AVG(p_farm))::numeric) AS farm,
+                       ROUND((100 * AVG(p_visao))::numeric) AS visao,
+                       ROUND((100 * AVG(p_objetivos))::numeric) AS objetivos
+                FROM n GROUP BY usuario_id
+            ),
+            ultima AS (
+                SELECT DISTINCT ON (usuario_id) usuario_id, equipe_id, divisao
+                FROM n
+                ORDER BY usuario_id, data_partida DESC NULLS LAST, partida_id DESC
+            ),
+            rota_principal AS (
+                SELECT DISTINCT ON (usuario_id) usuario_id, lane
+                FROM n GROUP BY usuario_id, lane
+                ORDER BY usuario_id, COUNT(*) DESC, lane
+            ),
+            campeoes AS (
+                SELECT usuario_id, campeao_id,
+                       row_number() OVER (PARTITION BY usuario_id ORDER BY COUNT(*) DESC, campeao_id) AS ordem
+                FROM n GROUP BY usuario_id, campeao_id
+            ),
+            jogadores AS (
+                SELECT j.*, ul.equipe_id, ul.divisao, rp.lane,
+                       u.nome, e.nome AS equipe_nome, e.sigla AS equipe_sigla
+                FROM jog j
+                JOIN public.usuarios u ON u.id = j.usuario_id
+                JOIN ultima ul ON ul.usuario_id = j.usuario_id
+                JOIN rota_principal rp ON rp.usuario_id = j.usuario_id
+                JOIN public.equipes e ON e.id = ul.equipe_id
+            ),
+            times AS (
+                SELECT n.equipe_id,
+                       COUNT(DISTINCT n.partida_id) AS partidas,
+                       ROUND(AVG(n.nota), 1) AS score,
+                       ROUND((100 * AVG(n.combate))::numeric) AS combate,
+                       ROUND((100 * AVG(n.p_dano))::numeric) AS dano,
+                       ROUND((100 * AVG(n.p_farm))::numeric) AS farm,
+                       ROUND((100 * AVG(n.p_visao))::numeric) AS visao,
+                       ROUND((100 * AVG(n.p_objetivos))::numeric) AS objetivos,
+                       (SELECT DISTINCT ON (x.equipe_id) x.divisao FROM n x
+                        WHERE x.equipe_id = n.equipe_id
+                        ORDER BY x.equipe_id, x.data_partida DESC NULLS LAST, x.partida_id DESC) AS divisao
+                FROM n GROUP BY n.equipe_id
+            ),
+            resultados AS (
+                SELECT e.id AS equipe_id,
+                       COUNT(*) FILTER (WHERE p.vencedora_id = e.id) AS vitorias,
+                       COUNT(*) FILTER (WHERE p.vencedora_id IS NOT NULL AND p.vencedora_id <> e.id) AS derrotas
+                FROM public.equipes e
+                JOIN public.campeonato_partidas p
+                  ON e.id IN (p.equipe_a_id, p.equipe_b_id) AND p.status = 'finalizada'
+                JOIN public.campeonatos c ON c.id = p.campeonato_id
+                WHERE $1::varchar IS NULL OR c.split = $1::varchar
+                GROUP BY e.id
+            ),
+            ref AS (
+                SELECT CASE WHEN EXISTS (SELECT 1 FROM jog WHERE partidas >= 3) THEN 3 ELSE 1 END AS minimo
+            )
+            SELECT jsonb_build_object(
+                'splits', COALESCE((
+                    SELECT jsonb_agg(s ORDER BY s DESC)
+                    FROM (SELECT DISTINCT split AS s FROM public.campeonatos WHERE split IS NOT NULL) x
+                ), '[]'::jsonb),
+                'jogadores', COALESCE((
+                    SELECT jsonb_agg(jsonb_build_object(
+                        'id', j.usuario_id,
+                        'nome', j.nome,
+                        'equipe', jsonb_build_object('id', j.equipe_id, 'nome', j.equipe_nome, 'sigla', j.equipe_sigla),
+                        'divisao', j.divisao,
+                        'lane', j.lane,
+                        'partidas', j.partidas,
+                        'score', j.score,
+                        'radar', jsonb_build_object('combate', j.combate, 'dano', j.dano, 'farm', j.farm,
+                                                    'visao', j.visao, 'objetivos', j.objetivos),
+                        'campeoes', COALESCE((
+                            SELECT jsonb_agg(jsonb_build_object(
+                                'id', c.campeao_id,
+                                'imagem', CASE WHEN lc.id IS NULL THEN NULL ELSE
+                                    'https://ddragon.leagueoflegends.com/cdn/' || lc.versao || '/img/champion/' || lc.imagem END)
+                                ORDER BY c.ordem)
+                            FROM campeoes c
+                            LEFT JOIN public.lol_campeoes lc ON lc.id = c.campeao_id
+                            WHERE c.usuario_id = j.usuario_id AND c.ordem <= 3
+                        ), '[]'::jsonb)
+                    ) ORDER BY j.score DESC, j.partidas DESC, j.nome)
+                    FROM jogadores j
+                ), '[]'::jsonb),
+                'times', COALESCE((
+                    SELECT jsonb_agg(jsonb_build_object(
+                        'id', e.id, 'nome', e.nome, 'sigla', e.sigla,
+                        'divisao', t.divisao,
+                        'partidas', t.partidas,
+                        'score', t.score,
+                        'vitorias', COALESCE(r.vitorias, 0),
+                        'derrotas', COALESCE(r.derrotas, 0),
+                        'radar', jsonb_build_object('combate', t.combate, 'dano', t.dano, 'farm', t.farm,
+                                                    'visao', t.visao, 'objetivos', t.objetivos)
+                    ) ORDER BY t.score DESC, e.nome)
+                    FROM times t
+                    JOIN public.equipes e ON e.id = t.equipe_id
+                    LEFT JOIN resultados r ON r.equipe_id = t.equipe_id
+                ), '[]'::jsonb),
+                'ligas', COALESCE((
+                    SELECT jsonb_agg(jsonb_build_object(
+                        'id', c.id, 'nome', c.nome, 'split', c.split, 'divisao', c.divisao,
+                        'status', c.status, 'equipes', c.equipes_inscritas,
+                        'partidas', (SELECT COUNT(*) FROM public.campeonato_partidas p
+                                     WHERE p.campeonato_id = c.id AND p.status = 'finalizada'),
+                        'score', (SELECT ROUND(AVG(x.nota), 1) FROM n x WHERE x.campeonato_id = c.id),
+                        'lider', (
+                            SELECT jsonb_build_object('id', u.id, 'nome', u.nome, 'score', ROUND(AVG(x.nota), 1))
+                            FROM n x JOIN public.usuarios u ON u.id = x.usuario_id
+                            WHERE x.campeonato_id = c.id
+                            GROUP BY u.id, u.nome
+                            ORDER BY AVG(x.nota) DESC, COUNT(*) DESC
+                            LIMIT 1)
+                    ) ORDER BY c.split DESC NULLS LAST, c.divisao NULLS LAST, c.id DESC)
+                    FROM public.campeonatos c
+                    WHERE $1::varchar IS NULL OR c.split = $1::varchar
+                ), '[]'::jsonb),
+                'divisoes', COALESCE((
+                    SELECT jsonb_agg(jsonb_build_object('divisao', d.divisao, 'score', d.score, 'jogadores', d.total)
+                                     ORDER BY d.divisao)
+                    FROM (
+                        SELECT divisao, ROUND(AVG(score), 0) AS score, COUNT(*) AS total
+                        FROM jogadores WHERE divisao IS NOT NULL GROUP BY divisao
+                    ) d
+                ), '[]'::jsonb),
+                'destaques', jsonb_build_object(
+                    'melhorMedia', (
+                        SELECT jsonb_build_object('id', usuario_id, 'nome', nome, 'valor', score)
+                        FROM jogadores, ref WHERE partidas >= ref.minimo
+                        ORDER BY score DESC, partidas DESC LIMIT 1),
+                    'melhorNota', (
+                        SELECT jsonb_build_object('id', u.id, 'nome', u.nome, 'valor', n.nota, 'campeao', n.campeao_id)
+                        FROM n JOIN public.usuarios u ON u.id = n.usuario_id
+                        ORDER BY n.nota DESC, n.partida_id LIMIT 1),
+                    'melhorTime', (
+                        SELECT jsonb_build_object('id', e.id, 'nome', e.nome, 'valor', t.score)
+                        FROM times t JOIN public.equipes e ON e.id = t.equipe_id
+                        ORDER BY t.score DESC, t.partidas DESC LIMIT 1),
+                    'melhorRota', (
+                        SELECT jsonb_build_object('rota', lane, 'valor', ROUND(AVG(nota), 1))
+                        FROM n GROUP BY lane ORDER BY AVG(nota) DESC LIMIT 1),
+                    'maisConsistente', (
+                        SELECT jsonb_build_object('id', usuario_id, 'nome', nome, 'valor', desvio)
+                        FROM jogadores, ref WHERE partidas >= GREATEST(ref.minimo, 2)
+                        ORDER BY desvio, score DESC LIMIT 1)
+                ),
+                'temDadosExtras', EXISTS (
+                    SELECT 1 FROM n WHERE dano IS NOT NULL OR farm IS NOT NULL OR visao IS NOT NULL OR objetivos IS NOT NULL)
+            )::text
+            """,
+            (object?)filtroSplit ?? DBNull.Value,
+            (object?)filtroRota ?? DBNull.Value);
+
+        return Results.Text((string)(await comando.ExecuteScalarAsync(ct))!, "application/json");
+    }
+}
