@@ -107,6 +107,24 @@ checar "link inválido recusado" '[[ $(post /transmissoes "{\"titulo\":\"Ruim\",
 checar "meta dos Drafts" '[[ $(get /analise | jq ".drafts.jogos") -ge 4 ]]'
 checar "análise do jogador" '[[ $(get /analise/jogadores/$JOGADOR | jq ".resumo.partidas") -ge 1 ]]'
 
+echo "12. Coach: runas, build, skins"
+RUNAS=$(get /lol/runas)
+checar "árvores de runas do Data Dragon" '[[ $(echo "$RUNAS" | jq ".arvores | length") -ge 5 && $(echo "$RUNAS" | jq ".fragmentos | length") -eq 3 ]]'
+checar "itens de Summoner's Rift" '[[ $(get /lol/itens | jq ".itens | length") -gt 50 ]]'
+checar "feitiços com Flash" '[[ $(get /lol/feiticos | jq "[.feiticos[] | select(.id == \"SummonerFlash\")] | length") -eq 1 ]]'
+checar "skins sem cromas" '[[ $(get /campeoes/Katarina/detalhes | jq ".skins | length") -lt 40 ]]'
+checar "ficha com tipo de dano" '[[ $(get /campeoes/Zed/detalhes | jq -r ".dano") == "Físico" ]]'
+PRIM=$(echo "$RUNAS" | jq ".arvores[0].id"); SEC=$(echo "$RUNAS" | jq ".arvores[1].id")
+ESC=$(echo "$RUNAS" | jq -c "[.arvores[0].linhas[][0].id]")
+SECS=$(echo "$RUNAS" | jq -c "[.arvores[1].linhas[1][0].id, .arvores[1].linhas[2][0].id]")
+RUNA="{\"primaria\":$PRIM,\"escolhas\":$ESC,\"secundaria\":$SEC,\"secundarias\":$SECS,\"fragmentos\":[5005,5008,5001]}"
+checar "salvar build padrão da Katarina" '[[ $(post /coach/admin/campeoes/Katarina/build "{\"runas\":$RUNA,\"itens\":{\"iniciais\":[1056],\"principais\":[],\"situacionais\":[]},\"feiticos\":[\"SummonerFlash\",\"SummonerDot\"],\"habilidades\":\"Q > E > W\"}") == 200 ]]'
+checar "ordem de habilidades inválida recusada" '[[ $(post /coach/admin/campeoes/Katarina/build "{\"habilidades\":\"Q > Q > R\"}") == 400 ]]'
+checar "guia contra Zed com runas" '[[ $(post /coach/admin/campeoes/Katarina/guias/Zed "{\"dificuldade\":4,\"resumo\":\"Zed\",\"conteudo\":\"## Plano\\n- Guia de teste do Zed.\",\"status\":\"publicado\",\"runas\":$RUNA,\"habilidades\":\"Q > E > W\"}") == 200 ]]'
+checar "runas no guia publicado" '[[ $(get /coach/campeoes/Katarina/guias/Zed | jq ".runas.primaria") -eq $PRIM ]]'
+checar "skin em uso" '[[ $(post /coach/admin/campeoes/Katarina/skin "{\"num\":29}") == 200 && $(get /coach/campeoes/Katarina | jq ".campeao.skinNum") -eq 29 ]]'
+checar "nome do coach" '[[ $(get /coach/campeoes/Katarina | jq -r ".coachNome") == "Yuuta" ]]'
+
 echo "10. Mata-mata (playoffs)"
 DEMO=$(echo "$CAMP" | jq "[.[] | select(.nome | test(\"Demonstra\"))][0].id")
 checar "cancelar o Draft iniciado no teste" '[[ $(post /drafts/$VIVO/cancelar) == 200 ]]'

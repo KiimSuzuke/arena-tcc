@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useConta } from "../context/ContaContext";
 import TextoFormatado from "../components/TextoFormatado";
+import { PainelBuild } from "../components/CoachBuild";
 import { mensagemErro } from "../services/api";
 import { listarCampeoesArena, POSICOES } from "../services/CampeoesService";
 import {
@@ -16,8 +17,10 @@ import {
   meusPedidosCoaching,
   pedirCoaching,
   removerGuia,
+  salvarBuildCoach,
   salvarCoachCampeao,
   salvarGuia,
+  salvarSkinCoach,
 } from "../services/PlataformaService";
 import "../PlataformaArena.css";
 
@@ -88,6 +91,71 @@ function Habilidades({ detalhes, inGame }) {
   );
 }
 
+const CLASSES = {
+  Assassin: "Assassino",
+  Fighter: "Lutador",
+  Mage: "Mago",
+  Marksman: "Atirador",
+  Support: "Suporte",
+  Tank: "Tanque",
+};
+
+const NIVEIS = ["Muito fácil", "Fácil", "Equilibrado", "Difícil", "Muito difícil"];
+
+// Título, classe, tipo de dano e dificuldade de um campeão.
+function Ficha({ detalhes, dificuldadeCoach }) {
+  if (!detalhes) return null;
+  return (
+    <ul className="ch-ficha" aria-label={`Ficha de ${detalhes.nome}`}>
+      <li className="ch-ficha-titulo">{detalhes.titulo}</li>
+      {detalhes.tags.map((t) => (
+        <li key={t}>{CLASSES[t] ?? t}</li>
+      ))}
+      <li data-dano={detalhes.dano}>{detalhes.dano}</li>
+      {dificuldadeCoach ? (
+        <li data-nivel={dificuldadeCoach}>Matchup: {NIVEIS[dificuldadeCoach - 1]}</li>
+      ) : (
+        <li>Dificuldade {detalhes.info.dificuldade}/10</li>
+      )}
+    </ul>
+  );
+}
+
+function ModalSkins({ detalhes, emUso, podeEditar, aoEscolher, aoFechar }) {
+  const [filtro, setFiltro] = useState("");
+  const lista = detalhes.skins.filter((s) => s.nome.toLowerCase().includes(filtro.trim().toLowerCase()));
+
+  useEffect(() => {
+    const fechar = (e) => e.key === "Escape" && aoFechar();
+    window.addEventListener("keydown", fechar);
+    return () => window.removeEventListener("keydown", fechar);
+  }, [aoFechar]);
+
+  return (
+    <div className="sk-fundo" role="dialog" aria-modal="true" aria-labelledby="sk-titulo" onClick={aoFechar}>
+      <div className="sk-janela" onClick={(e) => e.stopPropagation()}>
+        <div className="sk-topo">
+          <h3 id="sk-titulo">Skins de {detalhes.nome}</h3>
+          <input className="sk-filtro" placeholder="filtrar skin..." value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Filtrar skin" />
+          <button type="button" className="sk-fechar" aria-label="Fechar" onClick={aoFechar}>×</button>
+        </div>
+        {podeEditar && <p className="ch-dica">Como coach, a skin que você escolher fica em uso para todos os visitantes.</p>}
+        <ul className="sk-grade">
+          {lista.map((s) => (
+            <li key={s.num}>
+              <button type="button" className="sk-skin" aria-pressed={s.num === emUso} onClick={() => aoEscolher(s.num)}>
+                <img src={s.splash} alt="" loading="lazy" />
+                <span>{s.nome}</span>
+                {s.num === emUso && <em>EM USO</em>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 function EditorGuia({ campeaoId, inimigo, guia, aoSalvar }) {
   const [campos, setCampos] = useState({
     dificuldade: guia?.dificuldade ?? "",
@@ -101,6 +169,10 @@ function EditorGuia({ campeaoId, inimigo, guia, aoSalvar }) {
     setEstado({ ocupado: true, mensagem: "", erro: "" });
     try {
       const resposta = await salvarGuia(campeaoId, inimigo.id, {
+        runas: guia?.runas ?? null,
+        itens: guia?.itens ?? null,
+        feiticos: guia?.feiticos ?? null,
+        habilidades: guia?.habilidades ?? "",
         ...campos,
         status,
         dificuldade: campos.dificuldade === "" ? null : Number(campos.dificuldade),
@@ -399,6 +471,8 @@ export default function Coach() {
   const [travado, setTravado] = useState(null);
   const [inimigo, setInimigo] = useState({ detalhes: null, guia: null, carregando: false, erro: "" });
   const [aba, setAba] = useState("geral");
+  const [skinLocal, setSkinLocal] = useState(null);
+  const [mostrarSkins, setMostrarSkins] = useState(false);
   const [versao, setVersao] = useState(0);
 
   const guiaRef = useRef(null);
@@ -544,21 +618,40 @@ export default function Coach() {
   const nomeRota = POSICOES.find((p) => p.codigo === rota)?.nome ?? rota;
   const meuRetrato = catalogo.find((c) => c.id === campeao.id)?.imagem ?? detalhes?.imagem;
 
+  const skinNum = skinLocal ?? campeao.skinNum ?? 0;
+  const skin = detalhes?.skins.find((x) => x.num === skinNum) ?? detalhes?.skins[0];
+
+  async function escolherSkin(num) {
+    setSkinLocal(num);
+    setMostrarSkins(false);
+    if (dados.podeEditar) {
+      await salvarSkinCoach(campeao.id, num).catch(() => null);
+    }
+  }
+
   return (
     <main className="ch-pagina">
       <section
         className="ch-hero"
-        style={detalhes ? { "--ch-splash": `url("${detalhes.splash}")` } : undefined}
+        style={skin ? { "--ch-splash": `url("${skin.splash}")` } : undefined}
       >
         <div className="ch-hero-conteudo">
-          <p className="categoria">COACH ARENA · {nomeRota.toUpperCase()} LANE</p>
+          <p className="ch-coach-nome">{(dados.coachNome ?? "Coach").toUpperCase()}</p>
           <h1>
             {detalhes?.nome ?? campeao.id}
-            {detalhes?.titulo && <small>{detalhes.titulo}</small>}
+            {skin && <small>{skin.nome}</small>}
           </h1>
+          <p className="categoria">COACH ARENA · {nomeRota.toUpperCase()} LANE</p>
+          <Ficha detalhes={detalhes} />
+          {detalhes && (
+            <button type="button" className="ch-botao-skins" onClick={() => setMostrarSkins(true)}>
+              <strong>{detalhes.skins.length}</strong> SKINS
+              {skin && <span>em uso: {skin.nome}</span>}
+            </button>
+          )}
           <p>
-            Guias de confronto escritos pelo coach, o kit oficial com recargas para estudar e sessões
-            individuais para subir de elo jogando de {detalhes?.nome ?? campeao.id}.
+            Guias de confronto com runas e build para cada inimigo, o kit oficial com recargas
+            para estudar e sessões individuais para subir de elo jogando de {detalhes?.nome ?? campeao.id}.
           </p>
           <div className="ch-hero-acoes">
             <a href="#agendar" className="botao-primario">Agendar coach</a>
@@ -578,6 +671,16 @@ export default function Coach() {
           )}
         </div>
       </section>
+
+      {mostrarSkins && detalhes && (
+        <ModalSkins
+          detalhes={detalhes}
+          emUso={skinNum}
+          podeEditar={dados.podeEditar}
+          aoEscolher={escolherSkin}
+          aoFechar={() => setMostrarSkins(false)}
+        />
+      )}
 
       <section className="ch-selecao" aria-labelledby="ch-selecao-titulo">
         <div className="ch-selecao-topo">
@@ -660,6 +763,7 @@ export default function Coach() {
               {meuRetrato && <img src={meuRetrato} alt="" width="96" height="96" />}
               <strong>{detalhes?.nome ?? campeao.id}</strong>
               <span>Você · {nomeRota}</span>
+              <Ficha detalhes={detalhes} />
             </div>
             <span className="ch-vs">VS</span>
             <div className="ch-lado">
@@ -668,6 +772,9 @@ export default function Coach() {
                   <img src={selecionado.imagem} alt="" width="96" height="96" />
                   <strong>{selecionado.nome}</strong>
                   <span>{guiasPorInimigo.has(selecionado.id) ? "Guia disponível" : "Dados oficiais"}</span>
+                  {travado?.id === selecionado.id && (
+                    <Ficha detalhes={inimigo.detalhes} dificuldadeCoach={inimigo.guia?.dificuldade} />
+                  )}
                 </>
               ) : (
                 <>
@@ -701,8 +808,57 @@ export default function Coach() {
               {inimigo.guia?.status === "rascunho" && <span className="ar-planejado">Rascunho</span>}
             </div>
 
+            <div className="ch-fichas">
+              <div>
+                <strong>{inimigo.detalhes?.nome ?? travado.nome}</strong>
+                <Ficha detalhes={inimigo.detalhes} dificuldadeCoach={inimigo.guia?.dificuldade} />
+              </div>
+              <div>
+                <strong>{detalhes?.nome ?? campeao.id}</strong>
+                <Ficha detalhes={detalhes} />
+              </div>
+            </div>
+
             {inimigo.carregando && <p role="status">Carregando o confronto...</p>}
             {inimigo.erro && <p className="gs-erro" role="alert">{inimigo.erro}</p>}
+
+            {!inimigo.carregando && (inimigo.guia?.runas || inimigo.guia?.itens || inimigo.guia?.feiticos?.length || dados.podeEditar) && (
+              <PainelBuild
+                key={`build-${travado.id}-${inimigo.guia?.atualizadoEm ?? "novo"}`}
+                titulo={`Runas e build contra ${travado.nome}`}
+                build={inimigo.guia ? {
+                  runas: inimigo.guia.runas,
+                  itens: inimigo.guia.itens,
+                  feiticos: inimigo.guia.feiticos,
+                  habilidades: inimigo.guia.habilidades,
+                } : null}
+                prefixoCopia={travado.nome}
+                podeEditar={dados.podeEditar}
+                aoSalvar={async (b) => {
+                  const r = await salvarGuia(campeao.id, travado.id, {
+                    dificuldade: inimigo.guia?.dificuldade ?? null,
+                    resumo: inimigo.guia?.resumo ?? "",
+                    conteudo: inimigo.guia?.conteudo ?? "",
+                    status: inimigo.guia?.status ?? "rascunho",
+                    runas: b.runas ?? null,
+                    itens: b.itens ?? null,
+                    feiticos: b.feiticos ?? null,
+                    habilidades: b.habilidades ?? "",
+                  });
+                  setVersao((v) => v + 1);
+                  return r;
+                }}
+              />
+            )}
+
+            {!inimigo.carregando && !(inimigo.guia?.runas || inimigo.guia?.itens) && (campeao.runas || campeao.itens) && (
+              <PainelBuild
+                titulo="Build padrão do coach"
+                build={{ runas: campeao.runas, itens: campeao.itens, feiticos: campeao.feiticos, habilidades: campeao.habilidades }}
+                prefixoCopia={travado.nome}
+                podeEditar={false}
+              />
+            )}
 
             {!inimigo.carregando && (
               <div className="ch-guia-grade">
@@ -802,18 +958,41 @@ export default function Coach() {
           </>
         )}
 
-        {aba === "build" &&
-          (campeao.build ? (
-            <TextoFormatado texto={campeao.build} />
-          ) : (
-            <p className="ch-intro">A build do coach será publicada aqui.</p>
-          ))}
+        {aba === "build" && (
+          <>
+            <PainelBuild
+              key={`geral-${campeao.atualizadoEm}`}
+              build={{ runas: campeao.runas, itens: campeao.itens, feiticos: campeao.feiticos, habilidades: campeao.habilidades }}
+              prefixoCopia={detalhes?.nome ?? campeao.id}
+              podeEditar={dados.podeEditar}
+              aoSalvar={async (b) => {
+                const r = await salvarBuildCoach(campeao.id, {
+                  runas: b.runas ?? null,
+                  itens: b.itens ?? null,
+                  feiticos: b.feiticos ?? null,
+                  habilidades: b.habilidades ?? "",
+                });
+                setVersao((v) => v + 1);
+                return r;
+              }}
+            />
+            {campeao.build ? (
+              <TextoFormatado texto={campeao.build} />
+            ) : (
+              !campeao.runas && !campeao.itens && <p className="ch-intro">A build do coach será publicada aqui.</p>
+            )}
+          </>
+        )}
 
         {aba === "skins" && detalhes && (
-          <ul className="ch-skins">
-            {detalhes.skins.map((s) => (
-              <li key={s.num}>
-                <a href={s.splash} target="_blank" rel="noopener noreferrer">{s.nome}</a>
+          <ul className="sk-grade">
+            {detalhes.skins.map((x) => (
+              <li key={x.num}>
+                <button type="button" className="sk-skin" aria-pressed={x.num === skinNum} onClick={() => escolherSkin(x.num)}>
+                  <img src={x.splash} alt="" loading="lazy" />
+                  <span>{x.nome}</span>
+                  {x.num === skinNum && <em>EM USO</em>}
+                </button>
               </li>
             ))}
           </ul>

@@ -147,3 +147,28 @@ export function formatarPreco(centavos) {
   if (centavos === null || centavos === undefined) return "Valor a combinar";
   return (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
+
+// ---------------------------------------------------------------------------
+// Dados do League of Legends (Data Dragon via backend) e build do coach
+// ---------------------------------------------------------------------------
+const cacheLol = {};
+
+function dadosLol(tipo) {
+  if (!cacheLol[tipo]) {
+    cacheLol[tipo] = requisitar(`/lol/${tipo}`).catch((erro) => {
+      delete cacheLol[tipo];
+      throw erro;
+    });
+  }
+  return cacheLol[tipo];
+}
+
+export const consultarRunas = () => dadosLol("runas");
+export const consultarItens = () => dadosLol("itens");
+export const consultarFeiticos = () => dadosLol("feiticos");
+
+export const salvarBuildCoach = (campeaoId, dados) =>
+  requisitar(`/coach/admin/campeoes/${encodeURIComponent(campeaoId)}/build`, { metodo: "POST", corpo: dados });
+
+export const salvarSkinCoach = (campeaoId, num) =>
+  requisitar(`/coach/admin/campeoes/${encodeURIComponent(campeaoId)}/skin`, { metodo: "POST", corpo: { num } });

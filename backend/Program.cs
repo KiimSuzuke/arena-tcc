@@ -1295,6 +1295,7 @@ app.MapearAcademia();
 app.MapearAnalise();
 app.MapearCoach();
 app.MapearPlayoffs();
+app.MapearLolDados();
 
 if (servirSite)
 {

@@ -12,7 +12,13 @@ public static partial class CoachEndpoints
 {
     public sealed record CampeaoCoachRequest(string? GuiaGeral, string? Build, string? Status);
 
-    public sealed record GuiaRequest(int? Dificuldade, string? Resumo, string? Conteudo, string? Status);
+    public sealed record BuildRequest(JsonElement? Runas, JsonElement? Itens, JsonElement? Feiticos, string? Habilidades);
+
+    public sealed record SkinRequest(int Num);
+
+    public sealed record GuiaRequest(
+        int? Dificuldade, string? Resumo, string? Conteudo, string? Status,
+        JsonElement? Runas = null, JsonElement? Itens = null, JsonElement? Feiticos = null, string? Habilidades = null);
 
     public sealed record AgendamentoRequest(
         int? ServicoId, string? CampeaoId, string? RiotId, string? Elo, string? Discord,
@@ -56,6 +62,8 @@ public static partial class CoachEndpoints
             .ApenasAdministradores();
 
         admin.MapPost("/campeoes/{campeaoId}", SalvarCampeao);
+        admin.MapPost("/campeoes/{campeaoId}/build", SalvarBuild);
+        admin.MapPost("/campeoes/{campeaoId}/skin", SalvarSkin);
         admin.MapPost("/campeoes/{campeaoId}/guias/{inimigoId}", SalvarGuia);
         admin.MapPost("/campeoes/{campeaoId}/guias/{inimigoId}/remover", RemoverGuia);
         admin.MapGet("/agendamentos", ListarAgendamentos);
@@ -133,6 +141,16 @@ public static partial class CoachEndpoints
             nome = dados.GetProperty("name").GetString(),
             titulo = dados.GetProperty("title").GetString(),
             tags = dados.GetProperty("tags").EnumerateArray().Select(t => t.GetString()).ToArray(),
+            info = new
+            {
+                ataque = dados.GetProperty("info").GetProperty("attack").GetInt32(),
+                defesa = dados.GetProperty("info").GetProperty("defense").GetInt32(),
+                magia = dados.GetProperty("info").GetProperty("magic").GetInt32(),
+                dificuldade = dados.GetProperty("info").GetProperty("difficulty").GetInt32()
+            },
+            // Estimativa pelo perfil oficial do campeão (ataque x magia).
+            dano = dados.GetProperty("info").GetProperty("magic").GetInt32() > dados.GetProperty("info").GetProperty("attack").GetInt32()
+                ? "Mágico" : "Físico",
             imagem = $"{cdn}/champion/{id}.png",
             splash = $"https://ddragon.leagueoflegends.com/cdn/img/champion/splash/{id}_0.jpg",
             passiva = new
@@ -153,7 +171,10 @@ public static partial class CoachEndpoints
             }).ToArray(),
             dicasAliado = Lista(dados, "allytips").ToArray(),
             dicasContra = Lista(dados, "enemytips").ToArray(),
-            skins = dados.GetProperty("skins").EnumerateArray().Select(s => new
+            // Somente skins (as cromas têm "parentSkin" e não têm splash própria).
+            skins = dados.GetProperty("skins").EnumerateArray()
+                .Where(s => !s.TryGetProperty("parentSkin", out _))
+                .Select(s => new
             {
                 num = s.GetProperty("num").GetInt32(),
                 nome = s.GetProperty("name").GetString() == "default"
@@ -237,8 +258,14 @@ public static partial class CoachEndpoints
                     'status', k.status,
                     'guiaGeral', CASE WHEN k.status = 'publicado' OR $2::boolean THEN k.guia_geral ELSE '' END,
                     'build', CASE WHEN k.status = 'publicado' OR $2::boolean THEN k.build ELSE '' END,
+                    'skinNum', k.skin_num,
+                    'runas', k.runas,
+                    'itens', k.itens,
+                    'feiticos', k.feiticos,
+                    'habilidades', k.habilidades,
                     'atualizadoEm', k.atualizado_em
                 ),
+                'coachNome', $3::text,
                 'guias', COALESCE((
                     SELECT jsonb_agg(jsonb_build_object(
                         'inimigoId', g.inimigo_id,
@@ -256,7 +283,8 @@ public static partial class CoachEndpoints
             FROM public.coach_campeoes k
             WHERE lower(k.campeao_id) = lower($1)
             """,
-            campeaoId, await Admin(context, banco, ct));
+            campeaoId, await Admin(context, banco, ct),
+            context.RequestServices.GetRequiredService<IConfiguration>()["Arena:Coach:Nome"] ?? "Coach");
 
         return await comando.ExecuteScalarAsync(ct) is string json
             ? Results.Text(json, "application/json")
@@ -274,6 +302,10 @@ public static partial class CoachEndpoints
                 'dificuldade', g.dificuldade,
                 'resumo', g.resumo,
                 'conteudo', g.conteudo,
+                'runas', g.runas,
+                'itens', g.itens,
+                'feiticos', g.feiticos,
+                'habilidades', g.habilidades,
                 'status', g.status,
                 'atualizadoEm', g.atualizado_em,
                 'autor', u.nome
@@ -330,27 +362,102 @@ public static partial class CoachEndpoints
         if (conteudo.Length > 20_000) return ArenaHttp.Erro("O guia deve ter até 20 mil caracteres.");
         if (status == "publicado" && conteudo.Length < 20) return ArenaHttp.Erro("Escreva o guia antes de publicar.");
 
+        var build = ValidarBuild(dados.Runas, dados.Itens, dados.Feiticos, dados.Habilidades);
+        if (build.Erro is not null) return ArenaHttp.Erro(build.Erro);
+
         await using var comando = ArenaHttp.Comando(
             banco,
             """
             INSERT INTO public.coach_guias
-                (campeao_id, inimigo_id, dificuldade, resumo, conteudo, status, atualizado_por, atualizado_em)
-            SELECT k.campeao_id, c.id, $3, $4, $5, $6, $7, NOW()
+                (campeao_id, inimigo_id, dificuldade, resumo, conteudo, status, atualizado_por, atualizado_em,
+                 runas, itens, feiticos, habilidades)
+            SELECT k.campeao_id, c.id, $3, $4, $5, $6, $7, NOW(), $8::jsonb, $9::jsonb, $10::jsonb, $11
             FROM public.coach_campeoes k
             JOIN public.lol_campeoes c ON lower(c.id) = lower($2)
             WHERE lower(k.campeao_id) = lower($1)
             ON CONFLICT (campeao_id, inimigo_id) DO UPDATE
                 SET dificuldade = EXCLUDED.dificuldade, resumo = EXCLUDED.resumo,
                     conteudo = EXCLUDED.conteudo, status = EXCLUDED.status,
-                    atualizado_por = EXCLUDED.atualizado_por, atualizado_em = NOW()
+                    atualizado_por = EXCLUDED.atualizado_por, atualizado_em = NOW(),
+                    runas = EXCLUDED.runas, itens = EXCLUDED.itens,
+                    feiticos = EXCLUDED.feiticos, habilidades = EXCLUDED.habilidades
             """,
             campeaoId, inimigoId,
             dados.Dificuldade is int d ? (object)(short)d : DBNull.Value,
-            resumo, conteudo, status, ArenaHttp.UsuarioId(context));
+            resumo, conteudo, status, ArenaHttp.UsuarioId(context),
+            build.Runas, build.Itens, build.Feiticos, build.Habilidades);
 
         return await comando.ExecuteNonQueryAsync(ct) > 0
             ? Results.Ok(new { mensagem = status == "publicado" ? "Guia publicado." : "Guia salvo como rascunho." })
             : ArenaHttp.Erro("Campeão não encontrado.", 404);
+    }
+
+    private static object Jsonb(JsonElement? valor, JsonValueKind tipo, int maximo, string nome, ref string? erro)
+    {
+        if (valor is not { } v || v.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return DBNull.Value;
+
+        var texto = v.GetRawText();
+
+        if (v.ValueKind != tipo || texto.Length > maximo)
+        {
+            erro ??= $"Dados de {nome} inválidos.";
+            return DBNull.Value;
+        }
+
+        return texto;
+    }
+
+    private static (object Runas, object Itens, object Feiticos, string Habilidades, string? Erro) ValidarBuild(
+        JsonElement? runas, JsonElement? itens, JsonElement? feiticos, string? habilidades)
+    {
+        string? erro = null;
+        var r = Jsonb(runas, JsonValueKind.Object, 2000, "runas", ref erro);
+        var i = Jsonb(itens, JsonValueKind.Object, 4000, "itens", ref erro);
+        var f = Jsonb(feiticos, JsonValueKind.Array, 300, "feitiços", ref erro);
+        var h = (habilidades ?? "").Trim().ToUpperInvariant();
+
+        if (h.Length > 0 && !OrdemHabilidades().IsMatch(h))
+            erro ??= "Ordem de habilidades inválida (use, por exemplo, Q > E > W).";
+
+        return (r, i, f, h, erro);
+    }
+
+    [GeneratedRegex(@"^[QWE] > [QWE] > [QWE]$")]
+    private static partial Regex OrdemHabilidades();
+
+    private static async Task<IResult> SalvarBuild(
+        string campeaoId, BuildRequest dados, NpgsqlDataSource banco, CancellationToken ct)
+    {
+        var build = ValidarBuild(dados.Runas, dados.Itens, dados.Feiticos, dados.Habilidades);
+        if (build.Erro is not null) return ArenaHttp.Erro(build.Erro);
+
+        await using var comando = ArenaHttp.Comando(
+            banco,
+            """
+            UPDATE public.coach_campeoes
+            SET runas = $2::jsonb, itens = $3::jsonb, feiticos = $4::jsonb, habilidades = $5, atualizado_em = NOW()
+            WHERE lower(campeao_id) = lower($1)
+            """,
+            campeaoId, build.Runas, build.Itens, build.Feiticos, build.Habilidades);
+
+        return await comando.ExecuteNonQueryAsync(ct) > 0
+            ? Results.Ok(new { mensagem = "Build salva." })
+            : ArenaHttp.Erro("Campeão do coach não encontrado.", 404);
+    }
+
+    private static async Task<IResult> SalvarSkin(
+        string campeaoId, SkinRequest dados, NpgsqlDataSource banco, CancellationToken ct)
+    {
+        if (dados.Num is < 0 or > 999) return ArenaHttp.Erro("Skin inválida.");
+
+        await using var comando = ArenaHttp.Comando(
+            banco,
+            "UPDATE public.coach_campeoes SET skin_num = $2 WHERE lower(campeao_id) = lower($1)",
+            campeaoId, (short)dados.Num);
+
+        return await comando.ExecuteNonQueryAsync(ct) > 0
+            ? Results.Ok(new { mensagem = "Skin em uso atualizada." })
+            : ArenaHttp.Erro("Campeão do coach não encontrado.", 404);
     }
 
     private static async Task<IResult> RemoverGuia(
