@@ -1,0 +1,8 @@
+# Quebras de linha padronizadas (LF no repositório; Windows converte na
+# cópia de trabalho). Scripts .sh precisam de LF para rodar no Linux/CI.
+* text=auto eol=lf
+*.sh  text eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.ico binary

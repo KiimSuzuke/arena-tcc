@@ -1,0 +1,54 @@
+.pagina-classificacao-liga {
+  width: min(1100px, calc(100% - 40px));
+  min-height: 70vh;
+  margin: 0 auto;
+  padding: 48px 0 72px;
+}
+
+.pagina-classificacao-liga-voltar {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+
+.pagina-classificacao-liga-voltar a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--ac-suave, #a7aaba);
+  font-size: 13px;
+  text-decoration: none;
+  transition:
+    color 180ms ease,
+    background 180ms ease;
+}
+
+.pagina-classificacao-liga-voltar a:hover {
+  color: #b8a5ff;
+  background: #1a1c26;
+}
+
+.pagina-classificacao-liga-voltar a:focus-visible {
+  outline: 2px solid #b8a5ff;
+  outline-offset: 3px;
+}
+
+.pagina-classificacao-liga > .arena-liga {
+  margin-top: 0;
+}
+
+@media (max-width: 600px) {
+  .pagina-classificacao-liga {
+    width: calc(100% - 24px);
+    padding-top: 28px;
+    padding-bottom: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pagina-classificacao-liga-voltar a {
+    transition: none;
+  }
+}

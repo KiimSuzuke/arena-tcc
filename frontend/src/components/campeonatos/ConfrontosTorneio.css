@@ -1,0 +1,181 @@
+.cf-painel {
+  display: grid;
+  gap: 20px;
+}
+
+.cf-painel .cf-cabecalho,
+.cf-painel .cf-partida-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.cf-painel h4 {
+  margin: 0;
+  color: #f3f4fa;
+  font-size: 18px;
+}
+
+.cf-painel .cf-cabecalho p,
+.cf-painel .cf-data {
+  color: var(--ac-suave, #a7aaba);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.cf-painel .cf-formulario,
+.cf-painel .cf-partida {
+  padding: 24px;
+  border: 1px solid #343746;
+  border-radius: 15px;
+  background: #1a1c26;
+}
+
+.cf-painel .cf-formulario {
+  display: grid;
+  gap: 18px;
+}
+
+.cf-painel fieldset {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.cf-painel .cf-campo {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cf-painel label {
+  color: #d8d9e4;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cf-painel input,
+.cf-painel select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #454959;
+  border-radius: 9px;
+  background: #101117;
+  color: #f3f4fa;
+  font: inherit;
+  color-scheme: dark;
+}
+
+.cf-painel input:focus-visible,
+.cf-painel select:focus-visible,
+.cf-painel button:focus-visible {
+  outline: 2px solid #b8a5ff;
+  outline-offset: 3px;
+}
+
+.cf-painel .cf-lista {
+  display: grid;
+  gap: 16px;
+}
+
+.cf-painel .cf-partida-topo {
+  color: #b8a5ff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.cf-painel .cf-status {
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #292638;
+  color: #d2c5ff;
+  font-size: 11px;
+}
+
+.cf-painel .cf-status[data-finalizada="true"] {
+  background: #18352e;
+  color: #70dfb4;
+}
+
+.cf-painel .cf-equipes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  padding: 20px 0;
+  color: #f3f4fa;
+  text-align: center;
+}
+
+.cf-painel .cf-equipes strong {
+  overflow-wrap: anywhere;
+}
+
+.cf-painel .cf-equipes > span {
+  color: var(--ac-suave, #a7aaba);
+  font-size: 24px;
+}
+
+.cf-painel .cf-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid #343746;
+}
+
+.cf-painel .cf-acoes p {
+  width: 100%;
+  margin: 0 0 4px;
+  color: var(--ac-suave, #a7aaba);
+  font-size: 13px;
+}
+
+.cf-painel .cf-vencedora {
+  margin-bottom: 0;
+  color: #70dfb4;
+  text-align: center;
+}
+
+.cf-painel button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .cf-painel fieldset {
+    grid-template-columns: 1fr;
+  }
+
+  .cf-painel .cf-formulario,
+  .cf-painel .cf-partida {
+    padding: 16px;
+  }
+
+  .cf-painel .cf-equipes {
+    gap: 10px;
+    font-size: 14px;
+  }
+
+  .cf-painel .cf-acoes button {
+    width: 100%;
+    white-space: normal;
+  }
+}
+/* Acesso à página da partida (série e Draft). */
+.cf-link-partida {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+  text-decoration: none;
+}

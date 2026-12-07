@@ -1,0 +1,93 @@
+.ep-painel {
+  margin-top: 24px;
+  padding: 22px;
+  border: 1px solid #40364f;
+  border-radius: 14px;
+  background: #14121d;
+  color: #f4f0ff;
+}
+
+.ep-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ep-topo h4 {
+  margin: 0 0 8px;
+}
+
+.ep-topo p,
+.ep-nota {
+  color: #bcb5cb;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ep-painel fieldset {
+  min-width: 0;
+  margin: 20px 0 0;
+  padding: 18px;
+  border: 1px solid #383143;
+  border-radius: 12px;
+}
+
+.ep-painel legend {
+  padding: 0 8px;
+  color: #c8adff;
+  font-weight: 700;
+}
+
+.ep-grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.ep-grade label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.ep-grade input,
+.ep-grade select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px;
+  color: #f5f2ff;
+  background: #0f0e16;
+  border: 1px solid #484052;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.ep-grade input:focus-visible,
+.ep-grade select:focus-visible {
+  outline: 2px solid #b69aff;
+  outline-offset: 2px;
+}
+
+.ep-erro,
+.ep-sucesso {
+  padding: 12px;
+  border-radius: 8px;
+  line-height: 1.6;
+}
+
+.ep-erro {
+  color: #ffd5d5;
+  background: #3b2029;
+}
+
+.ep-sucesso {
+  color: #c5f4d3;
+  background: #16301f;
+}
