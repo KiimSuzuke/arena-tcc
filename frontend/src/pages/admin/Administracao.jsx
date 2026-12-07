@@ -1,7 +1,7 @@
 import AdminSuporte from "../../components/suporte/AdminSuporte";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { AdminAtendimento, AdminCoach, AdminBanco, AdminEmail, AdminSeguranca } from "../../components/admin/AdminPlataforma";
+import { AdminAtendimento, AdminCoach, AdminBanco, AdminEmail, AdminErros, AdminSeguranca } from "../../components/admin/AdminPlataforma";
 import { useConta } from "../../context/ContaContext";
 import { mensagemErro } from "../../services/api";
 import { sincronizarCampeoes } from "../../services/CampeoesService";
@@ -123,6 +123,7 @@ export default function Administracao() {
       {dados && aba === "coach" && <AdminCoach />}
       {dados && aba === "email" && <AdminEmail />}
       {dados && aba === "seguranca" && <AdminSeguranca />}
+      {dados && aba === "seguranca" && <AdminErros />}
       {dados && aba === "banco" && <AdminBanco />}
       {dados && aba === "suporte" && <AdminSuporte />}
 

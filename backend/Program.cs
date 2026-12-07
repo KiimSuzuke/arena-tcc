@@ -196,6 +196,18 @@ builder.Services.Configure<RateLimiterOptions>(options =>
             }));
 
     // Chat de suporte: mensagens/ações e criação de conversas por IP.
+    // Erros enviados pelo navegador: evita que uma página em loop encha o banco.
+    options.AddPolicy("erros", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "local",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 15,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
     options.AddPolicy("suporte", context =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "local",
@@ -372,6 +384,7 @@ app.MapearScore();
 app.MapearSeguranca();
 app.MapearBanco();
 app.MapearSuporte();
+app.MapearDiagnostico();
 app.MapearLolDados();
 
 if (servirSite)

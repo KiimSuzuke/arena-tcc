@@ -254,6 +254,21 @@ sup mensagens '{"texto":"quero falar com um humano"}' > /dev/null
 checar "pedido de humano oferece transferência na hora" 'esperar_bot 4 && [[ $(conv | jq -r ".status") == "oferta" ]]'
 checar "recusar a transferência volta para a assistente" '[[ $(sup acoes "{\"acao\":\"transferir_nao\"}") == 202 && $(conv | jq -r ".status") == "bot" ]]'
 
+echo "17. Saúde, erros do navegador e variação do ranking"
+checar "saúde do serviço" '[[ $(curl -s "$API/saude" | jq -r ".status") == "ok" ]]'
+erro_nav() { curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -H "X-Arena-Request: 1" -H "Origin: $ORIGEM" "$API/erros" -d '{"mensagem":"TypeError: teste do CI","pilha":"at x","pagina":"/rankings"}'; }
+checar "erro do navegador aceito sem login" '[[ $(erro_nav) == 204 && $(erro_nav) == 204 ]]'
+checar "erro sem cabeçalho recusado" '[[ $(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" "$API/erros" -d "{}") == 403 ]]'
+checar "login do administrador (erros)" '[[ $(post /login "{\"email\":\"admin.ci@arena.test\",\"senha\":\"$SENHA\"}") == 200 ]]'
+checar "erros iguais agrupados com contador" '[[ $(get /admin/erros | jq "[.[] | select(.mensagem == \"TypeError: teste do CI\")][0].ocorrencias") -eq 2 ]]'
+checar "limpar erros" '[[ $(post /admin/erros/limpar "{}") == 200 && $(get /admin/erros | jq "length") -eq 0 ]]'
+checar "painel do suporte mostra o provedor da IA" '[[ $(get /admin/suporte | jq -r ".iaProvedor") == *Gemini* ]]'
+checar "botão Testar IA (Gemini com modelo reserva)" '[[ $(post /admin/suporte/testar-ia "{}") == 200 && $(jq -r ".ok" /tmp/resposta) == "true" ]]'
+RK=$(get /rankings/score)
+checar "ranking sem filtro informa histórico" '[[ $(echo "$RK" | jq "has(\"temHistorico\")") == "true" ]]'
+checar "foto do dia gravada (posições)" '[[ $(echo "$RK" | jq ".jogadores[0] | has(\"variacao\")") == "true" ]]'
+post /logout > /dev/null
+
 rm -f "$COOKIES"
 echo
 if [[ $FALHAS -eq 0 ]]; then echo "Todos os testes passaram."; else echo "$FALHAS teste(s) falharam."; exit 1; fi

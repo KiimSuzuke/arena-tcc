@@ -573,3 +573,27 @@ html[data-leitura] p {
     animation-duration: 2.4s;
   }
 }
+
+/* Alerta de atendimentos aguardando (administradores) */
+.as-alerta {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #141020;
+  background: #f2c46d;
+  border-radius: 999px;
+  animation: as-pulso 1.6s ease-in-out infinite;
+}
+
+@keyframes as-pulso {
+  0%, 100% { box-shadow: 0 0 0 0 #f2c46d66; }
+  50% { box-shadow: 0 0 0 6px #f2c46d00; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .as-alerta { animation: none; }
+}

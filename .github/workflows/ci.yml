@@ -48,6 +48,9 @@ jobs:
       - name: Backend — build
         run: dotnet build backend/Arena.Api.csproj -c Release
 
+      - name: Site compilado servido pelo backend (como no Render)
+        run: cp -r frontend/dist backend/wwwroot
+
       - name: Subir a API (migrações + demonstração)
         env:
           ASPNETCORE_ENVIRONMENT: Development
@@ -57,8 +60,12 @@ jobs:
           Arena__DadosDemonstracao: "true"
           Arena__ChavesNoBanco: "true"
           Arena__AdministradorEmail: admin.ci@arena.test
-          Suporte__ChaveIA: chave-de-teste
-          Suporte__UrlIA: http://127.0.0.1:5099/v1/messages
+          Arena__Origens: http://localhost:5050
+          # IA falsa no formato do Google Gemini; o 1º modelo responde 429
+          # para testar a troca automática pelo modelo reserva.
+          Suporte__ChaveIA: AIza-chave-de-teste
+          Suporte__UrlIA: http://127.0.0.1:5099/v1beta/models/{modelo}:generateContent
+          Suporte__ModeloIA: modelo-esgotado,gemini-teste
           Suporte__Dias: "0,1,2,3,4,5,6"
           Suporte__HoraInicio: "0"
           Suporte__HoraFim: "24"
@@ -73,6 +80,16 @@ jobs:
 
       - name: Testes de ponta a ponta
         run: bash testes/ponta-a-ponta.sh http://localhost:5050
+
+      - name: Teste completo no navegador (todas as páginas)
+        env:
+          ARENA_ADMIN_EMAIL: admin.ci@arena.test
+          ARENA_ADMIN_SENHA: Arena#Teste2026
+        run: |
+          pip install --quiet playwright==1.*
+          python3 -m playwright install --with-deps chromium > /dev/null
+          npm install --prefix /tmp/axe --silent axe-core@4
+          python3 testes/navegador.py http://localhost:5050 /tmp/axe/node_modules/axe-core/axe.min.js
 
       - name: Log da API
         if: always()

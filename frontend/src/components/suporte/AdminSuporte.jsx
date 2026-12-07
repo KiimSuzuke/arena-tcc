@@ -9,6 +9,7 @@ import {
   listarConversas,
   ouvirEventos,
   responderConversa,
+  testarIA,
 } from "../../services/SuporteService";
 import TextoComLinks from "../ui/TextoComLinks";
 import "./ChatSuporte.css";
@@ -45,6 +46,10 @@ export default function AdminSuporte() {
   const [aviso, setAviso] = useState("");
   const [conexao, setConexao] = useState("conectando");
   const [digitando, setDigitando] = useState(false);
+  const [teste, setTeste] = useState(null);
+  const [permissao, setPermissao] = useState(() =>
+    "Notification" in window ? Notification.permission : "indisponivel"
+  );
 
   const listaRef = useRef(null);
   const selecionadaRef = useRef(selecionada);
@@ -150,11 +155,50 @@ export default function AdminSuporte() {
       <h2>Suporte (chat)</h2>
       <p>
         {lista?.online ? "🟢 Dentro do horário de atendimento" : "⚪ Fora do horário"} ({lista?.horario ?? "…"}).{" "}
-        {lista && !lista.ia && (
-          <>Assistente usando o modo interno; para a IA completa, configure <code>Suporte__ChaveIA</code> no Render. </>
-        )}
         <span className="as-conexao">Tempo real: {conexao === "conectado" ? "conectado" : "reconectando…"}</span>
       </p>
+      {lista && (
+        <div className="as-ia">
+          <p>
+            <strong>Assistente:</strong> {lista.iaProvedor}
+            {lista.ia && lista.iaModelos ? ` · modelos: ${lista.iaModelos}` : ""}
+            {!lista.ia && (
+              <> — para a IA gratuita, crie uma chave no Google AI Studio e cole em <code>Suporte__ChaveIA</code> no Render.</>
+            )}
+          </p>
+          {lista.iaErro && <p className="gs-erro">Último erro da IA: {lista.iaErro}</p>}
+          {permissao === "default" && (
+            <button
+              type="button"
+              className="botao-secundario"
+              onClick={() => Notification.requestPermission().then(setPermissao)}
+            >
+              Ativar notificações de novos atendimentos
+            </button>
+          )}
+          <button
+            type="button"
+            className="botao-secundario"
+            disabled={teste === "testando"}
+            onClick={async () => {
+              setTeste("testando");
+              try {
+                setTeste(await testarIA());
+              } catch (error) {
+                setTeste({ ok: false, detalhe: mensagemErro(error) });
+              }
+            }}
+          >
+            {teste === "testando" ? "Testando…" : "Testar IA"}
+          </button>
+          {teste && teste !== "testando" && (
+            <p className={teste.ok ? "gs-sucesso" : "gs-erro"} role="status">
+              {teste.ok ? `Funcionando (${teste.provedor}): ` : "Falhou: "}
+              {teste.detalhe}
+            </p>
+          )}
+        </div>
+      )}
       {erro && <p className="gs-erro" role="alert">{erro}</p>}
       {aviso && <p className="gs-sucesso" role="status">{aviso}</p>}
 

@@ -66,7 +66,7 @@ function privacidade(p) {
         "Envio de e-mails transacionais: o provedor de e-mail configurado na plataforma (por exemplo, Brevo), apenas com o endereço e o conteúdo de cada mensagem.",
         "Google e Riot Games: somente quando você escolhe entrar ou vincular a conta com eles.",
         "Riot Data Dragon e Meraki Analytics: imagens e dados públicos de campeões. Ao exibir imagens, o seu navegador acessa os servidores da Riot.",
-        "Chat de suporte: as mensagens que você escreve para a assistente virtual podem ser processadas por um provedor de inteligência artificial (Anthropic, Estados Unidos), apenas para gerar a resposta. Não envie senhas ou dados sensíveis no chat.",
+        "Chat de suporte: as mensagens que você escreve para a assistente virtual são enviadas a um provedor de inteligência artificial (por exemplo Google Gemini ou Groq, nos Estados Unidos) apenas para gerar a resposta. No plano gratuito do Google, o conteúdo pode ser usado pelo próprio Google para melhorar os produtos dele. Não envie senhas ou dados sensíveis no chat.",
         "Twitch e YouTube: ao assistir a uma transmissão incorporada, o player desses serviços é carregado no seu navegador e segue as políticas deles.",
       ],
       paragrafos: [

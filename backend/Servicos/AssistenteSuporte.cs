@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -30,7 +29,6 @@ public sealed class AssistenteSuporte
         List<Divisao> Divisoes, List<Jogador> Jogadores, List<Post> Posts,
         List<Campeonato> Campeonatos, List<Live> Lives, DateTime Gerado);
 
-    private static readonly HttpClient Cliente = new() { Timeout = TimeSpan.FromSeconds(30) };
 
     private readonly NpgsqlDataSource banco;
     private readonly IConfiguration config;
@@ -49,8 +47,12 @@ public sealed class AssistenteSuporte
     }
 
     private string? ChaveIA => Valor("Suporte:ChaveIA") ?? Valor("Suporte_ChaveIA");
-    private string ModeloIA => Valor("Suporte:ModeloIA") ?? "claude-haiku-5-5";
-    private string UrlIA => Valor("Suporte:UrlIA") ?? "https://api.anthropic.com/v1/messages";
+    private string? UrlIA => Valor("Suporte:UrlIA");
+    public string ProvedorIA => ClienteIA.Provedor(ChaveIA ?? "", Valor("Suporte:ProvedorIA"), UrlIA);
+    public string NomeProvedorIA => IaConfigurada ? ClienteIA.NomeProvedor(ProvedorIA) : "Assistente interno";
+    public string[] ModelosIA => ClienteIA.Modelos(ProvedorIA, Valor("Suporte:ModeloIA"));
+    public string? UltimoErroIA { get; private set; }
+    public DateTime? UltimaRespostaIA { get; private set; }
     private int LimiteDiario => int.TryParse(Valor("Suporte:LimiteDiarioIA"), out var n) ? n : 500;
 
     public bool IaConfigurada => !string.IsNullOrWhiteSpace(ChaveIA);
@@ -363,14 +365,14 @@ public sealed class AssistenteSuporte
             "- querHumano: true só se a pessoa pediu explicitamente para falar com um atendente/humano.\n\n" +
             "=== DADOS ATUAIS DO ARENA ===\n" + await Contexto(usuarioId, ct);
 
-        var mensagens = new List<object>();
+        var mensagens = new List<ClienteIA.Turno>();
         string? papelAnterior = null;
         var acumulado = new StringBuilder();
 
         void Fechar()
         {
             if (papelAnterior is not null && acumulado.Length > 0)
-                mensagens.Add(new { role = papelAnterior, content = acumulado.ToString() });
+                mensagens.Add(new ClienteIA.Turno(papelAnterior, acumulado.ToString()));
             acumulado.Clear();
         }
 
@@ -394,28 +396,50 @@ public sealed class AssistenteSuporte
 
         if (mensagens.Count == 0) throw new InvalidOperationException("Sem mensagem da pessoa.");
 
-        var corpo = new { model = ModeloIA, max_tokens = 800, system = sistema, messages = mensagens };
-
-        using var pedido = new HttpRequestMessage(HttpMethod.Post, UrlIA)
-        {
-            Content = new StringContent(JsonSerializer.Serialize(corpo), Encoding.UTF8, "application/json")
-        };
-        pedido.Headers.Add("x-api-key", ChaveIA);
-        pedido.Headers.Add("anthropic-version", "2023-06-01");
-        pedido.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-
-        using var resposta = await Cliente.SendAsync(pedido, ct);
-        var texto = await resposta.Content.ReadAsStringAsync(ct);
-
-        if (!resposta.IsSuccessStatusCode)
-            throw new HttpRequestException($"IA respondeu {(int)resposta.StatusCode}: {Encurtar(texto, 200)}");
-
-        using var doc = JsonDocument.Parse(texto);
-        var saida = string.Concat(doc.RootElement.GetProperty("content").EnumerateArray()
-            .Where(b => b.TryGetProperty("type", out var t) && t.GetString() == "text")
-            .Select(b => b.GetProperty("text").GetString()));
-
+        var saida = await GerarComReserva(sistema, mensagens, ct);
         return Interpretar(saida);
+    }
+
+    // Tenta o modelo principal; se estiver sem cota ou indisponível, o reserva.
+    private async Task<string> GerarComReserva(string sistema, IReadOnlyList<ClienteIA.Turno> conversa, CancellationToken ct)
+    {
+        var modelos = ModelosIA;
+        if (modelos.Length == 0) throw new InvalidOperationException("Defina Suporte__ModeloIA para este provedor.");
+
+        for (var i = 0; ; i++)
+        {
+            try
+            {
+                var texto = await ClienteIA.Gerar(ProvedorIA, ChaveIA!, modelos[i], UrlIA, sistema, conversa, ct);
+                UltimaRespostaIA = DateTime.UtcNow;
+                UltimoErroIA = null;
+                return texto;
+            }
+            catch (ClienteIA.ErroIA erro) when (i + 1 < modelos.Length && erro.Status is 429 or 404 or 503)
+            {
+                logger.LogWarning("Modelo {Modelo} indisponível ({Status}); tentando {Proximo}", modelos[i], erro.Status, modelos[i + 1]);
+            }
+            catch (Exception erro)
+            {
+                UltimoErroIA = erro.Message.Length > 200 ? erro.Message[..200] : erro.Message;
+                throw;
+            }
+        }
+    }
+
+    // Usado pelo botão "Testar IA" do painel.
+    public async Task<(bool Ok, string Detalhe)> Testar(CancellationToken ct)
+    {
+        if (!IaConfigurada) return (false, "Nenhuma chave de IA configurada: o chat usa o assistente interno.");
+        try
+        {
+            var r = await ResponderComIA(0, new[] { new Turno("usuario", "Quais times estão na Divisão S?") }, false, ct);
+            return (true, r.Texto);
+        }
+        catch (Exception erro)
+        {
+            return (false, erro.Message);
+        }
     }
 
     public static Resposta Interpretar(string saida)

@@ -1,3 +1,4 @@
+import AlertaSuporte from "../suporte/AlertaSuporte";
 import BuscaGlobal from "./BuscaGlobal";
 import { NavegacaoAcessivel, PainelAcessibilidade } from "./Acessibilidade";
 import { useEffect, useRef, useState } from "react";
@@ -149,6 +150,7 @@ export default function Cabecalho() {
       </nav>
 
       <div className="ar-controles">
+        <AlertaSuporte />
         <BuscaGlobal />
         <PainelAcessibilidade />
 

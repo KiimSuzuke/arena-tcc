@@ -29,6 +29,25 @@ function Divisao({ valor }) {
   return <span className={`rk2-div div-${valor.toLowerCase()}`}>{valor}</span>;
 }
 
+// Quanto subiu/desceu desde o dia anterior (só sem filtros).
+function Variacao({ item, ativa }) {
+  if (!ativa) return null;
+  if (item.novo) return <span className="rk2-var novo" title="Estreou no ranking">novo</span>;
+  if (item.variacao == null || item.variacao === 0)
+    return <span className="rk2-var igual" title="Manteve a posição" aria-label="manteve a posição">–</span>;
+  const subiu = item.variacao > 0;
+  const n = Math.abs(item.variacao);
+  return (
+    <span
+      className={`rk2-var ${subiu ? "subiu" : "desceu"}`}
+      title={`${subiu ? "Subiu" : "Desceu"} ${n} posição(ões) desde ontem`}
+      aria-label={`${subiu ? "subiu" : "desceu"} ${n}`}
+    >
+      {subiu ? "▲" : "▼"}{n}
+    </span>
+  );
+}
+
 function Posicao({ n }) {
   if (n <= 3) {
     return (
@@ -195,6 +214,8 @@ export default function Rankings() {
     return () => controller.abort();
   }, [split, rota]);
 
+  const variacaoAtiva = Boolean(dados?.temHistorico) && !split && !rota;
+
   const lista = useMemo(() => {
     if (!dados) return [];
     const base = aba === "jogadores" ? dados.jogadores : aba === "times" ? dados.times : dados.ligas;
@@ -309,7 +330,7 @@ export default function Rankings() {
                 <tbody>
                   {aba === "jogadores" && visiveis.map((j) => (
                     <tr key={j.id}>
-                      <td><Posicao n={posicaoOriginal.get(j.id)} /></td>
+                      <td><span className="rk2-pos"><Posicao n={posicaoOriginal.get(j.id)} /><Variacao item={j} ativa={variacaoAtiva} /></span></td>
                       <td>
                         <Link to={`/jogadores/${j.id}`} className="rk2-jogador">
                           <Avatar nome={j.nome} />
@@ -330,7 +351,7 @@ export default function Rankings() {
 
                   {aba === "times" && visiveis.map((t) => (
                     <tr key={t.id}>
-                      <td><Posicao n={posicaoOriginal.get(t.id)} /></td>
+                      <td><span className="rk2-pos"><Posicao n={posicaoOriginal.get(t.id)} /><Variacao item={t} ativa={variacaoAtiva} /></span></td>
                       <td>
                         <Link to={`/equipes/${t.id}`} className="rk2-jogador">
                           <span className="rk2-avatar quadrado">{t.sigla}</span>

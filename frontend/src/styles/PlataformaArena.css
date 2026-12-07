@@ -3436,3 +3436,11 @@ button.bd-feitico[aria-pressed="true"] { opacity: 1; border-color: #c8aa6e; }
 }
 
 .rk2-divisoes .rk2-div.vazia::before { content: none; }
+
+/* Variação de posição desde o dia anterior */
+.rk2-pos { display: inline-flex; gap: 6px; align-items: center; }
+.rk2-var { font-size: 0.66rem; font-weight: 800; line-height: 1; }
+.rk2-var.subiu { color: #6fd3a0; }
+.rk2-var.desceu { color: #ff7a85; }
+.rk2-var.igual { color: #7d8096; }
+.rk2-var.novo { padding: 1px 5px; color: #141020; background: #b9a9ff; border-radius: 999px; text-transform: uppercase; }

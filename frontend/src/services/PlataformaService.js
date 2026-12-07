@@ -205,3 +205,5 @@ export const executarManutencao = () =>
   requisitar("/admin/banco/manutencao", { metodo: "POST", corpo: {} });
 export const definirDivisaoEquipe = (id, divisao) =>
   requisitar(`/admin/equipes/${id}/divisao`, { metodo: "PUT", corpo: { divisao: divisao || null } });
+export const consultarErros = (signal) => requisitar("/admin/erros", { signal });
+export const limparErros = () => requisitar("/admin/erros/limpar", { metodo: "POST", corpo: {} });

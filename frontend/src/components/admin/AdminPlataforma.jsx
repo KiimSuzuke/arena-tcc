@@ -1,4 +1,6 @@
 import {
+  consultarErros,
+  limparErros,
   consultarBanco,
   executarManutencao, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -556,6 +558,65 @@ export function AdminBanco() {
               </tbody>
             </table>
           </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+export function AdminErros() {
+  const [erros, setErros] = useState(null);
+  const [aberto, setAberto] = useState(null);
+  const [versao, setVersao] = useState(0);
+  const [falha, setFalha] = useState("");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    consultarErros(controller.signal)
+      .then(setErros)
+      .catch((error) => !controller.signal.aborted && setFalha(mensagemErro(error)));
+    return () => controller.abort();
+  }, [versao]);
+
+  return (
+    <section className="gs-painel">
+      <h2>Erros no navegador</h2>
+      <p>
+        Problemas que aconteceram no navegador das pessoas (últimos 30 dias). Erros iguais aparecem uma vez,
+        com o número de ocorrências.
+      </p>
+      {falha && <p className="gs-erro" role="alert">{falha}</p>}
+      {erros && erros.length === 0 && <p className="gs-sucesso">Nenhum erro registrado. 🎉</p>}
+      {erros && erros.length > 0 && (
+        <>
+          <div className="mc-acoes">
+            <button type="button" className="botao-secundario" onClick={() => setVersao((v) => v + 1)}>Atualizar</button>
+            <button
+              type="button"
+              className="botao-secundario"
+              onClick={() => limparErros().then(() => setVersao((v) => v + 1)).catch((e) => setFalha(mensagemErro(e)))}
+            >
+              Marcar todos como resolvidos
+            </button>
+          </div>
+          <ul className="gs-lista">
+            {erros.map((e) => (
+              <li key={e.id} className="gs-item">
+                <div className="gs-item-info">
+                  <strong>{e.mensagem}</strong>
+                  <small>
+                    {e.pagina ?? "—"} · {e.ocorrencias}× · último {formatarData(e.ultimoEm, true)}
+                  </small>
+                  {e.pilha && (
+                    <button type="button" className="botao-link" onClick={() => setAberto(aberto === e.id ? null : e.id)}>
+                      {aberto === e.id ? "Esconder detalhes" : "Ver detalhes"}
+                    </button>
+                  )}
+                  {aberto === e.id && <pre className="gs-pilha">{e.pilha}{"\n\n"}{e.navegador}</pre>}
+                </div>
+              </li>
+            ))}
+          </ul>
         </>
       )}
     </section>

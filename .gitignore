@@ -11,3 +11,4 @@ obj/
 !.env.example
 appsettings.*.local.json
 *.dump
+__pycache__/

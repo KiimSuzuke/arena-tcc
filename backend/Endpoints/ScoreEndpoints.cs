@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Npgsql;
 
 namespace Arena.Api;
@@ -50,7 +51,99 @@ public static class ScoreEndpoints
         CancellationToken ct)
     {
         context.Response.Headers.CacheControl = "public, max-age=30";
-        return Results.Text(await CarregarJson(banco, split, rota, ct), "application/json");
+        var json = await CarregarJson(banco, split, rota, ct);
+
+        // Sem filtros: guarda a foto do dia e mostra quanto cada um subiu/desceu.
+        var semFiltro = string.IsNullOrWhiteSpace(split) && !Rotas.Contains(rota);
+        if (semFiltro)
+        {
+            try { json = await ComVariacao(banco, json, ct); }
+            catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException) { /* ranking segue sem setas */ }
+        }
+
+        return Results.Text(json, "application/json");
+    }
+
+    private static DateTime ultimaFoto = DateTime.MinValue;
+    private static readonly SemaphoreSlim travaFoto = new(1, 1);
+
+    // Posição de hoje comparada com a última foto de um dia anterior.
+    // variacao > 0 = subiu; < 0 = desceu; 0 = manteve; null = estreou.
+    private static async Task<string> ComVariacao(NpgsqlDataSource banco, string json, CancellationToken ct)
+    {
+        var raiz = JsonNode.Parse(json)!.AsObject();
+        var listas = new[] { ("j", raiz["jogadores"]!.AsArray()), ("t", raiz["times"]!.AsArray()) };
+
+        var anteriores = new Dictionary<(string, int), int>();
+        await using (var comando = banco.CreateCommand(
+            """
+            SELECT tipo, ref_id, posicao FROM public.ranking_posicoes
+            WHERE dia = (SELECT max(dia) FROM public.ranking_posicoes WHERE dia < current_date)
+            """))
+        await using (var leitor = await comando.ExecuteReaderAsync(ct))
+        {
+            while (await leitor.ReadAsync(ct))
+                anteriores[(leitor.GetString(0), leitor.GetInt32(1))] = leitor.GetInt32(2);
+        }
+
+        var temHistorico = anteriores.Count > 0;
+        foreach (var (tipo, lista) in listas)
+        {
+            for (var i = 0; i < lista.Count; i++)
+            {
+                var item = lista[i]!.AsObject();
+                var id = item["id"]!.GetValue<int>();
+                item["variacao"] = !temHistorico ? null
+                    : anteriores.TryGetValue((tipo, id), out var antes) ? antes - (i + 1) : null;
+                item["novo"] = temHistorico && !anteriores.ContainsKey((tipo, id));
+            }
+        }
+        raiz["temHistorico"] = temHistorico;
+
+        // Grava a foto de hoje no máximo a cada 10 minutos.
+        if (DateTime.UtcNow - ultimaFoto > TimeSpan.FromMinutes(10) && await travaFoto.WaitAsync(0, ct))
+        {
+            try
+            {
+                ultimaFoto = DateTime.UtcNow;
+                var tipos = new List<string>();
+                var ids = new List<int>();
+                var posicoes = new List<int>();
+                var scores = new List<decimal>();
+                foreach (var (tipo, lista) in listas)
+                {
+                    for (var i = 0; i < lista.Count; i++)
+                    {
+                        var item = lista[i]!.AsObject();
+                        tipos.Add(tipo);
+                        ids.Add(item["id"]!.GetValue<int>());
+                        posicoes.Add(i + 1);
+                        scores.Add(item["score"] is JsonValue v ? v.GetValue<decimal>() : 0m);
+                    }
+                }
+
+                if (ids.Count > 0)
+                {
+                    await using var gravar = ArenaHttp.Comando(
+                        banco,
+                        """
+                        INSERT INTO public.ranking_posicoes (dia, tipo, ref_id, posicao, score)
+                        SELECT current_date, t, i, p, s
+                        FROM unnest($1::text[], $2::int[], $3::int[], $4::numeric[]) AS x(t, i, p, s)
+                        ON CONFLICT (dia, tipo, ref_id) DO UPDATE
+                        SET posicao = EXCLUDED.posicao, score = EXCLUDED.score
+                        """,
+                        tipos.ToArray(), ids.ToArray(), posicoes.ToArray(), scores.ToArray());
+                    await gravar.ExecuteNonQueryAsync(ct);
+                }
+            }
+            finally
+            {
+                travaFoto.Release();
+            }
+        }
+
+        return raiz.ToJsonString();
     }
 
     // Também usado pelo assistente do chat de suporte (divisões, destaques).

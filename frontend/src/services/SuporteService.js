@@ -46,6 +46,7 @@ export const listarConversas = (filtro, signal) =>
 export const abrirConversaAdmin = (id, signal) => requisitar(`/admin/suporte/${id}`, { signal });
 export const responderConversa = (id, texto) =>
   requisitar(`/admin/suporte/${id}/mensagens`, { metodo: "POST", corpo: { texto } });
+export const testarIA = () => requisitar("/admin/suporte/testar-ia", { metodo: "POST", corpo: {} });
 export const encerrarConversa = (id) =>
   requisitar(`/admin/suporte/${id}/encerrar`, { metodo: "POST", corpo: {} });
 export const atendenteDigitando = (id) =>

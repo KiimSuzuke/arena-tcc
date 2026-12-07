@@ -7,7 +7,7 @@ services:
     # Mesma região do banco na Neon (AWS US East 2, Ohio).
     region: ohio
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /api/campeonatos
+    healthCheckPath: /api/saude
     envVars:
       # Connection string do PostgreSQL (Neon), no formato do Npgsql:
       # Host=...;Database=...;Username=...;Password=...;SSL Mode=Require

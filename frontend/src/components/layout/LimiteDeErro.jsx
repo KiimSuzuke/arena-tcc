@@ -1,6 +1,8 @@
 import { Component } from "react";
 import { Link, useLocation } from "react-router";
 
+import { reportarErro } from "../../services/RelatorErros";
+
 // Se uma página quebrar, mostra um aviso no lugar dela (o resto do site
 // continua funcionando) em vez de deixar a tela em branco.
 class Limite extends Component {
@@ -31,6 +33,7 @@ class Limite extends Component {
     }
 
     console.error("Erro na página:", erro);
+    reportarErro(erro);
   }
 
   render() {

@@ -50,6 +50,11 @@ public static class SuporteEndpoints
             .ApenasAdministradores();
 
         admin.MapGet("", ListarAdmin);
+        admin.MapPost("/testar-ia", async (AssistenteSuporte assistente, CancellationToken ct) =>
+        {
+            var (ok, detalhe) = await assistente.Testar(ct);
+            return Results.Ok(new { ok, detalhe, provedor = assistente.NomeProvedorIA });
+        }).RequireRateLimiting("login");
         admin.MapGet("/eventos", EventosAtendentes);
         admin.MapGet("/{id:long}", ConversaAdmin);
         admin.MapPost("/{id:long}/mensagens", ResponderAdmin);
@@ -547,6 +552,7 @@ public static class SuporteEndpoints
             """
             SELECT jsonb_build_object(
                 'online', $2::boolean, 'horario', $3::text, 'ia', $4::boolean,
+                'iaProvedor', $5::text, 'iaModelos', $6::text, 'iaErro', $7::text,
                 'conversas', COALESCE(jsonb_agg(jsonb_build_object(
                     'id', c.id, 'status', c.status,
                     'nome', COALESCE(c.nome, u.nome), 'email', COALESCE(c.email, u.email),
@@ -565,7 +571,9 @@ public static class SuporteEndpoints
                   ORDER BY atualizado_em DESC LIMIT 100) c
             LEFT JOIN public.usuarios u ON u.id = c.usuario_id
             """,
-            abertas, assistente.Online(), assistente.Horario, assistente.IaConfigurada);
+            abertas, assistente.Online(), assistente.Horario, assistente.IaConfigurada,
+            assistente.NomeProvedorIA, string.Join(", ", assistente.ModelosIA),
+            (object?)assistente.UltimoErroIA ?? DBNull.Value);
 
         return Results.Text((string)(await comando.ExecuteScalarAsync(ct))!, "application/json");
     }
