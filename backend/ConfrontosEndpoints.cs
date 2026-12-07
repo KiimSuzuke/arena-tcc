@@ -471,7 +471,8 @@ public static class ConfrontosEndpoints
         // Dois envios simultâneos não sobrescrevem o resultado.
         // Séries MD3/MD5 registram o resultado jogo a jogo (SeriesEndpoints).
         // Na MD1, se o jogo 1 já existir (Draft aberto), ele recebe o mesmo
-        // vencedor; um Draft ainda em andamento impede o registro.
+        // vencedor; um Draft em andamento ou pausado impede o registro
+        // (um Draft apenas preparado, nunca iniciado, não impede).
         const string sql = """
             WITH finalizada AS (
             UPDATE public.campeonato_partidas AS p
@@ -487,7 +488,7 @@ public static class ConfrontosEndpoints
                   SELECT 1
                   FROM public.partida_jogos j
                   JOIN public.drafts d ON d.jogo_id = j.id
-                  WHERE j.partida_id = p.id AND d.status <> 'concluido'
+                  WHERE j.partida_id = p.id AND d.status IN ('em_andamento', 'pausado')
               )
               AND (
                   EXISTS (

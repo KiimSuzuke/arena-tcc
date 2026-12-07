@@ -109,6 +109,7 @@ checar "análise do jogador" '[[ $(get /analise/jogadores/$JOGADOR | jq ".resumo
 
 echo "10. Mata-mata (playoffs)"
 DEMO=$(echo "$CAMP" | jq "[.[] | select(.nome | test(\"Demonstra\"))][0].id")
+checar "cancelar o Draft iniciado no teste" '[[ $(post /drafts/$VIVO/cancelar) == 200 ]]'
 checar "mata-mata bloqueado com partidas pendentes" '[[ $(post /campeonatos/$DEMO/gestao/playoffs "{\"equipes\":4,\"formatoSerie\":\"MD1\"}") == 409 ]]'
 finalizar() {
   for P in $(get /campeonatos/$DEMO/confrontos | jq -r '.partidas[] | select(.status != "finalizada") | "\(.id):\(.equipeA.id)"'); do
@@ -129,8 +130,8 @@ echo "11. Draft pelos capitães"
 post /logout > /dev/null
 checar "cadastro de jogador comum" '[[ $(post /usuarios "{\"nome\":\"Jogador CI\",\"email\":\"jogador.ci@arena.test\",\"senha\":\"$SENHA\"}") == 201 ]]'
 checar "login do jogador" '[[ $(post /login "{\"email\":\"jogador.ci@arena.test\",\"senha\":\"$SENHA\"}") == 200 ]]'
-checar "jogador sem time não escolhe no Draft" '[[ $(post /drafts/$VIVO/acoes "{\"ordem\":1,\"campeaoId\":\"Ahri\"}") == 403 ]]'
-checar "estado do Draft informa lados do capitão" '[[ $(get /drafts/$VIVO | jq ".ladosCapitao | length") -eq 0 ]]'
+checar "jogador sem time não escolhe no Draft" '[[ $(post /drafts/$CONCLUIDO/acoes "{\"ordem\":1,\"campeaoId\":\"Ahri\"}") == 403 ]]'
+checar "estado do Draft informa lados do capitão" '[[ $(get /drafts/$CONCLUIDO | jq ".ladosCapitao | length") -eq 0 ]]'
 
 rm -f "$COOKIES"
 echo

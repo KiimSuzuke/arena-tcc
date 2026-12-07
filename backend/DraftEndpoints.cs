@@ -59,6 +59,7 @@ public static class DraftEndpoints
         grupo.MapPost("/{draftId:int}/retomar", Retomar).RequireAuthorization();
         grupo.MapPost("/{draftId:int}/desfazer", Desfazer).RequireAuthorization();
         grupo.MapPost("/{draftId:int}/trocar-posicoes", TrocarPosicoes).RequireAuthorization();
+        grupo.MapPost("/{draftId:int}/cancelar", Cancelar).RequireAuthorization();
     }
 
     // ------------------------------------------------------------------
@@ -613,6 +614,44 @@ public static class DraftEndpoints
         await transacao.CommitAsync(ct);
 
         return await Estado(banco, draftId, usuarioId, ct);
+    }
+
+    // Descarta um Draft não concluído (ex.: aberto por engano ou abandonado),
+    // liberando o jogo para um novo Draft ou para o registro do resultado.
+    private static async Task<IResult> Cancelar(
+        int draftId, HttpContext context, NpgsqlDataSource banco, CancellationToken ct)
+    {
+        await using var conexao = await banco.OpenConnectionAsync(ct);
+        await using var transacao = await conexao.BeginTransactionAsync(ct);
+
+        var linha = await Carregar(conexao, transacao, draftId, ct);
+        if (linha is null) return ArenaHttp.Erro("Draft não encontrado.", 404);
+
+        if (await ArenaHttp.PodeGerenciarCampeonato(banco, linha.CampeonatoId, ArenaHttp.UsuarioId(context), ct) is not true)
+            return ArenaHttp.Erro("Somente um organizador deste campeonato pode cancelar o Draft.", 403);
+
+        if (linha.Status == "concluido")
+            return ArenaHttp.Erro("Drafts concluídos fazem parte do histórico e não podem ser cancelados.", 409);
+
+        foreach (var sql in new[]
+        {
+            "DELETE FROM public.draft_acoes WHERE draft_id = $1",
+            "DELETE FROM public.draft_jogadores WHERE draft_id = $1",
+            "DELETE FROM public.drafts WHERE id = $1"
+        })
+        {
+            await using var comando = ArenaHttp.Comando(conexao, transacao, sql, draftId);
+            await comando.ExecuteNonQueryAsync(ct);
+        }
+
+        await transacao.CommitAsync(ct);
+
+        return Results.Ok(new
+        {
+            mensagem = "Draft cancelado.",
+            campeonatoId = linha.CampeonatoId,
+            partidaId = linha.PartidaId
+        });
     }
 
     private static async Task<List<string>> LadosDoCapitao(

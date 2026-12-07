@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import GradeCampeoes from "../components/GradeCampeoes";
-import { mensagemErro } from "../services/api";
+import { mensagemErro, requisitar } from "../services/api";
 import { POSICOES, listarCampeoesArena } from "../services/CampeoesService";
 import { acaoDraft, consultarDraft } from "../services/DraftService";
 import "../LolArena.css";
@@ -23,6 +23,7 @@ export default function DraftArena() {
 }
 
 function PaginaDraft({ draftId }) {
+  const navigate = useNavigate();
   const [estado, setEstado] = useState(null);
   const [campeoes, setCampeoes] = useState([]);
   const [erro, setErro] = useState("");
@@ -373,6 +374,23 @@ function PaginaDraft({ draftId }) {
                     }}
                   >
                     Desfazer última ação
+                  </button>
+
+                  <button
+                    type="button"
+                    className="botao-perigo"
+                    disabled={ocupado}
+                    onClick={async () => {
+                      if (!window.confirm("Cancelar este Draft? Os bans e picks feitos serão descartados.")) return;
+                      try {
+                        const r = await requisitar(`/drafts/${draftId}/cancelar`, { metodo: "POST", corpo: {} });
+                        navigate(`/campeonatos/${r.campeonatoId}/partidas/${r.partidaId}`);
+                      } catch (error) {
+                        setErroAcao(mensagemErro(error));
+                      }
+                    }}
+                  >
+                    Cancelar Draft
                   </button>
 
                   <small style={{ alignSelf: "center", color: "#b5b7c5" }}>{estado.regraExpiracao}</small>
