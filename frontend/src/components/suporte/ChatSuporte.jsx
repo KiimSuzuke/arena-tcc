@@ -234,6 +234,13 @@ export default function ChatSuporte() {
 
     try {
       await enviarMensagem(token, valor);
+      // A assistente vai responder: já mostra "escrevendo…" (isso também liga
+      // a conferência periódica, caso o tempo real atrase).
+      if (conversa?.status === "bot" || conversa?.status === "oferta") {
+        setDigitando("bot");
+        window.clearTimeout(temporizadorDigitando.current);
+        temporizadorDigitando.current = window.setTimeout(() => setDigitando(null), 50000);
+      }
       // Se o tempo real estiver fora do ar, busca a conversa.
       window.setTimeout(() => {
         if (mensagensRef.current.some((x) => x.id === temporario.id)) carregar(token);
@@ -254,6 +261,14 @@ export default function ChatSuporte() {
     setErro("");
     try {
       await enviarAcao(token, acao);
+      if (acao === "nao_resolveu") {
+        setDigitando("bot");
+        window.clearTimeout(temporizadorDigitando.current);
+        temporizadorDigitando.current = window.setTimeout(() => setDigitando(null), 50000);
+      } else {
+        // Rede de segurança caso o evento em tempo real se perca.
+        window.setTimeout(() => carregar(token), 1500);
+      }
     } catch (error) {
       setErro(error.message);
       carregar(token);

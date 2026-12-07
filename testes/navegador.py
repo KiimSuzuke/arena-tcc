@@ -18,6 +18,7 @@ import asyncio
 import json
 import os
 import re
+import time
 import sys
 from collections import defaultdict
 
@@ -261,10 +262,17 @@ async def fluxo_chat(pagina):
     await pagina.locator(".cs-botao").click()
     await pagina.wait_for_selector(".cs-msg.bot", timeout=10000)
     await pagina.locator("#cs-campo").fill("Quais times estão na Divisão S?")
+    antes = len(rede)
+    inicio = time.monotonic()
     await pagina.keyboard.press("Enter")
     try:
         await pagina.wait_for_function(
             "document.querySelectorAll('.cs-msg.bot').length >= 2", timeout=20000)
+        demora = time.monotonic() - inicio
+        conferencias = sum(1 for r in rede[antes:] if r.startswith("GET /api/suporte/conversa"))
+        print(f"  chat: resposta em {demora:.1f} s ({'pela conferência periódica' if conferencias else 'em tempo real'})")
+        if conferencias:
+            avisos.append(f"[fluxos] chat: o evento em tempo real não chegou; a resposta veio pela conferência ({demora:.1f} s)")
     except Exception:  # noqa: BLE001
         token = await pagina.evaluate("localStorage.getItem('arena:suporte')")
         servidor = await pagina.request.get(f"{BASE}/api/suporte/conversa", headers={"X-Suporte-Token": token or ""})
