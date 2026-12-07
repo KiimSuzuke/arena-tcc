@@ -57,6 +57,7 @@ public static class TabelaClassificacaoEndpoints
                 FROM public.campeonato_partidas AS p
                 WHERE p.campeonato_id = $1
                   AND p.status = 'finalizada'
+                  AND p.fase = 'grupos'
 
                 UNION ALL
 
@@ -69,6 +70,7 @@ public static class TabelaClassificacaoEndpoints
                 FROM public.campeonato_partidas AS p
                 WHERE p.campeonato_id = $1
                   AND p.status = 'finalizada'
+                  AND p.fase = 'grupos'
             ),
             totais AS (
                 SELECT

@@ -173,7 +173,8 @@ public static class ConfrontosEndpoints
                 (
                     SELECT COUNT(*)::int FROM public.partida_jogos j
                     WHERE j.partida_id = p.id AND j.vencedora_id = p.equipe_b_id
-                ) AS vitorias_b
+                ) AS vitorias_b,
+                p.fase
             FROM public.campeonato_partidas AS p
             INNER JOIN public.equipes AS a
                 ON a.id = p.equipe_a_id
@@ -229,7 +230,8 @@ public static class ConfrontosEndpoints
                 {
                     equipeA = leitor.GetInt32(12),
                     equipeB = leitor.GetInt32(13)
-                }
+                },
+                fase = leitor.GetString(14)
             });
         }
 

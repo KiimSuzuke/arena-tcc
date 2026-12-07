@@ -361,6 +361,27 @@ public static class DraftEndpoints
         var podeGerenciar = usuarioId > 0 &&
             await ArenaHttp.PodeGerenciarCampeonato(banco, campeonatoId, usuarioId, ct) is true;
 
+        var ladosCapitao = new List<string>();
+
+        if (usuarioId > 0)
+        {
+            await using var capitao = ArenaHttp.Comando(
+                banco,
+                "SELECT id FROM public.equipes WHERE id IN ($1, $2) AND capitao_id = $3",
+                documento.RootElement.GetProperty("azul").GetProperty("id").GetInt32(),
+                documento.RootElement.GetProperty("vermelho").GetProperty("id").GetInt32(),
+                usuarioId);
+
+            await using var leitor = await capitao.ExecuteReaderAsync(ct);
+
+            while (await leitor.ReadAsync(ct))
+            {
+                var equipe = leitor.GetInt32(0);
+                if (equipe == documento.RootElement.GetProperty("azul").GetProperty("id").GetInt32()) ladosCapitao.Add("AZUL");
+                if (equipe == documento.RootElement.GetProperty("vermelho").GetProperty("id").GetInt32()) ladosCapitao.Add("VERMELHO");
+            }
+        }
+
         var formato = documento.RootElement.GetProperty("formato").GetString() ?? "torneio_padrao";
 
         return Results.Json(new
@@ -368,7 +389,8 @@ public static class DraftEndpoints
             draft = documento.RootElement.Clone(),
             sequencia = DraftRegras.Sequencia(formato),
             regraExpiracao = DraftRegras.RegraExpiracao,
-            podeGerenciar
+            podeGerenciar,
+            ladosCapitao
         });
     }
 
@@ -506,7 +528,8 @@ public static class DraftEndpoints
         HttpContext context,
         NpgsqlDataSource banco,
         CancellationToken ct,
-        Func<NpgsqlConnection, NpgsqlTransaction, Linha, int, Task<IResult?>> acao)
+        Func<NpgsqlConnection, NpgsqlTransaction, Linha, int, Task<IResult?>> acao,
+        bool capitaoNaVez = false)
     {
         var usuarioId = ArenaHttp.UsuarioId(context);
 
@@ -520,12 +543,37 @@ public static class DraftEndpoints
             return ArenaHttp.Erro("Draft não encontrado.", 404);
         }
 
-        if (await ArenaHttp.PodeGerenciarCampeonato(banco, linha.CampeonatoId, usuarioId, ct) is not true)
+        var organizador = await ArenaHttp.PodeGerenciarCampeonato(banco, linha.CampeonatoId, usuarioId, ct) is true;
+
+        if (!organizador && !capitaoNaVez)
         {
             return ArenaHttp.Erro("Somente um organizador deste campeonato pode conduzir o Draft.", 403);
         }
 
         await AplicarPrazo(conexao, transacao, linha, ct);
+
+        // Capitães: só fazem o ban/pick do próprio lado, na vez dele.
+        if (!organizador)
+        {
+            var lados = await LadosDoCapitao(conexao, transacao, linha, usuarioId, ct);
+
+            if (lados.Count == 0)
+            {
+                await transacao.CommitAsync(ct);
+                return ArenaHttp.Erro("Somente os capitães das equipes ou um organizador escolhem neste Draft.", 403);
+            }
+
+            var sequenciaAtual = DraftRegras.Sequencia(linha.Formato);
+            var etapaAtual = linha.AcaoAtual >= 1 && linha.AcaoAtual <= sequenciaAtual.Count
+                ? sequenciaAtual[linha.AcaoAtual - 1]
+                : null;
+
+            if (etapaAtual is null || !lados.Contains(etapaAtual.Lado))
+            {
+                await transacao.CommitAsync(ct);
+                return ArenaHttp.Erro("Ainda não é a vez do seu time.", 409);
+            }
+        }
 
         IResult? erro;
 
@@ -565,6 +613,28 @@ public static class DraftEndpoints
         await transacao.CommitAsync(ct);
 
         return await Estado(banco, draftId, usuarioId, ct);
+    }
+
+    private static async Task<List<string>> LadosDoCapitao(
+        NpgsqlConnection conexao, NpgsqlTransaction transacao, Linha linha, int usuarioId, CancellationToken ct)
+    {
+        var lados = new List<string>();
+
+        await using var comando = ArenaHttp.Comando(
+            conexao, transacao,
+            "SELECT id FROM public.equipes WHERE id IN ($1, $2) AND capitao_id = $3",
+            linha.AzulId, linha.VermelhaId, usuarioId);
+
+        await using var leitor = await comando.ExecuteReaderAsync(ct);
+
+        while (await leitor.ReadAsync(ct))
+        {
+            var equipe = leitor.GetInt32(0);
+            if (equipe == linha.AzulId) lados.Add("AZUL");
+            if (equipe == linha.VermelhaId) lados.Add("VERMELHO");
+        }
+
+        return lados;
     }
 
     private static string? Normalizar(string? valor, params string[] permitidos)
@@ -774,7 +844,7 @@ public static class DraftEndpoints
             }
 
             return null;
-        });
+        }, capitaoNaVez: true);
 
     private static Task<IResult> Pausar(
         int draftId, HttpContext context, NpgsqlDataSource banco, CancellationToken ct) =>

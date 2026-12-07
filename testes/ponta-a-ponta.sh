@@ -107,6 +107,31 @@ checar "link inválido recusado" '[[ $(post /transmissoes "{\"titulo\":\"Ruim\",
 checar "meta dos Drafts" '[[ $(get /analise | jq ".drafts.jogos") -ge 4 ]]'
 checar "análise do jogador" '[[ $(get /analise/jogadores/$JOGADOR | jq ".resumo.partidas") -ge 1 ]]'
 
+echo "10. Mata-mata (playoffs)"
+DEMO=$(echo "$CAMP" | jq "[.[] | select(.nome | test(\"Demonstra\"))][0].id")
+checar "mata-mata bloqueado com partidas pendentes" '[[ $(post /campeonatos/$DEMO/gestao/playoffs "{\"equipes\":4,\"formatoSerie\":\"MD1\"}") == 409 ]]'
+finalizar() {
+  for P in $(get /campeonatos/$DEMO/confrontos | jq -r '.partidas[] | select(.status != "finalizada") | "\(.id):\(.equipeA.id)"'); do
+    post /campeonatos/$DEMO/confrontos/${P%%:*}/resultado "{\"vencedoraId\":${P##*:}}" > /dev/null
+  done
+}
+finalizar
+checar "fase de grupos finalizada" '[[ $(get /campeonatos/$DEMO/confrontos | jq "[.partidas[] | select(.status != \"finalizada\")] | length") -eq 0 ]]'
+checar "gerar semifinal com 4 equipes" '[[ $(post /campeonatos/$DEMO/gestao/playoffs "{\"equipes\":4,\"formatoSerie\":\"MD1\"}") == 200 && $(get /campeonatos/$DEMO/playoffs | jq ".fases[0].quantidade") -eq 2 ]]'
+checar "partidas do mata-mata marcadas como playoffs" '[[ $(get /campeonatos/$DEMO/confrontos | jq "[.partidas[] | select(.fase == \"playoffs\")] | length") -eq 2 ]]'
+finalizar
+checar "gerar final" '[[ $(post /campeonatos/$DEMO/gestao/playoffs "{\"formatoSerie\":\"MD1\"}") == 200 && $(get /campeonatos/$DEMO/playoffs | jq ".fases | length") -eq 2 ]]'
+finalizar
+checar "campeão definido" '[[ $(get /campeonatos/$DEMO/playoffs | jq -r ".campeao.nome") != "null" ]]'
+checar "não gera fase depois da final" '[[ $(post /campeonatos/$DEMO/gestao/playoffs "{\"formatoSerie\":\"MD1\"}") == 409 ]]'
+
+echo "11. Draft pelos capitães"
+post /logout > /dev/null
+checar "cadastro de jogador comum" '[[ $(post /usuarios "{\"nome\":\"Jogador CI\",\"email\":\"jogador.ci@arena.test\",\"senha\":\"$SENHA\"}") == 201 ]]'
+checar "login do jogador" '[[ $(post /login "{\"email\":\"jogador.ci@arena.test\",\"senha\":\"$SENHA\"}") == 200 ]]'
+checar "jogador sem time não escolhe no Draft" '[[ $(post /drafts/$VIVO/acoes "{\"ordem\":1,\"campeaoId\":\"Ahri\"}") == 403 ]]'
+checar "estado do Draft informa lados do capitão" '[[ $(get /drafts/$VIVO | jq ".ladosCapitao | length") -eq 0 ]]'
+
 rm -f "$COOKIES"
 echo
 if [[ $FALHAS -eq 0 ]]; then echo "Todos os testes passaram."; else echo "$FALHAS teste(s) falharam."; exit 1; fi

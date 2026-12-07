@@ -1294,6 +1294,7 @@ app.MapearTransmissoes();
 app.MapearAcademia();
 app.MapearAnalise();
 app.MapearCoach();
+app.MapearPlayoffs();
 
 if (servirSite)
 {

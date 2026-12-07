@@ -3,6 +3,7 @@ import { API_URL } from "../services/api";
 import { Link } from "react-router";
 import { useConta } from "../context/ContaContext";
 import InicioAoVivo from "../components/InicioAoVivo";
+import InicioNovidades from "../components/InicioNovidades";
 import SobreArenaInicio from "../components/SobreArenaInicio";
 import EquipeArena from "../components/EquipeArena";
 
@@ -132,6 +133,9 @@ export default function Inicio() {
           </div>
         </div>
       </section>
+
+      {/* Transmissão ao vivo e últimas do blog */}
+      <InicioNovidades />
 
       {/* Contadores e destaques da temporada */}
       <InicioAoVivo />

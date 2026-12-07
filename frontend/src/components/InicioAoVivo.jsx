@@ -217,7 +217,7 @@ export default function InicioAoVivo() {
           </h2>
 
           <p>
-            Mínimo de 3 Games. Ordem por Win Rate, KDA e Games.
+            Melhores KDAs das partidas registradas. Desempate por número de games.
           </p>
         </header>
 

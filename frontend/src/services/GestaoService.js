@@ -24,6 +24,13 @@ export const removerOrganizador = (id, usuarioId) =>
 export const gerarConfrontos = (id, dados) =>
   requisitar(`${campeonato(id)}/gerar-confrontos`, { metodo: "POST", corpo: dados });
 
+// Mata-mata (playoffs)
+export const consultarPlayoffs = (id, signal) =>
+  requisitar(`/campeonatos/${encodeURIComponent(id)}/playoffs`, { signal });
+
+export const avancarPlayoffs = (id, dados) =>
+  requisitar(`${campeonato(id)}/playoffs`, { metodo: "POST", corpo: dados });
+
 // Equipes (capitão)
 const equipe = (id) => `/equipes/${encodeURIComponent(id)}/gestao`;
 

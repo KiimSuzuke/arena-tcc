@@ -137,8 +137,12 @@ function PaginaDraft({ draftId }) {
     ? POSICOES.map((p) => p.codigo).filter((p) => !picks[etapa.lado][p])
     : [];
 
+  // Organizador conduz tudo; cada capitão escolhe na vez do próprio lado.
+  const ladosCapitao = estado?.ladosCapitao ?? [];
+  const podeEscolher = Boolean(estado?.podeGerenciar || ladosCapitao.length > 0);
   const podeAgir =
-    estado?.podeGerenciar && status === "em_andamento" && Boolean(etapa) && !ocupado;
+    Boolean(estado?.podeGerenciar || (etapa && ladosCapitao.includes(etapa.lado))) &&
+    status === "em_andamento" && Boolean(etapa) && !ocupado;
 
   async function executar(acao, corpo) {
     setOcupado(true);
@@ -262,9 +266,14 @@ function PaginaDraft({ draftId }) {
                     </p>
                   )}
 
-                  {estado.podeGerenciar ? (
+                  {podeEscolher ? (
                     <>
-                      {etapa && (
+                      {!estado.podeGerenciar && etapa && !ladosCapitao.includes(etapa.lado) && (
+                        <p className="dr-aviso" role="status">
+                          Vez do time {equipe[etapa.lado].sigla}. Você escolhe quando for a vez do seu lado.
+                        </p>
+                      )}
+                      {etapa && (estado.podeGerenciar || ladosCapitao.includes(etapa.lado)) && (
                         <div className="dr-confirmacao" aria-live="polite">
                           {selecionado ? (
                             <img src={selecionado.imagem} alt="" />
@@ -318,8 +327,8 @@ function PaginaDraft({ draftId }) {
                     </>
                   ) : (
                     <p className="dr-aviso">
-                      Acompanhando ao vivo. As escolhas são registradas pelo organizador
-                      do campeonato e aparecem aqui automaticamente.
+                      Acompanhando ao vivo. Os capitães (ou o organizador) fazem os bans e
+                      picks, e eles aparecem aqui automaticamente.
                     </p>
                   )}
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { buscarCampeonato } from "../services/CampeonatosService";
 import GestaoCampeonato from "../components/GestaoCampeonato";
+import Chaveamento from "../components/Chaveamento";
 
 export default function DetalhesCampeonato() {
     const { id } = useParams();
@@ -109,6 +110,8 @@ return (
               </Link>
             </div>
           </section>
+
+          <Chaveamento campeonatoId={campeonato.id} versao={versao} />
 
           <GestaoCampeonato
             campeonatoId={campeonato.id}

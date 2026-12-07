@@ -10,12 +10,14 @@ import {
   removerInscricao,
   removerOrganizador,
 } from "../services/GestaoService";
+import { GestaoPlayoffs } from "./Chaveamento";
 import "../GestaoArena.css";
 
 const ABAS = [
   { id: "informacoes", nome: "Informações" },
   { id: "inscricoes", nome: "Inscrições" },
   { id: "confrontos", nome: "Confrontos" },
+  { id: "playoffs", nome: "Mata-mata" },
   { id: "organizadores", nome: "Organizadores" },
 ];
 
@@ -97,6 +99,9 @@ export default function GestaoCampeonato({ campeonatoId, onAlterado }) {
       )}
       {aba === "confrontos" && (
         <Confrontos dados={dados} campeonatoId={campeonatoId} onSalvo={recarregar} />
+      )}
+      {aba === "playoffs" && (
+        <GestaoPlayoffs campeonatoId={campeonatoId} onSalvo={recarregar} />
       )}
       {aba === "organizadores" && (
         <Organizadores dados={dados} campeonatoId={campeonatoId} onSalvo={recarregar} />
