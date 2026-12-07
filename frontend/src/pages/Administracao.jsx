@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { AdminAtendimento, AdminCoach, AdminEmail, AdminSeguranca } from "../components/AdminPlataforma";
+import { AdminAtendimento, AdminCoach, AdminBanco, AdminEmail, AdminSeguranca } from "../components/AdminPlataforma";
 import { useConta } from "../context/ContaContext";
 import { mensagemErro } from "../services/api";
 import { sincronizarCampeoes } from "../services/CampeoesService";
@@ -92,20 +92,20 @@ export default function Administracao() {
       {erro && <p className="gs-erro" role="alert">{erro}</p>}
 
       {dados && (
-        <div className="gs-abas" role="tablist">
+        <nav className="gs-abas" aria-label="Seções do painel">
           {[
             ["geral", "Visão geral"],
             ["atendimento", "Atendimento"],
             ["coach", "Coach"],
             ["email", "E-mails"],
             ["seguranca", "Segurança"],
+            ["banco", "Banco de dados"],
           ].map(([id, rotulo]) => (
             <button
               key={id}
               type="button"
-              role="tab"
               className="gs-aba"
-              aria-selected={aba === id}
+              aria-current={aba === id ? "page" : undefined}
               onClick={() => setParametros(id === "geral" ? {} : { aba: id })}
             >
               {rotulo}
@@ -114,13 +114,14 @@ export default function Administracao() {
           <Link className="gs-aba" to="/blog">Blog</Link>
           <Link className="gs-aba" to="/transmissoes">Transmissões</Link>
           <Link className="gs-aba" to="/academia">Academia</Link>
-        </div>
+        </nav>
       )}
 
       {dados && aba === "atendimento" && <AdminAtendimento />}
       {dados && aba === "coach" && <AdminCoach />}
       {dados && aba === "email" && <AdminEmail />}
       {dados && aba === "seguranca" && <AdminSeguranca />}
+      {dados && aba === "banco" && <AdminBanco />}
 
       {dados && aba === "geral" && (
         <>

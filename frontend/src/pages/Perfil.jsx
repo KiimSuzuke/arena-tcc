@@ -16,6 +16,7 @@ import {
   excluirConta,
 } from "../services/ContaService";
 import ContasVinculadas from "../components/ContasVinculadas";
+import { urlMeusDados } from "../services/PlataformaService";
 import "./MinhaConta.css";
 
 const perfilInicial = {
@@ -486,6 +487,20 @@ export default function Perfil() {
                 </button>
               </div>
             </form>
+          </section>
+
+          <section className="mc-card">
+            <h2><Icone nome="pessoa" /> Seus dados</h2>
+            <p>
+              Baixe uma cópia de tudo o que o ARENA guarda sobre você
+              (perfil, equipes, partidas, coaching, mensagens e
+              notificações), em JSON. Senhas e códigos nunca entram no arquivo.
+            </p>
+            <div className="mc-acoes">
+              <a className="mc-primario" href={urlMeusDados()} download>
+                Baixar meus dados
+              </a>
+            </div>
           </section>
 
           <section className="mc-card mc-perigo">

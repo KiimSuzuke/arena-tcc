@@ -53,7 +53,7 @@ const STATUS_PEDIDO = {
 function Dificuldade({ valor }) {
   if (!valor) return null;
   return (
-    <span className="ch-dificuldade" title={`Dificuldade ${valor} de 5`} aria-label={`Dificuldade ${valor} de 5`}>
+    <span className="ch-dificuldade" role="img" title={`Dificuldade ${valor} de 5`} aria-label={`Dificuldade ${valor} de 5`}>
       {[1, 2, 3, 4, 5].map((n) => (
         <span key={n} data-ativo={n <= valor} />
       ))}

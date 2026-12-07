@@ -193,3 +193,13 @@ export const consultarScore = (split, rota, signal) => {
   return requisitar(`/rankings/score${q ? `?${q}` : ""}`, { signal });
 };
 export const consultarSeguranca = (signal) => requisitar("/admin/seguranca", { signal });
+
+// ---------------------------------------------------------------------------
+// Busca global, exportação de dados e saúde do banco
+// ---------------------------------------------------------------------------
+export const buscarGlobal = (termo, signal) =>
+  requisitar(`/busca?q=${encodeURIComponent(termo)}`, { signal });
+export const urlMeusDados = () => `${API_URL}/conta/meus-dados`;
+export const consultarBanco = (signal) => requisitar("/admin/banco", { signal });
+export const executarManutencao = () =>
+  requisitar("/admin/banco/manutencao", { metodo: "POST", corpo: {} });

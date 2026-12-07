@@ -178,6 +178,24 @@ checar "filtro por rota" '[[ $(get "/rankings/score?rota=MID" | jq "[.jogadores[
 checar "destaques calculados" '[[ $(echo "$SCORE" | jq -r ".destaques.melhorMedia.nome") != "null" ]]'
 checar "cabeçalho nosniff" '[[ $(curl -sI "$API/plataforma" | grep -ci "x-content-type-options: nosniff") -eq 1 ]]'
 checar "sem cabeçalho Server" '[[ $(curl -sI "$API/plataforma" | grep -ci "^server:") -eq 0 ]]'
+
+echo "15. Busca global, exportação de dados, sitemap e banco"
+EQUIPE_DEMO=$(get /equipes | jq -r '.[0].nome')
+TERMO=$(echo "$EQUIPE_DEMO" | cut -c1-4)
+checar "busca encontra a equipe ($TERMO)" '[[ $(get "/busca?q=$(jq -rn --arg t "$TERMO" "\$t|@uri")" | jq ".equipes | length") -ge 1 ]]'
+checar "busca encontra campeão sem acento e minúsculo" '[[ $(get "/busca?q=ahri" | jq ".campeoes | length") -ge 1 ]]'
+checar "busca recusa termo de 1 letra" '[[ $(curl -s -o /dev/null -w "%{http_code}" "$API/busca?q=a") == 400 ]]'
+checar "busca trata % como texto" '[[ $(get "/busca?q=%25%25" | jq ".equipes | length") -eq 0 ]]'
+DADOS=$(get /conta/meus-dados)
+checar "exportação traz a conta e nenhuma senha" '[[ $(echo "$DADOS" | jq -r ".conta.email") == "jogador.ci@arena.test" && $(echo "$DADOS" | jq "[paths | .[-1] | strings | select(test(\"senha|hash|token|codigo\"; \"i\"))] | length") -eq 0 ]]'
+checar "exportação exige login" '[[ $(curl -s -o /dev/null -w "%{http_code}" "$API/conta/meus-dados") == 401 ]]'
+checar "saúde do banco só para administradores" '[[ $(curl -s -b "$COOKIES" -o /dev/null -w "%{http_code}" "$API/admin/banco") == 403 ]]'
+checar "sitemap.xml" '[[ $(curl -s "${API%/api}/sitemap.xml" | grep -c "<urlset") -eq 1 ]]'
+post /logout > /dev/null
+checar "login do administrador" '[[ $(post /login "{\"email\":\"admin.ci@arena.test\",\"senha\":\"$SENHA\"}") == 200 ]]'
+checar "saúde do banco (tabelas e tamanho)" '[[ $(get /admin/banco | jq ".tabelas | length") -ge 20 ]]'
+checar "manutenção manual" '[[ $(post /admin/banco/manutencao "{}") == 200 && $(jq "has(\"tentativasLogin\")" /tmp/resposta) == "true" ]]'
+checar "manutenção registrada" '[[ $(get /admin/banco | jq ".manutencoes | length") -ge 1 ]]'
 post /logout > /dev/null
 sleep 61
 for i in 1 2 3 4 5; do post /login "{\"email\":\"jogador.ci@arena.test\",\"senha\":\"errada-$i-Senha\"}" > /dev/null; done

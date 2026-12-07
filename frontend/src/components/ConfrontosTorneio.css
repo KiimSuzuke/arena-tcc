@@ -20,7 +20,7 @@
 
 .cf-painel .cf-cabecalho p,
 .cf-painel .cf-data {
-  color: #a7aaba;
+  color: var(--ac-suave, #a7aaba);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -121,7 +121,7 @@
 }
 
 .cf-painel .cf-equipes > span {
-  color: #a7aaba;
+  color: var(--ac-suave, #a7aaba);
   font-size: 24px;
 }
 
@@ -136,7 +136,7 @@
 .cf-painel .cf-acoes p {
   width: 100%;
   margin: 0 0 4px;
-  color: #a7aaba;
+  color: var(--ac-suave, #a7aaba);
   font-size: 13px;
 }
 

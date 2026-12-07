@@ -1,49 +1,58 @@
+import { Suspense, lazy } from "react";
 import {
   BrowserRouter,
-  Link,
   Route,
   Routes,
 } from "react-router";
 
-import Campeonatos from "./pages/Campeonatos";
-import NovoCampeonato from "./pages/NovoCampeonato";
-import DetalhesCampeonato from "./pages/DetalhesCampeonato";
 import Inicio from "./pages/Inicio";
-import Cadastro from "./pages/Cadastro";
-import Login from "./pages/Login";
-import Perfil from "./pages/Perfil";
-import NovaEquipe from "./pages/NovaEquipe";
-import Equipes from "./pages/Equipes";
-import DetalhesEquipe from "./pages/DetalhesEquipe";
-import TimeArena from "./pages/TimeArena";
-import PaginaArena from "./pages/PaginaArena";
-import Servicos from "./pages/Servicos";
-import Contato from "./pages/Contato";
-import Torneios from "./pages/Torneios";
-import InscricaoTorneio from "./pages/InscricaoTorneio";
-import ClassificacaoLiga from "./pages/ClassificacaoLiga";
-import Campeoes from "./pages/Campeoes";
-import DraftArena from "./pages/DraftArena";
-import HistoricoDrafts from "./pages/HistoricoDrafts";
-import PartidaArena from "./pages/PartidaArena";
-import PerfilJogador from "./pages/PerfilJogador";
-import Rankings from "./pages/Rankings";
-import Administracao from "./pages/Administracao";
-import PaginaLegal from "./pages/PaginaLegal";
-import { EsqueciSenha, RedefinirSenha } from "./pages/RecuperarSenha";
-import Coach from "./pages/Coach";
-import Blog, { BlogEditor, BlogPost } from "./pages/Blog";
-import Transmissoes from "./pages/Transmissoes";
-import Academia, { CursoAcademia } from "./pages/Academia";
-import Analise from "./pages/Analise";
-import VerificarEmail from "./pages/VerificarEmail";
-import DraftRapido, { SalaDraft } from "./pages/DraftRapido";
 import { AvisoVerificacao } from "./components/LoginExterno";
 
 import Cabecalho from "./components/Cabecalho";
 import RodapeArena from "./components/RodapeArena";
 import SomenteVisitante from "./components/SomenteVisitante";
 import { ContaProvider } from "./context/ContaContext";
+import LimiteDeErro from "./components/LimiteDeErro";
+import PaginaNaoEncontrada from "./pages/PaginaNaoEncontrada";
+
+// Cada página é baixada só quando a pessoa abre (site inicial mais leve).
+const Campeonatos = lazy(() => import("./pages/Campeonatos"));
+const NovoCampeonato = lazy(() => import("./pages/NovoCampeonato"));
+const DetalhesCampeonato = lazy(() => import("./pages/DetalhesCampeonato"));
+const Cadastro = lazy(() => import("./pages/Cadastro"));
+const Login = lazy(() => import("./pages/Login"));
+const Perfil = lazy(() => import("./pages/Perfil"));
+const NovaEquipe = lazy(() => import("./pages/NovaEquipe"));
+const Equipes = lazy(() => import("./pages/Equipes"));
+const DetalhesEquipe = lazy(() => import("./pages/DetalhesEquipe"));
+const TimeArena = lazy(() => import("./pages/TimeArena"));
+const PaginaArena = lazy(() => import("./pages/PaginaArena"));
+const Servicos = lazy(() => import("./pages/Servicos"));
+const Contato = lazy(() => import("./pages/Contato"));
+const Torneios = lazy(() => import("./pages/Torneios"));
+const InscricaoTorneio = lazy(() => import("./pages/InscricaoTorneio"));
+const ClassificacaoLiga = lazy(() => import("./pages/ClassificacaoLiga"));
+const Campeoes = lazy(() => import("./pages/Campeoes"));
+const DraftArena = lazy(() => import("./pages/DraftArena"));
+const HistoricoDrafts = lazy(() => import("./pages/HistoricoDrafts"));
+const PartidaArena = lazy(() => import("./pages/PartidaArena"));
+const PerfilJogador = lazy(() => import("./pages/PerfilJogador"));
+const Rankings = lazy(() => import("./pages/Rankings"));
+const Administracao = lazy(() => import("./pages/Administracao"));
+const PaginaLegal = lazy(() => import("./pages/PaginaLegal"));
+const EsqueciSenha = lazy(() => import("./pages/RecuperarSenha").then((m) => ({ default: m.EsqueciSenha })));
+const RedefinirSenha = lazy(() => import("./pages/RecuperarSenha").then((m) => ({ default: m.RedefinirSenha })));
+const Coach = lazy(() => import("./pages/Coach"));
+const Blog = lazy(() => import("./pages/Blog"));
+const BlogEditor = lazy(() => import("./pages/Blog").then((m) => ({ default: m.BlogEditor })));
+const BlogPost = lazy(() => import("./pages/Blog").then((m) => ({ default: m.BlogPost })));
+const Transmissoes = lazy(() => import("./pages/Transmissoes"));
+const Academia = lazy(() => import("./pages/Academia"));
+const CursoAcademia = lazy(() => import("./pages/Academia").then((m) => ({ default: m.CursoAcademia })));
+const Analise = lazy(() => import("./pages/Analise"));
+const VerificarEmail = lazy(() => import("./pages/VerificarEmail"));
+const DraftRapido = lazy(() => import("./pages/DraftRapido"));
+const SalaDraft = lazy(() => import("./pages/DraftRapido").then((m) => ({ default: m.SalaDraft })));
 
 import "./App.css";
 import "./VisualArena.css";
@@ -61,6 +70,8 @@ export default function App() {
         <Cabecalho />
         <AvisoVerificacao />
 
+        <LimiteDeErro>
+        <Suspense fallback={<CarregandoPagina />}>
         <Routes>
           <Route path="/" element={<Inicio />} />
 
@@ -196,20 +207,22 @@ export default function App() {
 
           <Route
             path="*"
-            element={
-              <main className="conteudo">
-                <h1>Página não encontrada</h1>
-
-                <Link to="/" className="botao-secundario">
-                  Voltar ao início
-                </Link>
-              </main>
-            }
+            element={<PaginaNaoEncontrada />}
           />
         </Routes>
+        </Suspense>
+        </LimiteDeErro>
 
         <RodapeArena />
       </ContaProvider>
     </BrowserRouter>
+  );
+}
+function CarregandoPagina() {
+  return (
+    <main className="conteudo ar-carregando-pagina" aria-busy="true">
+      <span className="ar-girador" aria-hidden="true" />
+      <p role="status">Carregando...</p>
+    </main>
   );
 }

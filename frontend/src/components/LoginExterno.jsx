@@ -59,9 +59,9 @@ export function AvisoVerificacao() {
   if (!usuario || usuario.emailVerificado || !exige) return null;
 
   return (
-    <div className="lx-aviso" role="note">
+    <aside className="lx-aviso" aria-label="Verificação de e-mail">
       Confirme o seu e-mail para criar equipes, campeonatos e pedir coaching.{" "}
       <Link to="/verificar-email">Confirmar agora</Link>
-    </div>
+    </aside>
   );
 }

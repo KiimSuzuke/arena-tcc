@@ -29,9 +29,9 @@ export default function RodapeArena() {
           <Link
             to="/"
             className="ar-marca"
-            aria-label="ARENA — página inicial"
           >
             <MarcaArena />
+            <span className="sr-only"> — página inicial</span>
           </Link>
 
           <p>
@@ -65,10 +65,10 @@ export default function RodapeArena() {
                 type="button"
                 key={rede.nome}
                 disabled
-                aria-label={rede.nome + " — em breve"}
                 title={rede.nome + " — em breve"}
               >
-                {rede.sigla}
+                <span aria-hidden="true">{rede.sigla}</span>
+                <span className="sr-only">{rede.nome} (em breve)</span>
               </button>
             ))}
           </div>

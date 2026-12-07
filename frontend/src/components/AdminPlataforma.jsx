@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import {
+  consultarBanco,
+  executarManutencao, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { mensagemErro } from "../services/api";
 import {
@@ -427,7 +429,7 @@ export function AdminSeguranca() {
           {dados.auditoria.length === 0 ? (
             <p>Nenhuma ação registrada ainda.</p>
           ) : (
-            <div className="gs-tabela-envoltorio">
+            <div className="gs-tabela-envoltorio" tabIndex={0} role="region" aria-label="Tabela com rolagem horizontal">
               <table className="gs-tabela">
                 <thead>
                   <tr><th>Quando</th><th>Quem</th><th>Ação</th><th>Resultado</th><th>IP</th></tr>
@@ -446,6 +448,114 @@ export function AdminSeguranca() {
               </table>
             </div>
           )}
+        </>
+      )}
+    </section>
+  );
+}
+
+const NOMES_LIMPEZA = {
+  tentativasLogin: "tentativas de login (30+ dias)",
+  auditoria: "registros de auditoria (180+ dias)",
+  notificacoesLidas: "notificações lidas (90+ dias)",
+  codigosEmail: "códigos de e-mail vencidos",
+  linksSenha: "links de senha vencidos",
+  salasDraft: "salas de Draft paradas (60+ dias)",
+};
+
+function resumoLimpeza(removidos) {
+  const itens = Object.entries(removidos ?? {}).filter(([, n]) => n > 0);
+  if (!itens.length) return "nada para remover";
+  return itens.map(([chave, n]) => `${n} ${NOMES_LIMPEZA[chave] ?? chave}`).join(", ");
+}
+
+export function AdminBanco() {
+  const [dados, setDados] = useState(null);
+  const [erro, setErro] = useState("");
+  const [aviso, setAviso] = useState("");
+  const [rodando, setRodando] = useState(false);
+  const [versao, setVersao] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    consultarBanco(controller.signal)
+      .then(setDados)
+      .catch((error) => !controller.signal.aborted && setErro(mensagemErro(error)));
+    return () => controller.abort();
+  }, [versao]);
+
+  async function manutencao() {
+    setRodando(true);
+    setAviso("");
+    try {
+      const removidos = await executarManutencao();
+      setAviso(`Manutenção concluída: ${resumoLimpeza(removidos)}.`);
+      setVersao((v) => v + 1);
+    } catch (error) {
+      setErro(mensagemErro(error));
+    } finally {
+      setRodando(false);
+    }
+  }
+
+  return (
+    <section className="gs-painel">
+      <h2>Banco de dados</h2>
+      <p>
+        A limpeza de dados temporários roda sozinha uma vez por dia. Você também pode rodar agora.
+      </p>
+      {erro && <p className="gs-erro" role="alert">{erro}</p>}
+      {aviso && <p className="gs-sucesso" role="status">{aviso}</p>}
+      {dados && (
+        <>
+          <div className="gs-numeros">
+            <div className="gs-numero"><span>TAMANHO</span><strong>{dados.tamanho}</strong></div>
+            <div className="gs-numero"><span>CONEXÕES</span><strong>{dados.conexoes}</strong></div>
+            <div className="gs-numero"><span>POSTGRESQL</span><strong>{String(dados.versao).split(" ")[0]}</strong></div>
+            <div className="gs-numero"><span>BUSCA</span><strong>{dados.buscaComIndice ? "Indexada" : "Simples"}</strong></div>
+          </div>
+
+          <div className="mc-acoes">
+            <button type="button" className="botao-primario" onClick={manutencao} disabled={rodando}>
+              {rodando ? "Limpando..." : "Rodar manutenção agora"}
+            </button>
+          </div>
+
+          <h3>Últimas manutenções</h3>
+          {dados.manutencoes.length === 0 ? (
+            <p>Nenhuma ainda. A primeira roda alguns minutos depois que o servidor liga.</p>
+          ) : (
+            <ul className="gs-lista">
+              {dados.manutencoes.map((m) => (
+                <li key={m.executadaEm} className="gs-item">
+                  <div className="gs-item-info">
+                    <strong>{formatarData(m.executadaEm, true)} · {m.origem === "painel" ? "pelo painel" : "automática"}</strong>
+                    <small>{resumoLimpeza(m.removidos)}</small>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <h3>Tabelas</h3>
+          <div className="gs-tabela-envoltorio" tabIndex={0} role="region" aria-label="Tabela com rolagem horizontal">
+            <table className="gs-tabela">
+              <caption className="sr-only">Tabelas do banco, da maior para a menor</caption>
+              <thead>
+                <tr><th scope="col">Tabela</th><th scope="col">Linhas</th><th scope="col">Tamanho</th><th scope="col">Linhas mortas</th></tr>
+              </thead>
+              <tbody>
+                {dados.tabelas.map((t) => (
+                  <tr key={t.nome}>
+                    <td><code>{t.nome}</code></td>
+                    <td>{t.linhas.toLocaleString("pt-BR")}</td>
+                    <td>{t.tamanho}</td>
+                    <td>{t.mortas.toLocaleString("pt-BR")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
     </section>

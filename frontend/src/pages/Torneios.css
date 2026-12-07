@@ -37,7 +37,7 @@
 
 .tr-titulo p {
   margin: 0;
-  color: #b5b7c5;
+  color: var(--ac-suave, #b5b7c5);
   line-height: 1.8;
 }
 
@@ -56,7 +56,7 @@
   min-width: 0;
   overflow: hidden;
   background: #1a1c26;
-  border: 1px solid #36394b;
+  border: 1px solid var(--ac-borda, #36394b);
   border-radius: 16px;
   transition:
     transform 220ms ease,
@@ -76,7 +76,7 @@
   min-height: 210px;
   padding: 24px;
   background: #222431;
-  border-bottom: 1px solid #36394b;
+  border-bottom: 1px solid var(--ac-borda, #36394b);
 }
 
 .tr-jogo-sigla {
@@ -118,7 +118,7 @@
 
 .tr-jogo-corpo p {
   margin: 0 0 24px;
-  color: #b5b7c5;
+  color: var(--ac-suave, #b5b7c5);
   font-size: 0.9rem;
   line-height: 1.8;
 }
@@ -210,7 +210,7 @@
 
 .tr-acesso p {
   margin: 0 0 24px;
-  color: #b5b7c5;
+  color: var(--ac-suave, #b5b7c5);
   line-height: 1.8;
 }
 
@@ -246,7 +246,7 @@
   min-width: 0;
   padding: 28px;
   background: #1a1c26;
-  border: 1px solid #36394b;
+  border: 1px solid var(--ac-borda, #36394b);
   border-radius: 16px;
 }
 
@@ -262,7 +262,7 @@
 
 .tr-informacoes p,
 .tr-formulario > p {
-  color: #b5b7c5;
+  color: var(--ac-suave, #b5b7c5);
   line-height: 1.8;
 }
 
@@ -301,7 +301,7 @@
   padding: 13px;
   color: #f3f4fa;
   background: #101117;
-  border: 1px solid #494c60;
+  border: 1px solid var(--ac-borda, #494c60);
   border-radius: 8px;
   font: inherit;
   color-scheme: dark;
@@ -328,12 +328,12 @@
 
 .tr-ficha > div {
   padding: 14px 0;
-  border-bottom: 1px solid #36394b;
+  border-bottom: 1px solid var(--ac-borda, #36394b);
 }
 
 .tr-ficha dt {
   margin-bottom: 6px;
-  color: #b5b7c5;
+  color: var(--ac-suave, #b5b7c5);
   font-size: 0.8rem;
 }
 
@@ -447,9 +447,9 @@
 .ins-etapas li {
   flex: 1;
   padding: 12px;
-  color: #b5b7c5;
+  color: var(--ac-suave, #b5b7c5);
   background: #101117;
-  border: 1px solid #36394b;
+  border: 1px solid var(--ac-borda, #36394b);
   border-radius: 8px;
   font-size: 0.8rem;
   text-align: center;
@@ -474,12 +474,12 @@
 
 .ins-ajuda {
   margin: 0;
-  color: #b5b7c5;
+  color: var(--ac-suave, #b5b7c5);
   font-size: 0.85rem;
 }
 
 .tr-formulario input[readonly] {
-  color: #b5b7c5;
+  color: var(--ac-suave, #b5b7c5);
   background: #222431;
 }
 
@@ -522,7 +522,7 @@
   margin-top: 24px;
   padding: 16px;
   background: #101117;
-  border: 1px solid #494c60;
+  border: 1px solid var(--ac-borda, #494c60);
   border-radius: 10px;
 }
 
@@ -605,7 +605,7 @@
   width: 100%;
   min-height: 46px;
   padding: 10px 14px;
-  border: 1px solid #494c60;
+  border: 1px solid var(--ac-borda, #494c60);
   border-radius: 10px;
   background: #101117;
   color: #f3f4fa;

@@ -1,3 +1,5 @@
+import BuscaGlobal from "./BuscaGlobal";
+import { NavegacaoAcessivel, PainelAcessibilidade } from "./Acessibilidade";
 import { useEffect, useRef, useState } from "react";
 import {
   Link,
@@ -116,12 +118,14 @@ export default function Cabecalho() {
         }
       }}
     >
+      <NavegacaoAcessivel />
+
       <Link
         to="/"
         className="ar-marca"
-        aria-label="ARENA — página inicial"
       >
         <MarcaArena />
+        <span className="sr-only"> — página inicial</span>
       </Link>
 
       <nav
@@ -145,6 +149,9 @@ export default function Cabecalho() {
       </nav>
 
       <div className="ar-controles">
+        <BuscaGlobal />
+        <PainelAcessibilidade />
+
         <div className="ar-avisos">
           <button
             ref={botaoSinoRef}
@@ -209,7 +216,6 @@ export default function Cabecalho() {
             ref={botaoContaRef}
             type="button"
             className="ar-botao-conta"
-            aria-label={usuario ? "Conta de " + usuario.nome : "Login"}
             aria-expanded={painel === "conta"}
             aria-controls="ar-painel-conta"
             onClick={() =>
@@ -226,7 +232,10 @@ export default function Cabecalho() {
               )}
             </span>
 
-            <span className="ar-nome-conta">
+            <span className="sr-only">
+              {carregando ? "Aguarde" : usuario ? `Conta de ${usuario.nome}` : "Login"}
+            </span>
+            <span className="ar-nome-conta" aria-hidden="true">
               {carregando ? "Aguarde..." : usuario?.nome ?? "Login"}
             </span>
 

@@ -68,7 +68,7 @@ var connectionString =
 // Registra a fonte de conexões com o PostgreSQL.
 // Aceita também a URL postgresql:// fornecida por serviços na nuvem.
 builder.Services.AddSingleton<NpgsqlDataSource>(_ =>
-    NpgsqlDataSource.Create(ArenaHttp.NormalizarConexao(connectionString))
+    NpgsqlDataSource.Create(ArenaHttp.AjustarConexao(ArenaHttp.NormalizarConexao(connectionString)))
 );
 
 // Publicado: chaves do cookie de sessão no banco (sobrevivem a reinícios).
@@ -101,6 +101,9 @@ builder.Services.AddSingleton<EnviadorEmail>();
 // Verificação automática das lives (Twitch/YouTube) a cada 2 minutos.
 builder.Services.AddSingleton<VerificadorLives>();
 builder.Services.AddHostedService(servicos => servicos.GetRequiredService<VerificadorLives>());
+
+// Limpeza diária de dados temporários vencidos (ver BancoEndpoints.cs).
+builder.Services.AddHostedService<ManutencaoBanco>();
 
 builder.Services.AddScoped<
     IPasswordHasher<CriarUsuarioRequest>,
@@ -164,6 +167,30 @@ builder.Services.AdicionarLimiteContato();
 // Criação de salas de Draft rápido (sem conta): limite por IP.
 builder.Services.Configure<RateLimiterOptions>(options =>
 {
+    // Busca global: generosa, mas impede varreduras automáticas.
+    options.AddPolicy("busca", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "local",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 90,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    // Exportação dos dados da conta: consulta pesada, poucas vezes por pessoa.
+    options.AddPolicy("exportacao", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "local",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 6,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
     options.AddPolicy("salas", context =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "local",
@@ -228,7 +255,23 @@ app.UsarCabecalhos(comPoliticaDeConteudo: servirSite);
 if (servirSite)
 {
     app.UseDefaultFiles();
-    app.UseStaticFiles();
+
+    // Arquivos com hash no nome (/assets/...) nunca mudam: cache longo.
+    // O resto (index.html, manifest, ícones) é sempre revalidado.
+    var tiposArquivo = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+    tiposArquivo.Mappings[".webmanifest"] = "application/manifest+json";
+
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        ContentTypeProvider = tiposArquivo,
+        OnPrepareResponse = arquivo =>
+        {
+            arquivo.Context.Response.Headers.CacheControl =
+                arquivo.Context.Request.Path.StartsWithSegments("/assets")
+                    ? "public, max-age=31536000, immutable"
+                    : "no-cache";
+        }
+    });
 }
 
 app.UseCors("FrontendLocal");
@@ -1341,6 +1384,7 @@ app.MapearPlayoffs();
 app.MapearSalasDraft();
 app.MapearScore();
 app.MapearSeguranca();
+app.MapearBanco();
 app.MapearLolDados();
 
 if (servirSite)

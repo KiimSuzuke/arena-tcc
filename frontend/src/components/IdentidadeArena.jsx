@@ -86,6 +86,21 @@ export function IconeArena({ nome, ...props }) {
     menu: <path d="M4 6h16M4 12h16M4 18h16" />,
 
     fechar: <path d="m6 6 12 12M18 6 6 18" />,
+
+    lupa: (
+      <>
+        <circle cx="11" cy="11" r="7" />
+        <path d="m20 20-3.5-3.5" />
+      </>
+    ),
+
+    acessibilidade: (
+      <>
+        <circle cx="12" cy="4.5" r="1.8" />
+        <path d="M5 8.5c2.3.7 4.6 1 7 1s4.7-.3 7-1" />
+        <path d="M12 9.5v4.5m0 0-3 6.5m3-6.5 3 6.5" />
+      </>
+    ),
   };
 
   return (

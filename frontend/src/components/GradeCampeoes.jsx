@@ -128,10 +128,6 @@ export default function GradeCampeoes({
                 data-rotulo={uso === "ban" ? "BANIDO" : uso === "pick" ? "ESCOLHIDO" : undefined}
                 disabled={bloqueada || Boolean(uso)}
                 aria-pressed={selecionadoId === campeao.id}
-                aria-label={
-                  campeao.nome +
-                  (uso === "ban" ? " (banido)" : uso === "pick" ? " (escolhido)" : "")
-                }
                 onClick={() => onEscolher?.(campeao)}
               >
                 {campeao.favorito && (
@@ -141,6 +137,7 @@ export default function GradeCampeoes({
                 )}
                 <img src={campeao.imagem} alt="" loading="lazy" width="72" height="72" />
                 <span className="lol-campeao-nome">{campeao.nome}</span>
+                {uso && <span className="sr-only">{uso === "ban" ? " (banido)" : " (escolhido)"}</span>}
                 <span className="lol-campeao-posicoes" aria-hidden="true">
                   {campeao.posicoes.slice(0, 3).map((item) => (
                     <span key={item} className="lol-tag-posicao">

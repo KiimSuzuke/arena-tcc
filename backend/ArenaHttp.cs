@@ -101,6 +101,36 @@ public static class ArenaHttp
         return string.Join(';', partes);
     }
 
+    // Limites do pool de conexões: evita esgotar o banco (Neon) e não deixa
+    // consultas presas indefinidamente. Valores já informados são mantidos.
+    public static string AjustarConexao(string conexao)
+    {
+        var padroes = new (string Chave, string Valor)[]
+        {
+            ("Maximum Pool Size", "20"),
+            ("Timeout", "20"),
+            ("Command Timeout", "30"),
+            ("Keepalive", "30"),
+            ("Connection Idle Lifetime", "120"),
+            ("Application Name", "ARENA")
+        };
+
+        var existentes = conexao
+            .Split(';', StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => p.Split('=', 2)[0].Trim().Replace(" ", "").ToLowerInvariant())
+            .ToHashSet();
+
+        foreach (var (chave, valor) in padroes)
+        {
+            if (!existentes.Contains(chave.Replace(" ", "").ToLowerInvariant()))
+            {
+                conexao = conexao.TrimEnd(';') + ";" + chave + "=" + valor;
+            }
+        }
+
+        return conexao;
+    }
+
     // Sem cabeçalho Origin (ex.: ferramentas locais) ou origem conhecida.
     public static bool OrigemPermitida(string origem) =>
         origem.Length == 0 || OrigensPermitidas.Contains(origem.TrimEnd('/'));

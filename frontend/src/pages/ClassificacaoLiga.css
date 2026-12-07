@@ -17,7 +17,7 @@
   gap: 8px;
   padding: 8px 12px;
   border-radius: 8px;
-  color: #a7aaba;
+  color: var(--ac-suave, #a7aaba);
   font-size: 13px;
   text-decoration: none;
   transition:

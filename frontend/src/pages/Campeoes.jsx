@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router";
 import GradeCampeoes from "../components/GradeCampeoes";
 import { useConta } from "../context/ContaContext";
 import { mensagemErro } from "../services/api";
@@ -33,6 +34,14 @@ export default function Campeoes() {
   const [tentativa, setTentativa] = useState(0);
   const [aberto, setAberto] = useState(null);
   const [aviso, setAviso] = useState("");
+  const [parametros, setParametros] = useSearchParams();
+
+  // /campeoes?campeao=Ahri (vindo da busca) abre a ficha direto.
+  const pedido = parametros.get("campeao")?.toLowerCase();
+  const campeaoAberto =
+    aberto ??
+    (pedido && dados?.campeoes.find((campeao) => campeao.id.toLowerCase() === pedido)) ??
+    null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -121,13 +130,16 @@ export default function Campeoes() {
         />
       )}
 
-      {aberto && dados && (
+      {campeaoAberto && dados && (
         <DetalheCampeao
-          campeao={aberto}
+          campeao={campeaoAberto}
           versao={dados.versao}
           podeFavoritar={Boolean(usuario)}
           podeEditar={dados.podeEditar}
-          onFechar={() => setAberto(null)}
+          onFechar={() => {
+            setAberto(null);
+            if (pedido) setParametros({}, { replace: true });
+          }}
           onAtualizar={atualizarCampeao}
         />
       )}

@@ -119,7 +119,7 @@ export default function PerfilJogador() {
         {jogador.historico.length === 0 ? (
           <p className="estado-vazio">Nenhuma partida com estatísticas registradas.</p>
         ) : (
-          <div className="gs-tabela-envoltorio">
+          <div className="gs-tabela-envoltorio" tabIndex={0} role="region" aria-label="Tabela com rolagem horizontal">
             <table className="gs-tabela">
               <thead>
                 <tr>

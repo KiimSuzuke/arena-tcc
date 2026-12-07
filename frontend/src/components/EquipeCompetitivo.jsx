@@ -64,7 +64,7 @@ export default function EquipeCompetitivo({ equipe, usuario, onAlterado }) {
       <section className="gs-secao" aria-labelledby="titulo-elenco">
         <h2 id="titulo-elenco">Elenco titular</h2>
 
-        <div className="gs-tabela-envoltorio">
+        <div className="gs-tabela-envoltorio" tabIndex={0} role="region" aria-label="Tabela com rolagem horizontal">
           <table className="gs-tabela">
             <thead>
               <tr>

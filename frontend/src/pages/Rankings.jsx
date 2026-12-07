@@ -32,7 +32,7 @@ function Divisao({ valor }) {
 function Posicao({ n }) {
   if (n <= 3) {
     return (
-      <span className={`rk2-medalha m${n}`} aria-label={`${n}º lugar`}>
+      <span className={`rk2-medalha m${n}`} role="img" aria-label={`${n}º lugar`}>
         <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M7 2h4l1 5-3 2zM17 2h-4l-1 5 3 2z" fill="currentColor" opacity=".7" />
           <circle cx="12" cy="15" r="6.5" fill="currentColor" />
@@ -206,8 +206,8 @@ export default function Rankings() {
           )}
 
           {dados && lista.length > 0 && (
-            <div className="rk2-tabela-envoltorio">
-              <table className="rk2-tabela">
+            <div className="rk2-tabela-envoltorio" tabIndex={0} role="region" aria-label="Tabela com rolagem horizontal">
+              <table className="rk2-tabela" data-aba={aba}>
                 <thead>
                   {aba === "jogadores" && (
                     <tr>

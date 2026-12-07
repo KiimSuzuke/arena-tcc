@@ -191,7 +191,7 @@
   justify-content: center;
   min-height: 44px;
   padding: 10px 18px;
-  border: 1px solid #494c60;
+  border: 1px solid var(--ac-borda, #494c60);
   border-radius: 9px;
   background: #292c3b;
   color: var(--liga-texto);

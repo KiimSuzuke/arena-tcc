@@ -77,6 +77,7 @@
 }
 
 .mc-pagina .mc-abas a,
+.mc-pagina a.mc-primario,
 .mc-pagina button {
   display: inline-flex;
   align-items: center;

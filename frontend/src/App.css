@@ -29,7 +29,7 @@
 .botao-secundario {
   color: #f3f4fa;
   background: #292c3b;
-  border: 1px solid #494c60;
+  border: 1px solid var(--ac-borda, #494c60);
 }
 
 .botao-secundario:hover {
@@ -109,7 +109,7 @@ a.botao-secundario:hover {
   min-height: 44px;
   padding: 8px 10px;
   border-radius: 8px;
-  color: #b6b8c8;
+  color: var(--ac-suave, #b6b8c8);
   font-size: 0.875rem;
   white-space: nowrap;
   text-decoration: none;
@@ -131,7 +131,7 @@ a.botao-secundario:hover {
   padding: 0;
   color: #f3f4fa;
   background: #292c3b;
-  border: 1px solid #494c60;
+  border: 1px solid var(--ac-borda, #494c60);
   border-radius: 8px;
   cursor: pointer;
 }
@@ -157,12 +157,12 @@ a.botao-secundario:hover {
 }
 
 .titulo-pagina > p:last-child {
-  color: #b6b8c8;
+  color: var(--ac-suave, #b6b8c8);
 }
 
 .contador {
   margin: 24px 0 16px;
-  color: #b6b8c8;
+  color: var(--ac-suave, #b6b8c8);
   font-size: 0.875rem;
 }
 
@@ -180,7 +180,7 @@ a.botao-secundario:hover {
   height: auto;
   padding: 24px;
   background: #1a1c26;
-  border: 1px solid #36394a;
+  border: 1px solid var(--ac-borda, #36394a);
   border-top: 3px solid #9e82ff;
   border-radius: 10px;
   overflow-wrap: anywhere;
@@ -205,8 +205,8 @@ a.botao-secundario:hover {
   gap: 12px;
   margin-top: auto;
   padding-top: 16px;
-  border-top: 1px solid #36394a;
-  color: #b6b8c8;
+  border-top: 1px solid var(--ac-borda, #36394a);
+  color: var(--ac-suave, #b6b8c8);
   font-size: 0.875rem;
 }
 
@@ -229,7 +229,7 @@ a.botao-secundario:hover {
   text-align: center;
   border: 1px dashed #494c60;
   border-radius: 10px;
-  color: #b6b8c8;
+  color: var(--ac-suave, #b6b8c8);
 }
 
 .filtros {
@@ -269,7 +269,7 @@ a.botao-secundario:hover {
   min-height: 48px;
   font: inherit;
   color: #f3f4fa;
-  border: 1px solid #494c60;
+  border: 1px solid var(--ac-borda, #494c60);
   border-radius: 8px;
 }
 
@@ -294,7 +294,7 @@ a.botao-secundario:hover {
 .painel-detalhes {
   padding: 24px;
   background: #1a1c26;
-  border: 1px solid #36394a;
+  border: 1px solid var(--ac-borda, #36394a);
   border-radius: 10px;
 }
 
@@ -308,7 +308,7 @@ a.botao-secundario:hover {
 
 .ajuda-formulario {
   margin: 0;
-  color: #b6b8c8;
+  color: var(--ac-suave, #b6b8c8);
   font-size: 0.875rem;
 }
 
@@ -403,7 +403,7 @@ a.botao-secundario:hover {
 
 .dados-campeonato dt {
   margin-bottom: 6px;
-  color: #b6b8c8;
+  color: var(--ac-suave, #b6b8c8);
   font-size: 0.875rem;
 }
 
@@ -459,7 +459,7 @@ a.botao-secundario:hover {
 
 .inicio-descricao {
   max-width: 600px;
-  color: #b6b8c8;
+  color: var(--ac-suave, #b6b8c8);
   font-size: 1.0625rem;
   line-height: 1.8;
 }
@@ -524,7 +524,7 @@ a.botao-secundario:hover {
 .inicio-painel p,
 .inicio-recurso p,
 .inicio-rodape p {
-  color: #b6b8c8;
+  color: var(--ac-suave, #b6b8c8);
 }
 
 .inicio-link,
@@ -560,7 +560,7 @@ a.botao-secundario:hover {
   min-width: 0;
   padding: 24px;
   background: #1a1c26;
-  border: 1px solid #36394a;
+  border: 1px solid var(--ac-borda, #36394a);
   border-radius: 12px;
 }
 
@@ -629,7 +629,7 @@ a.botao-secundario:hover {
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
-  color: #b6b8c8;
+  color: var(--ac-suave, #b6b8c8);
   font-size: 0.875rem;
 }
 
@@ -660,7 +660,7 @@ a.botao-secundario:hover {
   padding: 24px;
   text-align: center;
   background: #1a1c26;
-  border: 1px solid #36394a;
+  border: 1px solid var(--ac-borda, #36394a);
   border-radius: 10px;
 }
 
@@ -672,7 +672,7 @@ a.botao-secundario:hover {
 
 .cadastro-sucesso p,
 .login-sucesso p {
-  color: #b6b8c8;
+  color: var(--ac-suave, #b6b8c8);
   overflow-wrap: anywhere;
 }
 
@@ -696,7 +696,7 @@ a.botao-secundario:hover {
 .login-cadastro {
   margin: 0;
   text-align: center;
-  color: #b6b8c8;
+  color: var(--ac-suave, #b6b8c8);
 }
 
 .login-cadastro a {
@@ -722,7 +722,7 @@ a.botao-secundario:hover {
   font-size: 0.875rem;
   color: #f3f4fa;
   background: #292c3b;
-  border: 1px solid #494c60;
+  border: 1px solid var(--ac-borda, #494c60);
   border-radius: 8px;
   cursor: pointer;
   transition: background-color 180ms ease;
@@ -763,7 +763,7 @@ a.botao-secundario:hover {
   width: min(260px, 85vw);
   padding: 8px;
   background: #1a1c26;
-  border: 1px solid #494c60;
+  border: 1px solid var(--ac-borda, #494c60);
   border-radius: 10px;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
 }
@@ -808,8 +808,8 @@ a.botao-secundario:hover {
 }
 
 .menu-conta-identificacao {
-  color: #b6b8c8;
-  border-bottom: 1px solid #36394a;
+  color: var(--ac-suave, #b6b8c8);
+  border-bottom: 1px solid var(--ac-borda, #36394a);
 }
 
 .menu-conta-identificacao strong {
@@ -857,7 +857,7 @@ a.botao-secundario:hover {
     overflow-y: auto;
     padding: 16px;
     background: #101117;
-    border-bottom: 1px solid #36394a;
+    border-bottom: 1px solid var(--ac-borda, #36394a);
     box-shadow: 0 12px 24px rgba(0, 0, 0, 0.3);
   }
 
@@ -990,7 +990,7 @@ a.botao-secundario:hover {
   padding: 28px;
   text-align: center;
   background: #1a1c26;
-  border: 1px solid #36394a;
+  border: 1px solid var(--ac-borda, #36394a);
   border-radius: 12px;
 }
 
@@ -1023,13 +1023,13 @@ a.botao-secundario:hover {
 
 .perfil-email {
   margin: 0;
-  color: #b6b8c8;
+  color: var(--ac-suave, #b6b8c8);
   overflow-wrap: anywhere;
 }
 
 .perfil-ajuda {
   margin-top: 20px;
-  color: #b6b8c8;
+  color: var(--ac-suave, #b6b8c8);
   font-size: 0.875rem;
 }
 
@@ -1089,7 +1089,7 @@ a.botao-secundario:hover {
   padding: 28px;
   text-align: center;
   background: #1a1c26;
-  border: 1px solid #36394a;
+  border: 1px solid var(--ac-borda, #36394a);
   border-radius: 12px;
 }
 
@@ -1115,7 +1115,7 @@ a.botao-secundario:hover {
 }
 
 .equipe-sucesso p {
-  color: #b6b8c8;
+  color: var(--ac-suave, #b6b8c8);
 }
 
 .equipe-sucesso .botao-primario {
@@ -1162,7 +1162,7 @@ a.botao-secundario:hover {
   min-width: 0;
   padding: 24px;
   background: #1a1c26;
-  border: 1px solid #36394a;
+  border: 1px solid var(--ac-borda, #36394a);
   border-radius: 12px;
 }
 
@@ -1194,7 +1194,7 @@ a.botao-secundario:hover {
   gap: 16px;
   margin: auto 0 0;
   padding-top: 20px;
-  border-top: 1px solid #36394a;
+  border-top: 1px solid var(--ac-borda, #36394a);
 }
 
 .time-informacoes > div {
@@ -1206,7 +1206,7 @@ a.botao-secundario:hover {
 }
 
 .time-informacoes dt {
-  color: #b6b8c8;
+  color: var(--ac-suave, #b6b8c8);
   font-size: 0.875rem;
 }
 
@@ -1293,7 +1293,7 @@ a.botao-secundario:hover {
   gap: 12px;
   padding: 16px;
   background: #101117;
-  border: 1px solid #36394a;
+  border: 1px solid var(--ac-borda, #36394a);
   border-radius: 8px;
 }
 
@@ -1325,14 +1325,14 @@ a.botao-secundario:hover {
 }
 
 .integrante-voce {
-  color: #b6b8c8;
+  color: var(--ac-suave, #b6b8c8);
   font-size: 0.875rem;
   font-weight: 400;
 }
 
 .integrante-funcao {
   padding: 5px 9px;
-  color: #b6b8c8;
+  color: var(--ac-suave, #b6b8c8);
   background: #292c3b;
   border-radius: 6px;
   font-size: 0.75rem;
@@ -1381,7 +1381,7 @@ a.botao-secundario:hover {
   padding: 24px;
   color: #f3f4fa;
   background: #1a1c26;
-  border: 1px solid #36394a;
+  border: 1px solid var(--ac-borda, #36394a);
   border-radius: 10px;
 }
 
@@ -1438,7 +1438,7 @@ a.botao-secundario:hover {
   min-width: 0;
   padding: 16px;
   background: #101117;
-  border: 1px solid #36394a;
+  border: 1px solid var(--ac-borda, #36394a);
   border-radius: 8px;
 }
 

@@ -28,7 +28,7 @@ function GraficoKda({ pontos }) {
 
   return (
     <figure className="an-grafico">
-      <svg viewBox={`0 0 ${largura} ${altura}`} role="img" aria-label="KDA por partida, da mais antiga para a mais recente">
+      <svg viewBox={`0 0 ${largura} ${altura}`} role="group" aria-label="KDA por partida, da mais antiga para a mais recente">
         {marcas.map((v) => (
           <g key={v}>
             <line x1={margem.esquerda} x2={largura - margem.direita} y1={y(v)} y2={y(v)} className="an-grade" />
@@ -51,6 +51,7 @@ function GraficoKda({ pontos }) {
               height={altura - margem.topo - margem.base}
               fill="transparent"
               tabIndex={0}
+              role="img"
               aria-label={`Partida ${i + 1}: ${p.campeao}, KDA ${p.kda}`}
               onPointerEnter={() => setFoco(i)}
               onPointerLeave={() => setFoco(null)}
@@ -167,7 +168,7 @@ function PainelJogador({ id }) {
           </button>
         </div>
         {tabela ? (
-          <div className="gs-tabela-envoltorio">
+          <div className="gs-tabela-envoltorio" tabIndex={0} role="region" aria-label="Tabela com rolagem horizontal">
             <table className="gs-tabela">
               <thead>
                 <tr><th>#</th><th>Campeão</th><th>K/D/A</th><th>KDA</th><th>Resultado</th><th>Partida</th></tr>
@@ -314,7 +315,7 @@ export default function Analise() {
                 valor={(c) => Number(c.presenca)}
                 formato={(v) => `${v}%`}
               />
-              <div className="gs-tabela-envoltorio">
+              <div className="gs-tabela-envoltorio" tabIndex={0} role="region" aria-label="Tabela com rolagem horizontal">
                 <table className="gs-tabela">
                   <thead>
                     <tr><th>Campeão</th><th>Picks</th><th>Bans</th><th>Vitórias com pick</th><th>Presença</th></tr>

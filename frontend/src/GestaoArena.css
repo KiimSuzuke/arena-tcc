@@ -5,7 +5,7 @@
   margin-top: 24px;
   padding: 24px;
   background: #1a1c26;
-  border: 1px solid #36394a;
+  border: 1px solid var(--ac-borda, #36394a);
   border-top: 3px solid #b8a5ff;
   border-radius: 12px;
 }
@@ -16,7 +16,7 @@
 
 .gs-painel > p {
   margin: 0 0 16px;
-  color: #b5b7c5;
+  color: var(--ac-suave, #b5b7c5);
 }
 
 .gs-abas {
@@ -24,13 +24,13 @@
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 20px;
-  border-bottom: 1px solid #36394a;
+  border-bottom: 1px solid var(--ac-borda, #36394a);
 }
 
 .gs-aba {
   min-height: 44px;
   padding: 10px 16px;
-  color: #b5b7c5;
+  color: var(--ac-suave, #b5b7c5);
   background: none;
   border: 0;
   border-bottom: 2px solid transparent;
@@ -39,7 +39,8 @@
   cursor: pointer;
 }
 
-.gs-aba[aria-selected="true"] {
+.gs-aba[aria-selected="true"],
+.gs-aba[aria-current="page"] {
   color: #f3f4fa;
   border-bottom-color: #b8a5ff;
 }
@@ -73,7 +74,7 @@
   padding: 10px 12px;
   color: #f3f4fa;
   background: #101117;
-  border: 1px solid #494c60;
+  border: 1px solid var(--ac-borda, #494c60);
   border-radius: 8px;
   font: inherit;
 }
@@ -91,7 +92,7 @@
 }
 
 .gs-campo small {
-  color: #a7aaba;
+  color: var(--ac-suave, #a7aaba);
 }
 
 .gs-acoes {
@@ -118,7 +119,7 @@
   gap: 12px;
   padding: 12px 14px;
   background: #101117;
-  border: 1px solid #36394a;
+  border: 1px solid var(--ac-borda, #36394a);
   border-radius: 10px;
 }
 
@@ -132,7 +133,7 @@
 }
 
 .gs-item-info small {
-  color: #a7aaba;
+  color: var(--ac-suave, #a7aaba);
 }
 
 .gs-perigo {
@@ -237,13 +238,13 @@
 .gs-numero {
   padding: 16px;
   background: #1a1c26;
-  border: 1px solid #36394a;
+  border: 1px solid var(--ac-borda, #36394a);
   border-radius: 10px;
 }
 
 .gs-numero span {
   display: block;
-  color: #a7aaba;
+  color: var(--ac-suave, #a7aaba);
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 1.5px;
@@ -256,7 +257,7 @@
 
 .gs-tabela-envoltorio {
   overflow-x: auto;
-  border: 1px solid #36394a;
+  border: 1px solid var(--ac-borda, #36394a);
   border-radius: 10px;
 }
 
@@ -275,7 +276,7 @@
 }
 
 .gs-tabela th {
-  color: #a7aaba;
+  color: var(--ac-suave, #a7aaba);
   background: #1a1c26;
   font-size: 0.75rem;
   letter-spacing: 1px;
@@ -349,4 +350,13 @@
   .gs-grade-2 {
     grid-template-columns: 1fr;
   }
+}
+
+.gs-sucesso {
+  margin: 0;
+  padding: 10px 14px;
+  color: #c9f5dc;
+  background: #12301f;
+  border: 1px solid #2f6b4a;
+  border-radius: 10px;
 }
