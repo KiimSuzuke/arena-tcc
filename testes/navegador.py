@@ -302,16 +302,15 @@ async def fluxo_chat(pagina):
     await pagina.evaluate("window.__linha && window.__linha.push(new Date().toISOString().slice(11, 23) + ' teste: Enter')")
     await pagina.keyboard.press("Enter")
     try:
-        # polling por intervalo: com "raf" (padrão) a conferência para quando a
-        # aba não está em primeiro plano e o teste não vê a resposta chegar.
-        await pagina.wait_for_function(
-            "document.querySelectorAll('.cs-msg.bot').length >= 2", polling=250, timeout=20000)
+        # Espera pelo localizador (não usa eval, que a CSP do site bloqueia).
+        await pagina.locator(".cs-msg.bot").nth(1).wait_for(timeout=20000)
         demora = time.monotonic() - inicio
         conferencias = sum(1 for r in rede[antes:] if r.startswith("GET /api/suporte/conversa"))
         print(f"  chat: resposta em {demora:.1f} s ({'pela conferência periódica' if conferencias else 'em tempo real'})")
         if conferencias:
             avisos.append(f"[fluxos] chat: o evento em tempo real não chegou; a resposta veio pela conferência ({demora:.1f} s)")
-    except Exception:  # noqa: BLE001
+    except Exception as erro:  # noqa: BLE001
+        rede.append("erro da espera: " + str(erro).splitlines()[0][:160])
         token = await pagina.evaluate("localStorage.getItem('arena:suporte')")
         servidor = await pagina.request.get(f"{BASE}/api/suporte/conversa", headers={"X-Suporte-Token": token or ""})
         no_servidor = [m["autor"] for m in (await servidor.json()).get("mensagens", [])] if servidor.ok else servidor.status
@@ -321,7 +320,7 @@ async def fluxo_chat(pagina):
             print("    " + item)
         print("    " + time.strftime("%H:%M:%S", time.gmtime()) + " (teste desistiu)")
         conteudo = await pagina.locator(".cs-painel").inner_text()
-        falhar("fluxos", "chat", "a assistente não respondeu em 20 s. Painel: "
+        falhar("fluxos", "chat", "a assistente não respondeu. Painel: "
                + conteudo.replace("\n", " | ")[:600] + " || Rede: " + " ; ".join(rede[-12:]))
     if await pagina.locator(".cs-acoes button").count() == 0:
         falhar("fluxos", "chat", "a resposta veio sem os botões Resolveu/Não resolveu")
