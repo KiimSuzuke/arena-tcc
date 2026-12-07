@@ -11,7 +11,36 @@ public static class ScoreEndpoints
     public static void MapearScore(this WebApplication app)
     {
         app.MapGet("/api/rankings/score", Consultar);
+
+        // Administrador coloca a equipe numa divisão (ou tira, com null).
+        app.MapPut("/api/admin/equipes/{id:int}/divisao", async (
+                int id, DivisaoEquipeRequest dados, NpgsqlDataSource banco, CancellationToken ct) =>
+            {
+                var divisao = string.IsNullOrWhiteSpace(dados.Divisao)
+                    ? null
+                    : dados.Divisao.Trim().ToUpperInvariant();
+
+                if (divisao is not null && divisao is not ("S" or "A" or "B" or "C" or "D"))
+                {
+                    return Results.BadRequest(new { mensagem = "Divisão inválida. Use S, A, B, C ou D." });
+                }
+
+                await using var comando = ArenaHttp.Comando(
+                    banco,
+                    "UPDATE public.equipes SET divisao = $2::char(1) WHERE id = $1 RETURNING nome",
+                    id, (object?)divisao ?? DBNull.Value);
+
+                var nome = await comando.ExecuteScalarAsync(ct) as string;
+                return nome is null
+                    ? Results.NotFound(new { mensagem = "Equipe não encontrada." })
+                    : Results.Ok(new { id, nome, divisao });
+            })
+            .RequireAuthorization()
+            .ComProtecaoDeEscrita()
+            .ApenasAdministradores();
     }
+
+    public sealed record DivisaoEquipeRequest(string? Divisao);
 
     private static async Task<IResult> Consultar(
         string? split,
@@ -63,7 +92,7 @@ public static class ScoreEndpoints
                 FROM n GROUP BY usuario_id, campeao_id
             ),
             jogadores AS (
-                SELECT j.*, ul.equipe_id, ul.divisao, rp.lane,
+                SELECT j.*, ul.equipe_id, COALESCE(e.divisao, ul.divisao) AS divisao, rp.lane,
                        u.nome, e.nome AS equipe_nome, e.sigla AS equipe_sigla
                 FROM jog j
                 JOIN public.usuarios u ON u.id = j.usuario_id
@@ -80,9 +109,12 @@ public static class ScoreEndpoints
                        ROUND((100 * AVG(n.p_farm))::numeric) AS farm,
                        ROUND((100 * AVG(n.p_visao))::numeric) AS visao,
                        ROUND((100 * AVG(n.p_objetivos))::numeric) AS objetivos,
-                       (SELECT DISTINCT ON (x.equipe_id) x.divisao FROM n x
-                        WHERE x.equipe_id = n.equipe_id
-                        ORDER BY x.equipe_id, x.data_partida DESC NULLS LAST, x.partida_id DESC) AS divisao
+                       COALESCE(
+                           (SELECT e.divisao FROM public.equipes e WHERE e.id = n.equipe_id),
+                           (SELECT DISTINCT ON (x.equipe_id) x.divisao FROM n x
+                            WHERE x.equipe_id = n.equipe_id
+                            ORDER BY x.equipe_id, x.data_partida DESC NULLS LAST, x.partida_id DESC)
+                       ) AS divisao
                 FROM n GROUP BY n.equipe_id
             ),
             resultados AS (
@@ -95,6 +127,14 @@ public static class ScoreEndpoints
                 JOIN public.campeonatos c ON c.id = p.campeonato_id
                 WHERE $1::varchar IS NULL OR c.split = $1::varchar
                 GROUP BY e.id
+            ),
+            divisao_times AS (
+                SELECT e.id, e.nome, e.sigla,
+                       COALESCE(t.divisao, e.divisao) AS divisao,
+                       t.score, COALESCE(t.partidas, 0) AS partidas
+                FROM public.equipes e
+                LEFT JOIN times t ON t.equipe_id = e.id
+                WHERE t.equipe_id IS NOT NULL OR e.divisao IS NOT NULL
             ),
             ref AS (
                 SELECT CASE WHEN EXISTS (SELECT 1 FROM jog WHERE partidas >= 3) THEN 3 ELSE 1 END AS minimo
@@ -161,13 +201,30 @@ public static class ScoreEndpoints
                     FROM public.campeonatos c
                     WHERE $1::varchar IS NULL OR c.split = $1::varchar
                 ), '[]'::jsonb),
-                'divisoes', COALESCE((
-                    SELECT jsonb_agg(jsonb_build_object('divisao', d.divisao, 'score', d.score, 'jogadores', d.total)
-                                     ORDER BY d.divisao)
-                    FROM (
-                        SELECT divisao, ROUND(AVG(score), 0) AS score, COUNT(*) AS total
-                        FROM jogadores WHERE divisao IS NOT NULL GROUP BY divisao
-                    ) d
+                'divisoes', (
+                    -- As 5 divisões sempre aparecem, com os times de cada uma.
+                    -- Times com divisão definida mas ainda sem partidas também entram.
+                    SELECT jsonb_agg(jsonb_build_object(
+                        'divisao', d.letra,
+                        'score', (SELECT ROUND(AVG(x.score), 0) FROM divisao_times x
+                                  WHERE x.divisao = d.letra AND x.score IS NOT NULL),
+                        'jogadores', (SELECT COUNT(*) FROM jogadores j WHERE j.divisao = d.letra),
+                        'times', COALESCE((
+                            SELECT jsonb_agg(jsonb_build_object(
+                                'id', x.id, 'nome', x.nome, 'sigla', x.sigla,
+                                'score', x.score, 'partidas', x.partidas)
+                                ORDER BY x.score DESC NULLS LAST, x.nome)
+                            FROM divisao_times x WHERE x.divisao = d.letra
+                        ), '[]'::jsonb)
+                    ) ORDER BY d.ordem)
+                    FROM (VALUES ('S', 1), ('A', 2), ('B', 3), ('C', 4), ('D', 5)) d(letra, ordem)
+                ),
+                'semDivisao', COALESCE((
+                    SELECT jsonb_agg(jsonb_build_object(
+                        'id', x.id, 'nome', x.nome, 'sigla', x.sigla,
+                        'score', x.score, 'partidas', x.partidas)
+                        ORDER BY x.score DESC NULLS LAST, x.nome)
+                    FROM divisao_times x WHERE x.divisao IS NULL
                 ), '[]'::jsonb),
                 'destaques', jsonb_build_object(
                     'melhorMedia', (

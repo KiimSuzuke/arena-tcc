@@ -203,3 +203,5 @@ export const urlMeusDados = () => `${API_URL}/conta/meus-dados`;
 export const consultarBanco = (signal) => requisitar("/admin/banco", { signal });
 export const executarManutencao = () =>
   requisitar("/admin/banco/manutencao", { metodo: "POST", corpo: {} });
+export const definirDivisaoEquipe = (id, divisao) =>
+  requisitar(`/admin/equipes/${id}/divisao`, { metodo: "PUT", corpo: { divisao: divisao || null } });

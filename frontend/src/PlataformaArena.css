@@ -3281,16 +3281,80 @@ button.bd-feitico[aria-pressed="true"] { opacity: 1; border-color: #c8aa6e; }
 
 .rk2-divisoes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 
-.rk2-divisoes li {
+.rk2-div-bloco {
+  background: #120f1c;
+  border: 1px solid #2c2742;
+  border-radius: 8px;
+  font-size: 0.75rem;
+}
+
+.rk2-div-cabeca {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 10px;
   padding: 7px 10px;
-  background: #120f1c;
-  border: 1px solid #2c2742;
-  border-radius: 8px;
-  font-size: 0.75rem;
+}
+
+.rk2-div-cabeca span small {
+  display: block;
+  font-size: 0.66rem;
+  color: var(--ac-suave, #a7aaba);
+}
+
+.rk2-div-cabeca strong {
+  font-size: 0.95rem;
+}
+
+.rk2-div-times {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0 6px 6px;
+  list-style: none;
+  border-top: 1px solid #2c2742;
+}
+
+.rk2-div-time {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 4px;
+}
+
+.rk2-div-time + .rk2-div-time {
+  border-top: 1px dashed #241f36;
+}
+
+.rk2-div-nome {
+  overflow: hidden;
+  color: #ece9f7;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rk2-div-nome:hover {
+  color: #c9b8ff;
+}
+
+.rk2-div-score {
+  min-width: 2ch;
+  text-align: right;
+  color: #d9d5ea;
+}
+
+.rk2-div-mover {
+  padding: 2px 4px;
+  font-size: 0.7rem;
+  color: #f3f4fa;
+  background: #1b1729;
+  border: 1px solid var(--ac-borda, #494c60);
+  border-radius: 6px;
+}
+
+.rk2-div-bloco.sem {
+  border-style: dashed;
 }
 
 .rk2-divisoes .rk2-div {
@@ -3370,3 +3434,5 @@ button.bd-feitico[aria-pressed="true"] { opacity: 1; border-color: #c8aa6e; }
     display: none;
   }
 }
+
+.rk2-divisoes .rk2-div.vazia::before { content: none; }

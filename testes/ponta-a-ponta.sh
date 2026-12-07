@@ -196,6 +196,13 @@ checar "login do administrador" '[[ $(post /login "{\"email\":\"admin.ci@arena.t
 checar "saúde do banco (tabelas e tamanho)" '[[ $(get /admin/banco | jq ".tabelas | length") -ge 20 ]]'
 checar "manutenção manual" '[[ $(post /admin/banco/manutencao "{}") == 200 && $(jq "has(\"tentativasLogin\")" /tmp/resposta) == "true" ]]'
 checar "manutenção registrada" '[[ $(get /admin/banco | jq ".manutencoes | length") -ge 1 ]]'
+EQ_ID=$(get /equipes | jq '.[0].id')
+put() { curl -s -b "$COOKIES" -c "$COOKIES" -o /tmp/resposta -w "%{http_code}" -X PUT \
+  -H "Content-Type: application/json" -H "X-Arena-Request: 1" -H "Origin: $ORIGEM" "$API$1" -d "$2"; }
+checar "colocar equipe na Divisão A" '[[ $(put /admin/equipes/$EQ_ID/divisao "{\"divisao\":\"A\"}") == 200 ]]'
+checar "divisão inválida recusada" '[[ $(put /admin/equipes/$EQ_ID/divisao "{\"divisao\":\"Z\"}") == 400 ]]'
+checar "ranking lista a equipe na Divisão A" '[[ $(get /rankings/score | jq "[.divisoes[] | select(.divisao == \"A\") | .times[] | select(.id == $EQ_ID)] | length") -eq 1 ]]'
+checar "5 divisões sempre presentes" '[[ $(get /rankings/score | jq ".divisoes | length") -eq 5 ]]'
 post /logout > /dev/null
 sleep 61
 for i in 1 2 3 4 5; do post /login "{\"email\":\"jogador.ci@arena.test\",\"senha\":\"errada-$i-Senha\"}" > /dev/null; done
