@@ -438,3 +438,7 @@
     animation: none;
   }
 }
+
+.cs-botao[aria-expanded="true"] .cs-dica {
+  display: none;
+}
