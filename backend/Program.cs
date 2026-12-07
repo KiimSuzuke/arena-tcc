@@ -102,6 +102,10 @@ builder.Services.AddSingleton<EnviadorEmail>();
 builder.Services.AddSingleton<VerificadorLives>();
 builder.Services.AddHostedService(servicos => servicos.GetRequiredService<VerificadorLives>());
 
+// Chat de suporte: canal em tempo real e assistente (ver SuporteEndpoints.cs).
+builder.Services.AddSingleton<SuporteCanal>();
+builder.Services.AddSingleton<AssistenteSuporte>();
+
 // Limpeza diária de dados temporários vencidos (ver BancoEndpoints.cs).
 builder.Services.AddHostedService<ManutencaoBanco>();
 
@@ -186,6 +190,29 @@ builder.Services.Configure<RateLimiterOptions>(options =>
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 6,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    // Chat de suporte: mensagens/ações e criação de conversas por IP.
+    options.AddPolicy("suporte", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "local",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 40,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    options.AddPolicy("suporte-novo", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "local",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 8,
                 Window = TimeSpan.FromMinutes(10),
                 QueueLimit = 0,
                 AutoReplenishment = true
@@ -1385,6 +1412,7 @@ app.MapearSalasDraft();
 app.MapearScore();
 app.MapearSeguranca();
 app.MapearBanco();
+app.MapearSuporte();
 app.MapearLolDados();
 
 if (servirSite)

@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { mensagemErro } from "../services/api";
-import { consultarScore, definirDivisaoEquipe } from "../services/PlataformaService";
-import { consultarStatusAdmin } from "../services/JogadoresService";
+import { consultarScore } from "../services/PlataformaService";
 import "../GestaoArena.css";
 import "../PlataformaArena.css";
 
@@ -110,46 +109,28 @@ function ordenar(lista, ordem) {
   });
 }
 
-const LETRAS = ["S", "A", "B", "C", "D"];
-
-function LinhaTime({ time, administrador, divisao, onMover }) {
+function LinhaTime({ time }) {
   return (
     <li className="rk2-div-time">
       <Link to={`/equipes/${time.id}`} className="rk2-div-nome">
         {time.nome}
       </Link>
-      {administrador ? (
-        <select
-          className="rk2-div-mover"
-          value={divisao ?? ""}
-          aria-label={`Divisão de ${time.nome}`}
-          onChange={(e) => onMover(time, e.target.value)}
-        >
-          {LETRAS.map((l) => (
-            <option key={l} value={l}>{l}</option>
-          ))}
-          <option value="">—</option>
-        </select>
-      ) : null}
       <strong className="rk2-div-score">{time.score === null ? "—" : Math.round(time.score)}</strong>
     </li>
   );
 }
 
-// Divisões S → D com a média e os times de cada uma.
-function ForcaPorDivisao({ divisoes, semDivisao, administrador, onMover }) {
+// Divisões S → D, preenchidas automaticamente pelo Score dos times.
+function ForcaPorDivisao({ divisoes, semDivisao }) {
   const vazias = divisoes.every((d) => d.times.length === 0);
 
   return (
     <>
-      {vazias && (
-        <p className="rk2-ajuda">
-          Nenhum time tem divisão ainda.{" "}
-          {administrador
-            ? "Escolha a divisão de cada time nas listas abaixo."
-            : "Os organizadores vão distribuir os times em breve."}
-        </p>
-      )}
+      <p className="rk2-ajuda">
+        {vazias
+          ? "Os times entram nas divisões automaticamente assim que jogarem a primeira partida."
+          : "Automático: os times são ordenados pelo Score e repartidos em 5 faixas (os melhores na S)."}
+      </p>
       <ul className="rk2-divisoes">
         {divisoes.map((d) => (
           <li key={d.divisao} className="rk2-div-bloco">
@@ -166,7 +147,7 @@ function ForcaPorDivisao({ divisoes, semDivisao, administrador, onMover }) {
             {d.times.length > 0 && (
               <ul className="rk2-div-times" aria-label={`Times da Divisão ${d.divisao}`}>
                 {d.times.map((t) => (
-                  <LinhaTime key={t.id} time={t} divisao={d.divisao} administrador={administrador} onMover={onMover} />
+                  <LinhaTime key={t.id} time={t} />
                 ))}
               </ul>
             )}
@@ -177,14 +158,14 @@ function ForcaPorDivisao({ divisoes, semDivisao, administrador, onMover }) {
             <div className="rk2-div-cabeca">
               <span className="rk2-div vazia">—</span>
               <span>
-                Sem divisão
+                Sem partidas ainda
                 <small>{semDivisao.length === 1 ? "1 time" : `${semDivisao.length} times`}</small>
               </span>
               <strong />
             </div>
-            <ul className="rk2-div-times" aria-label="Times sem divisão">
+            <ul className="rk2-div-times" aria-label="Times sem partidas">
               {semDivisao.map((t) => (
-                <LinhaTime key={t.id} time={t} divisao={null} administrador={administrador} onMover={onMover} />
+                <LinhaTime key={t.id} time={t} />
               ))}
             </ul>
           </li>
@@ -203,29 +184,6 @@ export default function Rankings() {
   const [pagina, setPagina] = useState(1);
   const [ordem, setOrdem] = useState({ campo: "score", desc: true });
   const [timeRadar, setTimeRadar] = useState("");
-  const [versao, setVersao] = useState(0);
-  const [administrador, setAdministrador] = useState(false);
-  const [avisoDivisao, setAvisoDivisao] = useState("");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    consultarStatusAdmin(controller.signal)
-      .then((r) => setAdministrador(Boolean(r?.administrador)))
-      .catch(() => setAdministrador(false));
-    return () => controller.abort();
-  }, []);
-
-  async function moverTime(time, divisao) {
-    setAvisoDivisao("");
-    try {
-      await definirDivisaoEquipe(time.id, divisao);
-      setAvisoDivisao(divisao ? `${time.nome} agora está na Divisão ${divisao}.` : `${time.nome} ficou sem divisão.`);
-      setVersao((v) => v + 1);
-    } catch (error) {
-      setAvisoDivisao(mensagemErro(error));
-    }
-  }
-
   useEffect(() => {
     const controller = new AbortController();
     consultarScore(split, rota, controller.signal)
@@ -235,7 +193,7 @@ export default function Rankings() {
       })
       .catch((error) => !controller.signal.aborted && setErro(mensagemErro(error)));
     return () => controller.abort();
-  }, [split, rota, versao]);
+  }, [split, rota]);
 
   const lista = useMemo(() => {
     if (!dados) return [];
@@ -428,14 +386,8 @@ export default function Rankings() {
               Força Média por Divisão
             </h2>
             {dados && (
-              <ForcaPorDivisao
-                divisoes={dados.divisoes}
-                semDivisao={dados.semDivisao ?? []}
-                administrador={administrador}
-                onMover={moverTime}
-              />
+              <ForcaPorDivisao divisoes={dados.divisoes} semDivisao={dados.semDivisao ?? []} />
             )}
-            {avisoDivisao && <p className="rk2-ajuda" role="status">{avisoDivisao}</p>}
           </section>
 
           <section className="rk2-caixa">

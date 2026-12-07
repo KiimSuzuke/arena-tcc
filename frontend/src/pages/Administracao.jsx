@@ -1,3 +1,4 @@
+import AdminSuporte from "../components/AdminSuporte";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { AdminAtendimento, AdminCoach, AdminBanco, AdminEmail, AdminSeguranca } from "../components/AdminPlataforma";
@@ -100,6 +101,7 @@ export default function Administracao() {
             ["email", "E-mails"],
             ["seguranca", "Segurança"],
             ["banco", "Banco de dados"],
+            ["suporte", "Suporte (chat)"],
           ].map(([id, rotulo]) => (
             <button
               key={id}
@@ -122,6 +124,7 @@ export default function Administracao() {
       {dados && aba === "email" && <AdminEmail />}
       {dados && aba === "seguranca" && <AdminSeguranca />}
       {dados && aba === "banco" && <AdminBanco />}
+      {dados && aba === "suporte" && <AdminSuporte />}
 
       {dados && aba === "geral" && (
         <>

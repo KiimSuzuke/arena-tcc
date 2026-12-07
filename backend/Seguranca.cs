@@ -96,6 +96,8 @@ public static class Seguranca
     public static async Task Auditar(HttpContext context, object? resultado)
     {
         if (HttpMethods.IsGet(context.Request.Method)) return;
+        // "Digitando…" do chat de suporte não é uma ação administrativa.
+        if (context.Request.Path.Value?.EndsWith("/digitando", StringComparison.Ordinal) == true) return;
 
         var status = resultado switch
         {

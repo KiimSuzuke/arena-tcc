@@ -50,7 +50,13 @@ public static class ScoreEndpoints
         CancellationToken ct)
     {
         context.Response.Headers.CacheControl = "public, max-age=30";
+        return Results.Text(await CarregarJson(banco, split, rota, ct), "application/json");
+    }
 
+    // Também usado pelo assistente do chat de suporte (divisões, destaques).
+    public static async Task<string> CarregarJson(
+        NpgsqlDataSource banco, string? split, string? rota, CancellationToken ct)
+    {
         var filtroSplit = string.IsNullOrWhiteSpace(split) || split.Length > 20 ? null : split.Trim();
         var filtroRota = Rotas.Contains(rota) ? rota : null;
 
@@ -91,16 +97,7 @@ public static class ScoreEndpoints
                        row_number() OVER (PARTITION BY usuario_id ORDER BY COUNT(*) DESC, campeao_id) AS ordem
                 FROM n GROUP BY usuario_id, campeao_id
             ),
-            jogadores AS (
-                SELECT j.*, ul.equipe_id, COALESCE(e.divisao, ul.divisao) AS divisao, rp.lane,
-                       u.nome, e.nome AS equipe_nome, e.sigla AS equipe_sigla
-                FROM jog j
-                JOIN public.usuarios u ON u.id = j.usuario_id
-                JOIN ultima ul ON ul.usuario_id = j.usuario_id
-                JOIN rota_principal rp ON rp.usuario_id = j.usuario_id
-                JOIN public.equipes e ON e.id = ul.equipe_id
-            ),
-            times AS (
+            times_base AS (
                 SELECT n.equipe_id,
                        COUNT(DISTINCT n.partida_id) AS partidas,
                        ROUND(AVG(n.nota), 1) AS score,
@@ -108,14 +105,31 @@ public static class ScoreEndpoints
                        ROUND((100 * AVG(n.p_dano))::numeric) AS dano,
                        ROUND((100 * AVG(n.p_farm))::numeric) AS farm,
                        ROUND((100 * AVG(n.p_visao))::numeric) AS visao,
-                       ROUND((100 * AVG(n.p_objetivos))::numeric) AS objetivos,
-                       COALESCE(
-                           (SELECT e.divisao FROM public.equipes e WHERE e.id = n.equipe_id),
-                           (SELECT DISTINCT ON (x.equipe_id) x.divisao FROM n x
-                            WHERE x.equipe_id = n.equipe_id
-                            ORDER BY x.equipe_id, x.data_partida DESC NULLS LAST, x.partida_id DESC)
-                       ) AS divisao
+                       ROUND((100 * AVG(n.p_objetivos))::numeric) AS objetivos
                 FROM n GROUP BY n.equipe_id
+            ),
+            -- Divisão automática: times ordenados pelo Score e repartidos em
+            -- 5 faixas iguais (os melhores na S, depois A, B, C e D).
+            -- Uma divisão fixada pelo administrador, se houver, tem prioridade.
+            times AS (
+                SELECT t.*,
+                       COALESCE(
+                           (SELECT e.divisao FROM public.equipes e WHERE e.id = t.equipe_id),
+                           substr('SABCD',
+                                  ((row_number() OVER (ORDER BY t.score DESC, t.partidas DESC, t.equipe_id) - 1) * 5
+                                   / COUNT(*) OVER ())::int + 1, 1)
+                       ) AS divisao
+                FROM times_base t
+            ),
+            jogadores AS (
+                SELECT j.*, ul.equipe_id, t.divisao, rp.lane,
+                       u.nome, e.nome AS equipe_nome, e.sigla AS equipe_sigla
+                FROM jog j
+                JOIN public.usuarios u ON u.id = j.usuario_id
+                JOIN ultima ul ON ul.usuario_id = j.usuario_id
+                JOIN rota_principal rp ON rp.usuario_id = j.usuario_id
+                JOIN public.equipes e ON e.id = ul.equipe_id
+                LEFT JOIN times t ON t.equipe_id = ul.equipe_id
             ),
             resultados AS (
                 SELECT e.id AS equipe_id,
@@ -254,6 +268,6 @@ public static class ScoreEndpoints
             (object?)filtroSplit ?? DBNull.Value,
             (object?)filtroRota ?? DBNull.Value);
 
-        return Results.Text((string)(await comando.ExecuteScalarAsync(ct))!, "application/json");
+        return (string)(await comando.ExecuteScalarAsync(ct))!;
     }
 }

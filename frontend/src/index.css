@@ -46,15 +46,22 @@ a:active {
   grid-template-rows: auto 1fr;
 }
 
-/* Escala geral: um pouco menor no computador; --arena-texto vem da
-   preferência "Tamanho do texto" do painel de acessibilidade. */
+/* Escala geral: menor no tablet e no computador (no celular fica 100%
+   para manter a leitura); --arena-texto vem da preferência "Tamanho do
+   texto" do painel de acessibilidade. */
 html {
   zoom: var(--arena-texto, 1);
 }
 
-@media (min-width: 900px) {
+@media (min-width: 600px) {
   html {
     zoom: calc(0.9 * var(--arena-texto, 1));
+  }
+}
+
+@media (min-width: 900px) {
+  html {
+    zoom: calc(0.81 * var(--arena-texto, 1));
   }
 }
 

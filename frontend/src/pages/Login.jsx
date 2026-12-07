@@ -40,7 +40,7 @@ export default function Login() {
 
       setSenha("");
       setUsuario(usuario);
-      navigate("/dashboard", { replace: true });
+      navigate("/", { replace: true });
     } catch (error) {
       setErro(
         error instanceof TypeError

@@ -221,6 +221,11 @@ public static class BancoEndpoints
                         'aula', a.titulo, 'concluidaEm', p.concluida_em))
                     FROM public.academia_progresso p JOIN public.academia_aulas a ON a.id = p.aula_id
                     WHERE p.usuario_id = u.id), '[]'::jsonb),
+                'chatSuporte', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                        'conversa', c.id, 'status', c.status, 'criadoEm', c.criado_em,
+                        'mensagens', (SELECT jsonb_agg(jsonb_build_object('autor', m.autor, 'texto', m.texto, 'criadoEm', m.criado_em) ORDER BY m.id)
+                                      FROM public.suporte_mensagens m WHERE m.conversa_id = c.id)))
+                    FROM public.suporte_conversas c WHERE c.usuario_id = u.id), '[]'::jsonb),
                 'notificacoes', COALESCE((SELECT jsonb_agg(jsonb_build_object(
                         'titulo', n.titulo, 'texto', n.texto, 'lida', n.lida_em IS NOT NULL, 'criadoEm', n.criado_em)
                         ORDER BY n.criado_em DESC)

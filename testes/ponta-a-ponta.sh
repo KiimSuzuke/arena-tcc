@@ -199,14 +199,60 @@ checar "manutenção registrada" '[[ $(get /admin/banco | jq ".manutencoes | len
 EQ_ID=$(get /equipes | jq '.[0].id')
 put() { curl -s -b "$COOKIES" -c "$COOKIES" -o /tmp/resposta -w "%{http_code}" -X PUT \
   -H "Content-Type: application/json" -H "X-Arena-Request: 1" -H "Origin: $ORIGEM" "$API$1" -d "$2"; }
+AUTO=$(get /rankings/score)
+checar "divisões automáticas: todo time com partidas tem divisão" '[[ $(echo "$AUTO" | jq ".semDivisao | length") -eq 0 && $(echo "$AUTO" | jq "[.divisoes[].times[]] | length") -eq $(echo "$AUTO" | jq ".times | length") ]]'
+checar "divisões automáticas: o melhor time fica na S" '[[ $(echo "$AUTO" | jq ".divisoes[0].times[0].id") == $(echo "$AUTO" | jq ".times[0].id") ]]'
 checar "colocar equipe na Divisão A" '[[ $(put /admin/equipes/$EQ_ID/divisao "{\"divisao\":\"A\"}") == 200 ]]'
 checar "divisão inválida recusada" '[[ $(put /admin/equipes/$EQ_ID/divisao "{\"divisao\":\"Z\"}") == 400 ]]'
 checar "ranking lista a equipe na Divisão A" '[[ $(get /rankings/score | jq "[.divisoes[] | select(.divisao == \"A\") | .times[] | select(.id == $EQ_ID)] | length") -eq 1 ]]'
 checar "5 divisões sempre presentes" '[[ $(get /rankings/score | jq ".divisoes | length") -eq 5 ]]'
+checar "voltar a equipe para a divisão automática" '[[ $(put /admin/equipes/$EQ_ID/divisao "{\"divisao\":null}") == 200 ]]'
 post /logout > /dev/null
 sleep 61
 for i in 1 2 3 4 5; do post /login "{\"email\":\"jogador.ci@arena.test\",\"senha\":\"errada-$i-Senha\"}" > /dev/null; done
 checar "conta bloqueada após 5 senhas erradas" '[[ $(post /login "{\"email\":\"jogador.ci@arena.test\",\"senha\":\"$SENHA\"}") == 429 && $(jq -r ".codigo" /tmp/resposta) == "conta_bloqueada" ]]'
+
+echo "16. Chat de suporte (IA + atendimento em tempo real)"
+post /logout > /dev/null
+NOVA=$(curl -s -X POST -H "Content-Type: application/json" -H "X-Arena-Request: 1" -H "Origin: $ORIGEM" "$API/suporte/conversas" -d '{"pagina":"/rankings"}')
+TK=$(echo "$NOVA" | jq -r ".token")
+sup()  { curl -s -o /tmp/resposta -w "%{http_code}" -X POST -H "Content-Type: application/json" -H "X-Arena-Request: 1" \
+           -H "Origin: $ORIGEM" -H "X-Suporte-Token: $TK" "$API/suporte/$1" -d "$2"; }
+conv() { curl -s -H "X-Suporte-Token: $TK" "$API/suporte/conversa"; }
+esperar_bot() { for i in $(seq 1 40); do [[ $(conv | jq "[.mensagens[] | select(.autor == \"bot\")] | length") -ge $1 ]] && return 0; sleep 0.5; done; return 1; }
+checar "conversa criada com saudação da assistente" '[[ ${#TK} -ge 40 && $(echo "$NOVA" | jq -r ".mensagens[0].autor") == "bot" ]]'
+checar "status do suporte" '[[ $(curl -s "$API/suporte/status" | jq ".online") == "true" ]]'
+checar "conversa exige o token" '[[ $(curl -s -o /dev/null -w "%{http_code}" "$API/suporte/conversa") == 404 ]]'
+curl -sN --max-time 6 -H "X-Suporte-Token: $TK" "$API/suporte/eventos" > /tmp/sse.txt &
+SSE=$!
+sleep 1
+checar "mensagem aceita" '[[ $(sup mensagens "{\"texto\":\"Quais times estão na Divisão S?\"}") == 202 ]]'
+checar "IA respondeu com os dados do site" 'esperar_bot 2 && [[ $(conv | jq -r "[.mensagens[] | select(.autor == \"bot\")][-1].texto") == *"/rankings"* ]]'
+checar "resposta com botões Resolveu / Não resolveu" '[[ $(conv | jq -r ".mensagens[-1].acoes[0]") == "resolveu" ]]'
+wait $SSE
+checar "tempo real (SSE) entregou as mensagens" '[[ $(grep -c "\"tipo\":\"mensagem\"" /tmp/sse.txt) -ge 2 && $(grep -c "\"quem\":\"bot\"" /tmp/sse.txt) -ge 1 ]]'
+checar "Não resolveu gera nova tentativa" '[[ $(sup acoes "{\"acao\":\"nao_resolveu\"}") == 202 ]] && esperar_bot 3'
+checar "segunda tentativa sem solução ainda não oferece" '[[ $(conv | jq -r ".status") == "bot" ]]'
+sup mensagens '{"texto":"falha de novo"}' > /dev/null; esperar_bot 4
+checar "terceira tentativa pergunta se pode transferir" '[[ $(conv | jq -r ".status") == "oferta" && $(conv | jq -r ".mensagens[-1].texto") == *"Deseja que eu transfira"* ]]'
+checar "aceitar a transferência" '[[ $(sup acoes "{\"acao\":\"transferir_sim\"}") == 202 && $(conv | jq -r ".status") == "aguardando" ]]'
+checar "mensagem para o atendente não passa pela IA" '[[ $(sup mensagens "{\"texto\":\"Oi, preciso de ajuda\"}") == 202 ]] && sleep 1 && [[ $(conv | jq -r ".mensagens[-1].autor") == "usuario" ]]'
+CONV_ID=$(conv | jq ".id")
+checar "login do administrador (suporte)" '[[ $(post /login "{\"email\":\"admin.ci@arena.test\",\"senha\":\"$SENHA\"}") == 200 ]]'
+checar "conversa aparece como aguardando no painel" '[[ $(get /admin/suporte | jq "[.conversas[] | select(.id == $CONV_ID and .status == \"aguardando\")] | length") -eq 1 ]]'
+checar "atendente responde" '[[ $(post /admin/suporte/$CONV_ID/mensagens "{\"texto\":\"Olá! Sou do suporte.\"}") == 200 ]]'
+checar "pessoa recebe a resposta do atendente" '[[ $(conv | jq -r ".mensagens[-1].autor") == "atendente" && $(conv | jq -r ".status") == "humano" ]]'
+checar "atendente encerra" '[[ $(post /admin/suporte/$CONV_ID/encerrar) == 204 && $(conv | jq -r ".status") == "encerrada" ]]'
+checar "conversa encerrada não aceita mensagens" '[[ $(sup mensagens "{\"texto\":\"oi\"}") == 409 ]]'
+checar "usuário comum não acessa o painel do suporte" '[[ $(post /logout) == 204 || true ]] && [[ $(curl -s -o /dev/null -w "%{http_code}" "$API/admin/suporte") == 401 ]]'
+TK=$(curl -s -X POST -H "Content-Type: application/json" -H "X-Arena-Request: 1" -H "Origin: $ORIGEM" "$API/suporte/conversas" -d '{}' | jq -r ".token")
+sup mensagens '{"texto":"local: quais times estão na divisão s?"}' > /dev/null
+checar "sem a IA, o assistente interno responde as divisões" 'esperar_bot 2 && [[ $(conv | jq -r ".mensagens[-1].texto") == *"Divisão S"* ]]'
+sup mensagens '{"texto":"local: quero fazer uma parceria"}' > /dev/null
+checar "parceria: envia os contatos (Discord)" 'esperar_bot 3 && [[ $(conv | jq -r ".mensagens[-1].texto") == *"yuutinhaqwq"* ]]'
+sup mensagens '{"texto":"quero falar com um humano"}' > /dev/null
+checar "pedido de humano oferece transferência na hora" 'esperar_bot 4 && [[ $(conv | jq -r ".status") == "oferta" ]]'
+checar "recusar a transferência volta para a assistente" '[[ $(sup acoes "{\"acao\":\"transferir_nao\"}") == 202 && $(conv | jq -r ".status") == "bot" ]]'
 
 rm -f "$COOKIES"
 echo

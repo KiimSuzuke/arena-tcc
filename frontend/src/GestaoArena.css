@@ -360,3 +360,66 @@
   border: 1px solid #2f6b4a;
   border-radius: 10px;
 }
+
+/* Painel do suporte (chat) */
+.as-conexao { font-size: 0.78rem; color: var(--ac-suave, #b5b7c5); }
+
+.as-grade {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  gap: 14px;
+  min-height: 520px;
+}
+
+.as-lista,
+.as-conversa {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  background: #13141c;
+  border: 1px solid #2b2d3b;
+  border-radius: 12px;
+}
+
+.as-conversa {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-content: stretch;
+  height: 620px;
+}
+
+.as-lista ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; max-height: 560px; overflow-y: auto; }
+
+.as-filtros { display: flex; gap: 6px; }
+.as-filtros button {
+  padding: 5px 10px; font-size: 0.78rem; color: #f3f4fa; background: transparent;
+  border: 1px solid var(--ac-borda, #494c60); border-radius: 999px; cursor: pointer;
+}
+.as-filtros button[aria-pressed="true"] { color: #141020; background: #c9b8ff; border-color: #c9b8ff; }
+
+.as-item {
+  display: grid; gap: 3px; width: 100%; padding: 9px 10px; text-align: left; color: #f3f4fa;
+  background: #1a1c26; border: 1px solid #2b2d3b; border-radius: 10px; cursor: pointer;
+}
+.as-item[aria-current="true"] { border-color: #b8a5ff; box-shadow: inset 3px 0 0 #b8a5ff; }
+.as-item small { overflow: hidden; font-size: 0.74rem; color: var(--ac-suave, #b5b7c5); text-overflow: ellipsis; white-space: nowrap; }
+.as-item-topo { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.as-item-topo strong { overflow: hidden; font-size: 0.85rem; text-overflow: ellipsis; white-space: nowrap; }
+.as-quando { font-size: 0.68rem !important; }
+
+.as-status { flex: 0 0 auto; padding: 1px 7px; font-size: 0.66rem; font-weight: 700; border-radius: 999px; background: #292c3b; }
+.as-status.aguardando { color: #141020; background: #f2c46d; }
+.as-status.humano { color: #0f2a1d; background: #6fd3a0; }
+.as-status.email, .as-status.oferta { color: #141020; background: #b9a9ff; }
+
+.as-cabeca { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding-bottom: 8px; border-bottom: 1px solid #2b2d3b; }
+.as-cabeca div { display: grid; }
+.as-cabeca small { font-size: 0.76rem; color: var(--ac-suave, #b5b7c5); }
+
+.as-mensagens { min-height: 0; padding: 6px 2px; }
+
+@media (max-width: 860px) {
+  .as-grade { grid-template-columns: minmax(0, 1fr); }
+  .as-conversa { height: 560px; }
+}

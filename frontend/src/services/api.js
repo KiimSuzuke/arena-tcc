@@ -7,7 +7,7 @@ export const API_URL =
 // Requisição padrão dos módulos novos: envia o cookie de sessão e, em
 // escritas, o cabeçalho X-Arena-Request exigido pelo backend.
 export async function requisitar(caminho, opcoes = {}) {
-  const { metodo = "GET", corpo, signal } = opcoes;
+  const { metodo = "GET", corpo, signal, cabecalhos } = opcoes;
   const escrita = metodo !== "GET";
 
   const resposta = await fetch(`${API_URL}${caminho}`, {
@@ -15,12 +15,10 @@ export async function requisitar(caminho, opcoes = {}) {
     credentials: "include",
     cache: "no-store",
     signal,
-    headers: escrita
-      ? {
-          "Content-Type": "application/json",
-          "X-Arena-Request": "1",
-        }
-      : undefined,
+    headers: {
+      ...(escrita ? { "Content-Type": "application/json", "X-Arena-Request": "1" } : {}),
+      ...(cabecalhos ?? {}),
+    },
     body: corpo === undefined ? undefined : JSON.stringify(corpo),
   });
 

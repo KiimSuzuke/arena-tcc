@@ -13,6 +13,7 @@ import RodapeArena from "./components/RodapeArena";
 import SomenteVisitante from "./components/SomenteVisitante";
 import { ContaProvider } from "./context/ContaContext";
 import LimiteDeErro from "./components/LimiteDeErro";
+import ChatSuporte from "./components/ChatSuporte";
 import PaginaNaoEncontrada from "./pages/PaginaNaoEncontrada";
 
 // Cada página é baixada só quando a pessoa abre (site inicial mais leve).
@@ -214,6 +215,7 @@ export default function App() {
         </LimiteDeErro>
 
         <RodapeArena />
+        <ChatSuporte />
       </ContaProvider>
     </BrowserRouter>
   );

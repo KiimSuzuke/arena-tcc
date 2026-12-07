@@ -57,7 +57,13 @@ jobs:
           Arena__DadosDemonstracao: "true"
           Arena__ChavesNoBanco: "true"
           Arena__AdministradorEmail: admin.ci@arena.test
+          Suporte__ChaveIA: chave-de-teste
+          Suporte__UrlIA: http://127.0.0.1:5099/v1/messages
+          Suporte__Dias: "0,1,2,3,4,5,6"
+          Suporte__HoraInicio: "0"
+          Suporte__HoraFim: "24"
         run: |
+          nohup python3 testes/ia-falsa.py > ia.log 2>&1 &
           nohup dotnet run --project backend/Arena.Api.csproj -c Release --no-build > api.log 2>&1 &
           for i in $(seq 1 60); do
             curl -sf http://localhost:5050/api/campeonatos > /dev/null && break
