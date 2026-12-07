@@ -259,6 +259,7 @@ async def fluxo_chat(pagina):
               if "/api/suporte" in r.url else None)
     pagina.on("requestfailed", lambda r: rede.append(f"FALHOU {r.url.replace(BASE, '')}: {r.failure}")
               if "/api/suporte" in r.url else None)
+    await pagina.bring_to_front()
     await pagina.locator(".cs-botao").click()
     await pagina.wait_for_selector(".cs-msg.bot", timeout=10000)
     await pagina.locator("#cs-campo").fill("Quais times estão na Divisão S?")
@@ -266,8 +267,10 @@ async def fluxo_chat(pagina):
     inicio = time.monotonic()
     await pagina.keyboard.press("Enter")
     try:
+        # polling por intervalo: com "raf" (padrão) a conferência para quando a
+        # aba não está em primeiro plano e o teste não vê a resposta chegar.
         await pagina.wait_for_function(
-            "document.querySelectorAll('.cs-msg.bot').length >= 2", timeout=20000)
+            "document.querySelectorAll('.cs-msg.bot').length >= 2", polling=250, timeout=20000)
         demora = time.monotonic() - inicio
         conferencias = sum(1 for r in rede[antes:] if r.startswith("GET /api/suporte/conversa"))
         print(f"  chat: resposta em {demora:.1f} s ({'pela conferência periódica' if conferencias else 'em tempo real'})")
