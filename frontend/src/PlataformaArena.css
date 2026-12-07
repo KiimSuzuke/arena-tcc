@@ -1542,9 +1542,12 @@
   font-weight: 700;
 }
 
+.ch-ficha .ch-ficha-titulo::first-letter {
+  text-transform: uppercase;
+}
+
 .ch-ficha .ch-ficha-titulo {
   color: var(--pa-destaque);
-  text-transform: capitalize;
 }
 
 .ch-ficha li[data-dano="Mágico"] { border-color: #5b9dff99; color: #9cc3ff; }
