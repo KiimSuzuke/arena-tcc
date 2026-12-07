@@ -173,6 +173,16 @@ if (atrasDeProxy)
 
 var app = builder.Build();
 
+// Diagnóstico do envio de e-mails no log (sem mostrar a chave).
+{
+    var email = app.Services.GetRequiredService<EnviadorEmail>();
+    Console.WriteLine(
+        "[ARENA] E-mail: {0}; provedor={1}; atendimento={2}",
+        email.Configurado ? "ativo" : "DESLIGADO (faltam Email__ChaveApi e Email__Remetente)",
+        email.Provedor.Length > 0 ? email.Provedor : "nenhum",
+        email.Atendimento ?? "não definido");
+}
+
 if (atrasDeProxy)
 {
     app.UseForwardedHeaders();

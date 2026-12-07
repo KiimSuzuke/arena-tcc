@@ -22,6 +22,11 @@ RUN dotnet publish backend/Arena.Api.csproj -c Release -o /app --no-restore
 
 # 3) Execução
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
+# libgssapi-krb5-2: o Npgsql procura essa biblioteca ao conectar (sem ela o
+# log mostra "cannot open libgssapi_krb5.so.2"); tzdata: horário de Brasília.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgssapi-krb5-2 tzdata \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=backend /app ./
 COPY --from=frontend /src/dist ./wwwroot

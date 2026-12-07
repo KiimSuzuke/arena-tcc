@@ -30,25 +30,32 @@ public sealed class EnviadorEmail
         this.logger = logger;
     }
 
-    private string Remetente => configuracao["Email:Remetente"]?.Trim() ?? "";
+    // Lê "Email:Chave" e também a grafia com um sublinhado só ("Email_Chave"),
+    // comum ao criar a variável no painel do Render.
+    private string? Config(string chave)
+    {
+        var valor = configuracao[chave];
+        if (string.IsNullOrWhiteSpace(valor)) valor = configuracao[chave.Replace(":", "_")];
+        return string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
+    }
+
+    private string Remetente => Config("Email:Remetente") ?? "";
 
     private string NomeRemetente =>
-        string.IsNullOrWhiteSpace(configuracao["Email:RemetenteNome"])
-            ? "ARENA"
-            : configuracao["Email:RemetenteNome"]!.Trim();
+        Config("Email:RemetenteNome") ?? "ARENA";
 
-    private string ChaveApi => configuracao["Email:ChaveApi"]?.Trim() ?? "";
+    private string ChaveApi => Config("Email:ChaveApi") ?? "";
 
     public string Provedor
     {
         get
         {
-            var escolhido = configuracao["Email:Provedor"]?.Trim().ToLowerInvariant();
+            var escolhido = Config("Email:Provedor")?.ToLowerInvariant();
 
             if (escolhido is "brevo" or "resend" or "smtp") return escolhido;
             if (ChaveApi.StartsWith("re_")) return "resend";
             if (ChaveApi.Length > 0) return "brevo";
-            if (!string.IsNullOrWhiteSpace(configuracao["Email:Host"])) return "smtp";
+            if (Config("Email:Host") is not null) return "smtp";
             return "";
         }
     }
@@ -58,15 +65,12 @@ public sealed class EnviadorEmail
         Provedor switch
         {
             "brevo" or "resend" => ChaveApi.Length > 0,
-            "smtp" => !string.IsNullOrWhiteSpace(configuracao["Email:Host"]),
+            "smtp" => Config("Email:Host") is not null,
             _ => false
         };
 
     // Caixa que recebe as mensagens do Contato e os pedidos de Coach.
-    public string? Atendimento =>
-        string.IsNullOrWhiteSpace(configuracao["Arena:EmailAtendimento"])
-            ? null
-            : configuracao["Arena:EmailAtendimento"]!.Trim();
+    public string? Atendimento => Config("Arena:EmailAtendimento");
 
     public async Task Enviar(
         string para,
@@ -133,13 +137,13 @@ public sealed class EnviadorEmail
             default:
             {
                 using var cliente = new SmtpClient(
-                    configuracao["Email:Host"],
-                    int.TryParse(configuracao["Email:Porta"], out var porta) ? porta : 587)
+                    Config("Email:Host"),
+                    int.TryParse(Config("Email:Porta"), out var porta) ? porta : 587)
                 {
                     EnableSsl = true,
-                    Credentials = string.IsNullOrWhiteSpace(configuracao["Email:Usuario"])
-                        ? null
-                        : new NetworkCredential(configuracao["Email:Usuario"], configuracao["Email:Senha"])
+                    Credentials = Config("Email:Usuario") is string usuario
+                        ? new NetworkCredential(usuario, Config("Email:Senha"))
+                        : null
                 };
 
                 using var mensagem = new MailMessage(
