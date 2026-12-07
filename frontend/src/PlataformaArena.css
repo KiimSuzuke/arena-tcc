@@ -356,7 +356,6 @@
   color: var(--pa-destaque);
   font-size: 1.05rem;
   font-weight: 600;
-  text-transform: capitalize;
 }
 
 .ch-hero p {
