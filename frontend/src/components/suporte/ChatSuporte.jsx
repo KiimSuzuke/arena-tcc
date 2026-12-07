@@ -108,6 +108,7 @@ export default function ChatSuporte() {
       const dados = await conversaAtual(tk);
       setConversa({ id: dados.id, status: dados.status, online: dados.online, horario: dados.horario });
       setMensagens(dados.mensagens);
+      if (dados.mensagens.at(-1)?.autor !== "usuario") setDigitando(null);
       return dados;
     } catch (error) {
       if (error.status === 404) {
@@ -175,6 +176,15 @@ export default function ChatSuporte() {
       },
     });
   }, [ativa, token, carregar]);
+
+  // Rede de segurança: enquanto a assistente "escreve", confere a conversa a
+  // cada 3 s (se algum evento em tempo real se perder no caminho, a resposta
+  // aparece do mesmo jeito).
+  useEffect(() => {
+    if (digitando !== "bot" || !token) return undefined;
+    const intervalo = window.setInterval(() => carregar(token), 3000);
+    return () => window.clearInterval(intervalo);
+  }, [digitando, token, carregar]);
 
   // Rola para a última mensagem.
   useEffect(() => {

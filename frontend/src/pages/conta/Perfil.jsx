@@ -580,12 +580,12 @@ export default function Perfil() {
             <button
               type="button"
               className="mc-avatar"
-              aria-label="Alterar foto do perfil"
               disabled={ocupado}
               onClick={() => arquivoRef.current?.click()}
             >
               {foto ? <img src={foto} alt="" /> : <span aria-hidden="true">{iniciais}</span>}
-              <span className="mc-camera"><Icone nome="camera" /></span>
+              <span className="mc-camera" aria-hidden="true"><Icone nome="camera" /></span>
+              <span className="sr-only">Alterar foto do perfil</span>
             </button>
 
             <div className="mc-identidade-texto">

@@ -38,6 +38,8 @@ ROTAS_FIXAS = [
 ROTAS_LOGADO = {"/time", "/perfil", "/admin", "/campeonatos/novo", "/equipes/nova"}
 IGNORAR_CONSOLE = re.compile(
     r"Failed to load resource: the server responded with a status of (401|403|404|409|429)"
+    # Aviso dos players incorporados (YouTube/Twitch), fora do nosso controle.
+    r"|Permissions policy violation: unload"
 )
 LIMITE_PAGINAS = 90
 
@@ -264,6 +266,10 @@ async def fluxo_chat(pagina):
         await pagina.wait_for_function(
             "document.querySelectorAll('.cs-msg.bot').length >= 2", timeout=20000)
     except Exception:  # noqa: BLE001
+        token = await pagina.evaluate("localStorage.getItem('arena:suporte')")
+        servidor = await pagina.request.get(f"{BASE}/api/suporte/conversa", headers={"X-Suporte-Token": token or ""})
+        no_servidor = [m["autor"] for m in (await servidor.json()).get("mensagens", [])] if servidor.ok else servidor.status
+        rede.append(f"mensagens no servidor: {no_servidor}")
         conteudo = await pagina.locator(".cs-painel").inner_text()
         falhar("fluxos", "chat", "a assistente não respondeu em 20 s. Painel: "
                + conteudo.replace("\n", " | ")[:600] + " || Rede: " + " ; ".join(rede[-12:]))

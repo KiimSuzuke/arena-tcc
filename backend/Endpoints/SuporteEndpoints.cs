@@ -384,6 +384,9 @@ public static class SuporteEndpoints
                 }
 
                 var resposta = await assistente.Responder(conversa.UsuarioId ?? 0, historico, naoResolveu, ct);
+                logs.CreateLogger("Suporte").LogInformation(
+                    "Conversa {Id}: resposta pronta ({Fonte}, sem solução: {SemSolucao}, quer humano: {Humano})",
+                    conversaId, resposta.Fonte, resposta.SemSolucao, resposta.QuerHumano);
 
                 await using (var contar = ArenaHttp.Comando(banco,
                     "UPDATE public.suporte_conversas SET respostas_bot = respostas_bot + 1 WHERE id = $1", conversaId))
@@ -414,6 +417,7 @@ public static class SuporteEndpoints
 
                 await Gravar(banco, canal, conversaId, "bot", resposta.Texto, ct,
                     acoes: new[] { "resolveu", "nao_resolveu" });
+                logs.CreateLogger("Suporte").LogInformation("Conversa {Id}: resposta gravada e enviada", conversaId);
             }
             catch (Exception ex)
             {
