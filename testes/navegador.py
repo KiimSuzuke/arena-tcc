@@ -196,10 +196,44 @@ async def etapa(nome, corrotina):
         falhar("fluxos", nome, f"falhou: {str(erro).splitlines()[0][:200]}")
 
 
+LINHA_DO_TEMPO = """
+(() => {
+  const linha = (window.__linha = []);
+  const marca = (t) => linha.push(new Date().toISOString().slice(11, 23) + " " + t);
+  const original = window.fetch.bind(window);
+  window.fetch = async (url, opcoes) => {
+    const nome = String(url).replace(location.origin, "");
+    if (!nome.includes("/suporte")) return original(url, opcoes);
+    marca("→ " + ((opcoes && opcoes.method) || "GET") + " " + nome);
+    const resposta = await original(url, opcoes);
+    marca("← " + resposta.status + " " + nome);
+    if (nome.includes("/eventos") && resposta.body) {
+      const [a, b] = resposta.body.tee();
+      (async () => {
+        const leitor = b.getReader();
+        const dec = new TextDecoder();
+        for (;;) {
+          const { value, done } = await leitor.read();
+          if (done) { marca("SSE fim"); break; }
+          marca("SSE " + dec.decode(value).replace(/\\s+/g, " ").slice(0, 90));
+        }
+      })().catch((e) => marca("SSE erro " + e));
+      return new Response(a, { status: resposta.status, headers: resposta.headers });
+    }
+    return resposta;
+  };
+  const intervalo = window.setInterval;
+  window.setInterval = (fn, ms, ...r) => { marca("setInterval " + ms); return intervalo(fn, ms, ...r); };
+})();
+"""
+
+
 async def fluxos(navegador):
     """Interações principais como visitante."""
     contexto = await navegador.new_context(base_url=BASE, viewport={"width": 1366, "height": 860})
     contexto.set_default_timeout(10000)
+    # Linha do tempo das chamadas do chat (para diagnosticar atrasos).
+    await contexto.add_init_script(LINHA_DO_TEMPO)
     pagina = await contexto.new_page()
     problemas = []
     observar(pagina, problemas)
@@ -265,6 +299,7 @@ async def fluxo_chat(pagina):
     await pagina.locator("#cs-campo").fill("Quais times estão na Divisão S?")
     antes = len(rede)
     inicio = time.monotonic()
+    await pagina.evaluate("window.__linha && window.__linha.push(new Date().toISOString().slice(11, 23) + ' teste: Enter')")
     await pagina.keyboard.press("Enter")
     try:
         # polling por intervalo: com "raf" (padrão) a conferência para quando a
@@ -281,6 +316,10 @@ async def fluxo_chat(pagina):
         servidor = await pagina.request.get(f"{BASE}/api/suporte/conversa", headers={"X-Suporte-Token": token or ""})
         no_servidor = [m["autor"] for m in (await servidor.json()).get("mensagens", [])] if servidor.ok else servidor.status
         rede.append(f"mensagens no servidor: {no_servidor}")
+        print("  linha do tempo do chat (UTC):")
+        for item in await pagina.evaluate("window.__linha || []"):
+            print("    " + item)
+        print("    " + time.strftime("%H:%M:%S", time.gmtime()) + " (teste desistiu)")
         conteudo = await pagina.locator(".cs-painel").inner_text()
         falhar("fluxos", "chat", "a assistente não respondeu em 20 s. Painel: "
                + conteudo.replace("\n", " | ")[:600] + " || Rede: " + " ; ".join(rede[-12:]))

@@ -56,6 +56,8 @@ jobs:
         env:
           ASPNETCORE_ENVIRONMENT: Development
           ASPNETCORE_HTTP_PORTS: 5050
+          Logging__Console__FormatterOptions__TimestampFormat: "HH:mm:ss.fff "
+          Logging__Console__FormatterOptions__UseUtcTimestamp: "true"
           ConnectionStrings__Arena: Host=localhost;Database=arena_ci;Username=arena;Password=arena
           Arena__MigrarAoIniciar: "true"
           Arena__DadosDemonstracao: "true"
