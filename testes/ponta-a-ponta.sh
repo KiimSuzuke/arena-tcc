@@ -269,6 +269,23 @@ checar "ranking sem filtro informa histórico" '[[ $(echo "$RK" | jq "has(\"temH
 checar "foto do dia gravada (posições)" '[[ $(echo "$RK" | jq ".jogadores[0] | has(\"variacao\")") == "true" ]]'
 post /logout > /dev/null
 
+echo "18. Evolução do Score e prévia dos links compartilhados"
+SITE="${API%/api}"
+JID=$(echo "$RK" | jq -r ".jogadores[0].id")
+JNOME=$(echo "$RK" | jq -r ".jogadores[0].nome")
+TID=$(echo "$RK" | jq -r ".times[0].id")
+DJ=$(get /rankings/jogadores/$JID)
+checar "Score do jogador com posição 1" '[[ $(echo "$DJ" | jq ".posicao") -eq 1 && $(echo "$DJ" | jq -r ".atual.nome") == "$JNOME" ]]'
+checar "evolução do jogador com a foto de hoje" '[[ $(echo "$DJ" | jq ".historico | length") -ge 1 && $(echo "$DJ" | jq -r ".historico[-1].posicao") -eq 1 ]]'
+checar "Score do time" '[[ $(get /rankings/times/$TID | jq ".posicao") -eq 1 ]]'
+checar "jogador sem Score responde vazio" '[[ $(get /rankings/jogadores/999999 | jq ".atual") == "null" ]]'
+HTML=$(curl -s "$SITE/jogadores/$JID")
+checar "link do jogador mostra o nome na prévia" '[[ "$HTML" == *"og:title\" content=\"$JNOME · ARENA"* && "$HTML" == *"<title>$JNOME · ARENA</title>"* ]]'
+checar "prévia com imagem e endereço absolutos" '[[ "$HTML" == *"og:image\" content=\"http"* && "$HTML" == *"og:url\" content=\"$SITE/jogadores/$JID"* ]]'
+checar "página inicial passa pela prévia" '[[ $(curl -s "$SITE/") == *"og:url"* ]]'
+checar "página fixa (rankings) com título próprio" '[[ $(curl -s "$SITE/rankings") == *"<title>Rankings · ARENA</title>"* ]]'
+checar "rota /api inexistente continua 404" '[[ $(curl -s -o /dev/null -w "%{http_code}" "$API/nao-existe") == 404 ]]'
+
 rm -f "$COOKIES"
 echo
 if [[ $FALHAS -eq 0 ]]; then echo "Todos os testes passaram."; else echo "$FALHAS teste(s) falharam."; exit 1; fi

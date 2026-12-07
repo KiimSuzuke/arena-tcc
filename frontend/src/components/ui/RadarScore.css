@@ -1,0 +1,10 @@
+/* Radar do Score (5 eixos, 0–100): rankings, perfis de jogador e de time. */
+.rk2-radar { display: block; width: 100%; max-width: 260px; margin: 4px auto 0; }
+
+.rk2-radar-grade { fill: none; stroke: #3a3456; stroke-width: 1; }
+
+.rk2-radar-area { fill: #6c5ad155; stroke: #8f7cf0; stroke-width: 1.5; }
+
+.rk2-radar-ponto { fill: #b9a9ff; }
+
+.rk2-radar-rotulo { fill: #b5b0cf; font-size: 8px; }

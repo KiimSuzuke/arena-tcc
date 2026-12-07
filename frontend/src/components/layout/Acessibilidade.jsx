@@ -62,7 +62,11 @@ export function NavegacaoAcessivel() {
       if (principal && !principal.id) principal.id = "conteudo";
 
       const titulo = document.querySelector("main h1");
-      const texto = titulo?.textContent?.trim() || tituloPadrao(pathname);
+      // Na página inicial o título da aba é o nome da plataforma (o h1 de lá
+      // é uma chamada, "ENTRE NA ARENA.").
+      const texto = pathname === "/"
+        ? ""
+        : titulo?.textContent?.replace(/\s+/g, " ").trim() || tituloPadrao(pathname);
 
       if (!titulo && tentativa < 6) {
         window.setTimeout(() => aplicar(tentativa + 1), 250);

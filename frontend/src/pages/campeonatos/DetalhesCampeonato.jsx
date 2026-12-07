@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { buscarCampeonato } from "../../services/CampeonatosService";
 import GestaoCampeonato from "../../components/campeonatos/GestaoCampeonato";
 import Chaveamento from "../../components/campeonatos/Chaveamento";
+import Compartilhar from "../../components/ui/Compartilhar";
 
 export default function DetalhesCampeonato() {
     const { id } = useParams();
@@ -69,6 +70,7 @@ return (
             <p className="categoria">{campeonato.jogo}</p>
             <h1>{campeonato.nome}</h1>
             <p>{campeonato.status}</p>
+            <Compartilhar titulo={campeonato.nome} texto={`${campeonato.nome} no ARENA`} />
           </div>
 
           <section

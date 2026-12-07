@@ -3398,16 +3398,6 @@ button.bd-feitico[aria-pressed="true"] { opacity: 1; border-color: #c8aa6e; }
 
 .rk2-ajuda.centro { text-align: center; }
 
-.rk2-radar { display: block; width: 100%; max-width: 260px; margin: 4px auto 0; }
-
-.rk2-radar-grade { fill: none; stroke: #3a3456; stroke-width: 1; }
-
-.rk2-radar-area { fill: #6c5ad155; stroke: #8f7cf0; stroke-width: 1.5; }
-
-.rk2-radar-ponto { fill: #b9a9ff; }
-
-.rk2-radar-rotulo { fill: #b5b0cf; font-size: 8px; }
-
 .rk2-destaques { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 
 .rk2-destaques li {

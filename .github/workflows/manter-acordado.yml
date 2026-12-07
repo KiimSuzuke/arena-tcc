@@ -1,0 +1,19 @@
+# O plano gratuito do Render "dorme" depois de 15 minutos sem visitas e a
+# primeira visita seguinte demora ~50 s. Este agendamento visita /api/saude
+# a cada 10 minutos para o site ficar sempre pronto (as lives também
+# continuam sendo detectadas). Um serviço ligado o mês todo usa ~744 h das
+# 750 h gratuitas do Render. Para desligar: Actions → este fluxo → Disable.
+name: Manter o site acordado
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  visitar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Visitar /api/saude
+        run: curl -fsS --max-time 100 --retry 2 --retry-delay 10 https://arena-tcc.onrender.com/api/saude || true

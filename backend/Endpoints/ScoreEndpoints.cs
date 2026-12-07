@@ -13,6 +13,12 @@ public static class ScoreEndpoints
     {
         app.MapGet("/api/rankings/score", Consultar);
 
+        // Score atual, posição e evolução diária de um jogador ou de um time.
+        app.MapGet("/api/rankings/jogadores/{id:int}", (int id, NpgsqlDataSource banco, HttpContext context, CancellationToken ct) =>
+            Detalhe("j", id, banco, context, ct));
+        app.MapGet("/api/rankings/times/{id:int}", (int id, NpgsqlDataSource banco, HttpContext context, CancellationToken ct) =>
+            Detalhe("t", id, banco, context, ct));
+
         // Administrador coloca a equipe numa divisão (ou tira, com null).
         app.MapPut("/api/admin/equipes/{id:int}/divisao", async (
                 int id, DivisaoEquipeRequest dados, NpgsqlDataSource banco, CancellationToken ct) =>
@@ -62,6 +68,70 @@ public static class ScoreEndpoints
         }
 
         return Results.Text(json, "application/json");
+    }
+
+    private static async Task<IResult> Detalhe(
+        string tipo, int id, NpgsqlDataSource banco, HttpContext context, CancellationToken ct)
+    {
+        context.Response.Headers.CacheControl = "public, max-age=60";
+
+        var json = await CarregarJson(banco, null, null, ct);
+        try { json = await ComVariacao(banco, json, ct); }
+        catch (Exception ex) when (ex is NpgsqlException or InvalidOperationException) { /* segue sem setas */ }
+
+        var raiz = JsonNode.Parse(json)!.AsObject();
+        var lista = raiz[tipo == "j" ? "jogadores" : "times"]!.AsArray();
+
+        JsonNode? atual = null;
+        int? posicao = null;
+        for (var i = 0; i < lista.Count; i++)
+        {
+            if (lista[i]?["id"]?.GetValue<int>() != id) continue;
+            atual = lista[i]!.DeepClone();
+            posicao = i + 1;
+            break;
+        }
+
+        var historico = new JsonArray();
+        await using (var comando = ArenaHttp.Comando(
+            banco,
+            """
+            SELECT dia, posicao, score
+            FROM public.ranking_posicoes
+            WHERE tipo = $1 AND ref_id = $2 AND dia >= current_date - 90
+            ORDER BY dia
+            """,
+            tipo, id))
+        await using (var leitor = await comando.ExecuteReaderAsync(ct))
+        {
+            while (await leitor.ReadAsync(ct))
+            {
+                historico.Add(new JsonObject
+                {
+                    ["dia"] = leitor.GetDateTime(0).ToString("yyyy-MM-dd"),
+                    ["posicao"] = leitor.GetInt32(1),
+                    ["score"] = leitor.IsDBNull(2) ? null : leitor.GetDecimal(2)
+                });
+            }
+        }
+
+        var resposta = new JsonObject
+        {
+            ["atual"] = atual,
+            ["posicao"] = posicao,
+            ["total"] = lista.Count,
+            ["temHistorico"] = raiz["temHistorico"]?.GetValue<bool>() ?? false,
+            ["historico"] = historico
+        };
+        return Results.Text(resposta.ToJsonString(), "application/json");
+    }
+
+    // Foto diária do ranking feita em segundo plano (as setas ▲▼ e a evolução
+    // não dependem de alguém abrir a página de rankings).
+    public static async Task GravarFotoDoDia(NpgsqlDataSource banco, CancellationToken ct)
+    {
+        var json = await CarregarJson(banco, null, null, ct);
+        await ComVariacao(banco, json, ct);
     }
 
     private static DateTime ultimaFoto = DateTime.MinValue;

@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router";
 import { mensagemErro } from "../../services/api";
 import { POSICOES } from "../../services/CampeoesService";
 import { consultarJogador } from "../../services/JogadoresService";
+import CartaoScore from "../../components/competitivo/CartaoScore";
+import Compartilhar from "../../components/ui/Compartilhar";
 import "../../styles/GestaoArena.css";
 
 const NOME_POSICAO = Object.fromEntries(POSICOES.map((p) => [p.codigo, p.nome]));
@@ -60,6 +62,7 @@ export default function PerfilJogador() {
           <p>
             {jogador.riotId ? `Riot ID: ${jogador.riotId}` : "Riot ID não informado"}
           </p>
+          <Compartilhar titulo={jogador.nome} texto={`Perfil de ${jogador.nome} no ARENA`} />
         </div>
       </div>
 
@@ -71,6 +74,8 @@ export default function PerfilJogador() {
         <div className="gs-numero"><span>K / D / A</span><strong>{r.abates}/{r.mortes}/{r.assistencias}</strong></div>
         <div className="gs-numero"><span>KDA</span><strong>{r.partidas ? kda : "—"}</strong></div>
       </div>
+
+      <CartaoScore tipo="jogadores" id={id} />
 
       <div className="gs-grade-2 gs-secao">
         <section>

@@ -119,3 +119,25 @@ e, se o site não estiver em `http://localhost:5173`, `Arena:FrontendUrl`.
   serve o React compilado (`wwwroot`) no mesmo endereço da API; IP real do
   visitante atrás do proxy; `Dockerfile`, `render.yaml`, `.gitignore`.
   Passo a passo em `docs/DEPLOY.md`.
+
+## Rodada de testes e melhorias (7/12/2026, noite)
+
+- **Testes no navegador no CI** (`testes/navegador.py`): percorre todas as
+  páginas como visitante e administrador, no computador e no celular, com
+  verificação de acessibilidade (axe), e testa busca, ranking, chat e login.
+- **Chat:** mostra "escrevendo…" assim que a mensagem sai e confere a
+  conversa a cada 3 s se o tempo real atrasar.
+- **Score ARENA no perfil do jogador e na página do time**
+  (`CartaoScore.jsx`, `EvolucaoScore.jsx`, `GET /api/rankings/jogadores/{id}`
+  e `/api/rankings/times/{id}`): nota, divisão, posição, radar e gráfico da
+  evolução diária com tabela acessível.
+- **Foto horária do ranking** (`Servicos/FotoRanking.cs`): o histórico do
+  Score e as setas ▲▼ não dependem mais de alguém abrir a página de rankings.
+- **Prévia dos links compartilhados** (`Infraestrutura/PreviaSocial.cs`):
+  WhatsApp, Discord e X mostram o nome do jogador, do time, do campeonato ou
+  do post, com imagem e endereço absolutos.
+- **Botão Compartilhar** em jogadores, times, campeonatos e posts do blog.
+- **Site sempre acordado** (`.github/workflows/manter-acordado.yml`): visita
+  `/api/saude` a cada 10 minutos. Para desligar: Actions → "Manter o site
+  acordado" → Disable workflow.
+- Título da aba da página inicial corrigido ("ARENA — plataforma de e-sports").

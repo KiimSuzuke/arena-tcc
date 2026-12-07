@@ -109,6 +109,9 @@ builder.Services.AddSingleton<AssistenteSuporte>();
 // Limpeza diária de dados temporários vencidos (ver BancoEndpoints.cs).
 builder.Services.AddHostedService<ManutencaoBanco>();
 
+// Foto horária do ranking (histórico do Score e setas ▲▼).
+builder.Services.AddHostedService<FotoRanking>();
+
 builder.Services.AddScoped<
     IPasswordHasher<CriarUsuarioRequest>,
     PasswordHasher<CriarUsuarioRequest>
@@ -293,7 +296,7 @@ app.UsarCabecalhos(comPoliticaDeConteudo: servirSite);
 
 if (servirSite)
 {
-    app.UseDefaultFiles();
+    // Sem UseDefaultFiles: "/" também passa pelo MapFallback (prévia social).
 
     // Arquivos com hash no nome (/assets/...) nunca mudam: cache longo.
     // O resto (index.html, manifest, ícones) é sempre revalidado.
@@ -401,7 +404,11 @@ if (servirSite)
 
         context.Response.ContentType = "text/html; charset=utf-8";
         context.Response.Headers.CacheControl = "no-cache";
-        await context.Response.SendFileAsync(Path.Combine(pastaSite, "index.html"));
+
+        // Título e descrição certos quando o link é compartilhado
+        // (WhatsApp, Discord, X…), que não executam o JavaScript do site.
+        var banco = context.RequestServices.GetRequiredService<NpgsqlDataSource>();
+        await PreviaSocial.Enviar(context, Path.Combine(pastaSite, "index.html"), banco);
     });
 }
 

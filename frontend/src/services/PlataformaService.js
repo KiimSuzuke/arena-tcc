@@ -207,3 +207,7 @@ export const definirDivisaoEquipe = (id, divisao) =>
   requisitar(`/admin/equipes/${id}/divisao`, { metodo: "PUT", corpo: { divisao: divisao || null } });
 export const consultarErros = (signal) => requisitar("/admin/erros", { signal });
 export const limparErros = () => requisitar("/admin/erros/limpar", { metodo: "POST", corpo: {} });
+
+// Score atual, posição e evolução diária (tipo: "jogadores" ou "times").
+export const consultarScoreDe = (tipo, id, signal) =>
+  requisitar(`/rankings/${tipo}/${id}`, { signal });

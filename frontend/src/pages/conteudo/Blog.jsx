@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import TextoFormatado from "../../components/ui/TextoFormatado";
+import Compartilhar from "../../components/ui/Compartilhar";
 import { mensagemErro } from "../../services/api";
 import {
   anunciarPost,
@@ -237,6 +238,8 @@ export function BlogPost() {
       {post.capaUrl && <img className="bl-capa" src={post.capaUrl} alt="" />}
 
       <TextoFormatado texto={post.conteudo} />
+
+      {post.status === "publicado" && <Compartilhar titulo={post.titulo} texto={post.resumo} className="bl-compartilhar" />}
 
       {post.podeEditar && (
         <div className="gs-painel">

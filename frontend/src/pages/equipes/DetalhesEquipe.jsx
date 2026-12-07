@@ -8,6 +8,8 @@ import {
 } from "../../services/CandidaturasService";
 import { useConta } from "../../context/ContaContext";
 import EquipeCompetitivo from "../../components/equipes/EquipeCompetitivo";
+import CartaoScore from "../../components/competitivo/CartaoScore";
+import Compartilhar from "../../components/ui/Compartilhar";
 
 export default function DetalhesEquipe() {
   const { id } = useParams();
@@ -97,8 +99,11 @@ function PaginaEquipe({ id }) {
               <p className="categoria">TIME ARENA</p>
               <h1>{equipe.nome}</h1>
               <p>Capitão: {equipe.capitaoNome}</p>
+              <Compartilhar titulo={`${equipe.nome} [${equipe.sigla}]`} texto={`Conheça o time ${equipe.nome} no ARENA`} />
             </div>
           </div>
+
+          <CartaoScore tipo="times" id={id} />
 
           {usuario?.id === equipe.capitaoId && (
             <p className="equipe-aviso-capitao">

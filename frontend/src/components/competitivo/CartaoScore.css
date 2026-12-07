@@ -1,0 +1,92 @@
+/* Cartão "Score ARENA" (perfil do jogador e página do time). */
+.sa-cartao {
+  padding: 16px 18px;
+  background: #15121f;
+  border: 1px solid #2c2742;
+  border-radius: 12px;
+}
+
+.sa-cartao h2 { margin-top: 0; }
+
+.sa-grade-topo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 260px);
+  gap: 18px;
+  align-items: center;
+}
+
+.sa-nota { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; }
+.sa-nota strong { color: #b9a9ff; font-size: 2.6rem; line-height: 1; }
+.sa-nota span { color: #a9a4c4; font-size: 0.85rem; }
+
+.sa-fatos { display: grid; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; color: #d9d5ea; font-size: 0.85rem; }
+.sa-fatos strong { color: #fff; }
+
+.sa-divisao {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.sa-divisao.div-s { color: #f2c46d; }
+.sa-divisao.div-a { color: #b9a9ff; }
+.sa-divisao.div-b { color: #7fb2ff; }
+.sa-divisao.div-c { color: #6fd3a0; }
+.sa-divisao.div-d { color: #a3a0b5; }
+
+.sa-var { color: #a9a4c4; }
+.sa-var.sobe { color: #6fd3a0; }
+.sa-var.desce { color: #ff8a93; }
+.sa-var.novo { color: #b9a9ff; }
+
+.sa-link { color: #b9a9ff; font-size: 0.82rem; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.sa-legenda { margin: 4px 0 0; color: #a9a4c4; font-size: 0.7rem; text-align: center; }
+.sa-vazio { margin: 0; color: #b5b0cf; font-size: 0.85rem; }
+.sa-vazio a { color: #b9a9ff; text-decoration: underline; }
+
+/* Gráfico da evolução */
+.sa-evolucao { margin: 18px 0 0; }
+.sa-evolucao figcaption { margin-bottom: 8px; color: #d9d5ea; font-size: 0.85rem; }
+.sa-evolucao figcaption .sobe { color: #6fd3a0; }
+.sa-evolucao figcaption .desce { color: #ff8a93; }
+
+.sa-grafico { position: relative; max-width: 760px; }
+.sa-grafico svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+.sa-grade { stroke: #2c2742; stroke-width: 1; }
+.sa-eixo { fill: #a9a4c4; font-size: 10px; }
+.sa-guia { stroke: #5c5480; stroke-width: 1; stroke-dasharray: 3 3; }
+.sa-linha { fill: none; stroke: #b9a9ff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.sa-ponto { fill: #b9a9ff; stroke: #15121f; stroke-width: 2; }
+.sa-alvo { fill: transparent; cursor: crosshair; }
+
+.sa-dica {
+  position: absolute;
+  display: grid;
+  gap: 1px;
+  padding: 6px 9px;
+  color: #f3f4fa;
+  background: #0f0d17;
+  border: 1px solid #3d3561;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 10px));
+  pointer-events: none;
+}
+
+.sa-tabela { margin-top: 8px; font-size: 0.8rem; }
+.sa-tabela summary { color: #b9a9ff; font-weight: 700; cursor: pointer; }
+.sa-tabela table { width: 100%; max-width: 420px; margin-top: 8px; border-collapse: collapse; }
+.sa-tabela th, .sa-tabela td { padding: 4px 8px; border-bottom: 1px solid #2c2742; text-align: left; }
+.sa-tabela .numero { text-align: right; font-variant-numeric: tabular-nums; }
+
+.sa-radar { width: 100%; max-width: 260px; justify-self: center; }
+
+@media (max-width: 640px) {
+  .sa-grade-topo { grid-template-columns: 1fr; }
+  .sa-radar { max-width: 220px; }
+  .sa-nota strong { font-size: 2.2rem; }
+}
