@@ -19,7 +19,7 @@ export default function CartaoCampeonato({ campeonato }) {
         <Link
             to={`/campeonatos/${campeonato.id}`}
             className="botao-secundario link-detalhes"
-            aria-label={`Ver detalhes de ${campeonato.nome}`}
+            aria-label={`Ver detalhes do campeonato ${campeonato.nome}`}
         >
             Ver detalhes
         </Link>

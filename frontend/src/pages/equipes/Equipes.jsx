@@ -153,7 +153,7 @@ export default function Equipes() {
                 <Link
                     to={"/equipes/" + equipe.id}
                     className="botao-secundario time-link-detalhes"
-                    aria-label={"Ver detalhes de " + equipe.nome}
+                    aria-label={"Ver time " + equipe.nome}
                     >
                     Ver time
                 </Link>

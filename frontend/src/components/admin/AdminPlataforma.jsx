@@ -1,8 +1,4 @@
-import {
-  consultarErros,
-  limparErros,
-  consultarBanco,
-  executarManutencao, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import { mensagemErro } from "../../services/api";
 import {
@@ -19,6 +15,10 @@ import {
   testarEmail,
   consultarCoach,
   consultarSeguranca,
+  consultarErros,
+  limparErros,
+  consultarBanco,
+  executarManutencao,
 } from "../../services/PlataformaService";
 
 const STATUS_CONTATO = {

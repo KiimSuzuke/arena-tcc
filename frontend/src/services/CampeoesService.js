@@ -2,53 +2,26 @@ import { requisitar } from "./api";
 
 let catalogoPromise = null;
 
-async function consultarJson(url) {
-  const resposta = await fetch(url);
-
-  if (!resposta.ok) {
-    throw new Error("Não foi possível consultar os campeões.");
-  }
-
-  return resposta.json();
-}
-
+// Campeões { id: { id, nome, imagem } } vindos do catálogo do ARENA (o
+// backend sincroniza com o Riot Data Dragon). O navegador não chama a Riot
+// direto: a política de segurança do site só permite a própria API.
 export function carregarCampeoes() {
   if (!catalogoPromise) {
-    catalogoPromise = (async () => {
-      const versoes = await consultarJson(
-        "https://ddragon.leagueoflegends.com/api/versions.json"
-      );
-
-      const versao = versoes[0];
-
-      if (!versao) {
-        throw new Error("Versão dos campeões indisponível.");
-      }
-
-      const catalogo = await consultarJson(
-        `https://ddragon.leagueoflegends.com/cdn/${versao}/data/pt_BR/champion.json`
-      );
-
-      return Object.fromEntries(
-        Object.values(catalogo.data).map((campeao) => [
-          campeao.id,
-          {
-            id: campeao.id,
-            nome: campeao.name,
-            imagem:
-              `https://ddragon.leagueoflegends.com/cdn/${versao}/img/champion/` +
-              campeao.image.full,
-          },
-        ])
-      );
-    })().catch((erro) => {
-      catalogoPromise = null;
-      throw erro;
-    });
+    catalogoPromise = requisitar("/campeoes")
+      .then((dados) =>
+        Object.fromEntries(
+          (dados?.campeoes ?? []).map((c) => [c.id, { id: c.id, nome: c.nome, imagem: c.imagem }])
+        )
+      )
+      .catch((erro) => {
+        catalogoPromise = null;
+        throw erro;
+      });
   }
 
   return catalogoPromise;
 }
+
 // ---------------------------------------------------------------------------
 // Catálogo do ARENA (backend): campeões, posições e favoritos salvos no banco.
 // ---------------------------------------------------------------------------

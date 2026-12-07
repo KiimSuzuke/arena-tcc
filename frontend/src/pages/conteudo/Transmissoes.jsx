@@ -291,7 +291,7 @@ export default function Transmissoes() {
                 key={destaque.id}
                 src={urlPlayer(destaque)}
                 title={destaque.titulo}
-                allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                allow="autoplay; fullscreen; encrypted-media; picture-in-picture; keyboard-map"
                 allowFullScreen
               />
             ) : (

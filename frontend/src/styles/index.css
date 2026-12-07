@@ -597,3 +597,10 @@ html[data-leitura] p {
 @media (prefers-reduced-motion: reduce) {
   .as-alerta { animation: none; }
 }
+
+/* Links no meio de um texto precisam ser identificáveis sem depender da cor. */
+main :is(p, li, dd, small, figcaption) a:not([class]),
+.lx-aviso a:not([class]) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

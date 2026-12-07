@@ -584,7 +584,7 @@ export default function Perfil() {
               disabled={ocupado}
               onClick={() => arquivoRef.current?.click()}
             >
-              {foto ? <img src={foto} alt="" /> : <span>{iniciais}</span>}
+              {foto ? <img src={foto} alt="" /> : <span aria-hidden="true">{iniciais}</span>}
               <span className="mc-camera"><Icone nome="camera" /></span>
             </button>
 

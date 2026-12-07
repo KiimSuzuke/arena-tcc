@@ -251,6 +251,11 @@ async def fluxo_acessibilidade(pagina):
 
 
 async def fluxo_chat(pagina):
+    rede = []
+    pagina.on("response", lambda r: rede.append(f"{r.request.method} {r.url.replace(BASE, '')} → {r.status}")
+              if "/api/suporte" in r.url else None)
+    pagina.on("requestfailed", lambda r: rede.append(f"FALHOU {r.url.replace(BASE, '')}: {r.failure}")
+              if "/api/suporte" in r.url else None)
     await pagina.locator(".cs-botao").click()
     await pagina.wait_for_selector(".cs-msg.bot", timeout=10000)
     await pagina.locator("#cs-campo").fill("Quais times estão na Divisão S?")
@@ -259,7 +264,9 @@ async def fluxo_chat(pagina):
         await pagina.wait_for_function(
             "document.querySelectorAll('.cs-msg.bot').length >= 2", timeout=20000)
     except Exception:  # noqa: BLE001
-        falhar("fluxos", "chat", "a assistente não respondeu em 20 s")
+        conteudo = await pagina.locator(".cs-painel").inner_text()
+        falhar("fluxos", "chat", "a assistente não respondeu em 20 s. Painel: "
+               + conteudo.replace("\n", " | ")[:600] + " || Rede: " + " ; ".join(rede[-12:]))
     if await pagina.locator(".cs-acoes button").count() == 0:
         falhar("fluxos", "chat", "a resposta veio sem os botões Resolveu/Não resolveu")
     await pagina.get_by_title("Encerrar conversa").click()

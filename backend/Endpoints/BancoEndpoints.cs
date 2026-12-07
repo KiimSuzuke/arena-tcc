@@ -98,7 +98,8 @@ public static class BancoEndpoints
                           WHERE public.arena_normalizar(c.nome) LIKE t.padrao LIMIT 6) c, t
                 ), '[]'::jsonb),
                 'campeoes', COALESCE((
-                    SELECT jsonb_agg(jsonb_build_object('id', c.id, 'nome', c.nome, 'imagem', c.imagem)
+                    SELECT jsonb_agg(jsonb_build_object('id', c.id, 'nome', c.nome,
+                                     'imagem', 'https://ddragon.leagueoflegends.com/cdn/' || c.versao || '/img/champion/' || c.imagem)
                                      ORDER BY public.arena_normalizar(c.nome) NOT LIKE t.termo || '%', c.nome)
                     FROM (SELECT c.* FROM public.lol_campeoes c, t
                           WHERE c.ativo AND public.arena_normalizar(c.nome) LIKE t.padrao LIMIT 6) c, t

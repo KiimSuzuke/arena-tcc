@@ -2,6 +2,7 @@
    Usa a paleta registrada na documentação (fundo #101117, painéis #1a1c26,
    destaque #b8a5ff). Azul e vermelho aparecem apenas para os lados do Draft. */
 
+:root,
 .lol-pagina {
   --lol-fundo: #101117;
   --lol-painel: #1a1c26;
