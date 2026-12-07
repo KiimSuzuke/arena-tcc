@@ -453,7 +453,7 @@ public static class SuporteEndpoints
             {
                 await MudarStatus(banco, canal, conversa.Id, "email", ct);
                 await Gravar(banco, canal, conversa.Id, "sistema",
-                    $"Nosso suporte está offline agora (atendimento {assistente.Horario}). " +
+                    $"Nosso suporte está offline agora. Atendimento: {assistente.Horario}. " +
                     "Digite o seu e-mail para te respondermos assim que possível.", ct);
                 return;
             }
@@ -499,7 +499,7 @@ public static class SuporteEndpoints
         }
 
         await Gravar(banco, canal, conversa.Id, "sistema",
-            $"Nosso suporte está offline agora (atendimento {assistente.Horario}). " +
+            $"Nosso suporte está offline agora. Atendimento: {assistente.Horario}. " +
             $"Sua conversa foi enviada para a equipe e a resposta vai para {conversa.Email}. " +
             "Se voltar aqui, você também verá a resposta neste chat.", ct);
 
