@@ -151,6 +151,24 @@ checar "login do jogador" '[[ $(post /login "{\"email\":\"jogador.ci@arena.test\
 checar "jogador sem time não escolhe no Draft" '[[ $(post /drafts/$CONCLUIDO/acoes "{\"ordem\":1,\"campeaoId\":\"Ahri\"}") == 403 ]]'
 checar "estado do Draft informa lados do capitão" '[[ $(get /drafts/$CONCLUIDO | jq ".ladosCapitao | length") -eq 0 ]]'
 
+echo "13. Draft rápido (salas)"
+checar "criar sala Fearless MD2" '[[ $(post /salas "{\"nomeA\":\"Azuis\",\"nomeB\":\"Rubros\",\"modo\":\"fearless\",\"jogos\":2,\"segundos\":30,\"desativados\":[\"Zed\"]}") == 201 ]]'
+SALA=$(jq -r ".id" /tmp/resposta); CA=$(jq -r ".codigoA" /tmp/resposta); CB=$(jq -r ".codigoB" /tmp/resposta)
+checar "espectador não escolhe" '[[ $(post /salas/$SALA/pronto "{}") == 403 ]]'
+checar "time 1 pronto" '[[ $(post /salas/$SALA/pronto "{\"codigo\":\"$CA\"}") == 200 ]]'
+checar "time 2 pronto inicia o Draft" '[[ $(post /salas/$SALA/pronto "{\"codigo\":\"$CB\"}") == 200 && $(jq -r ".estado.status" /tmp/resposta) == "em_andamento" ]]'
+checar "campeão desativado recusado" '[[ $(post /salas/$SALA/confirmar "{\"codigo\":\"$CA\",\"campeaoId\":\"Zed\"}") == 409 ]]'
+checar "time fora da vez recusado" '[[ $(post /salas/$SALA/confirmar "{\"codigo\":\"$CB\",\"campeaoId\":\"Ahri\"}") == 409 ]]'
+LIVRES=($(echo "$CAMPEOES" | jq -r '[.campeoes[].id | select(. != "Zed")][0:20][]'))
+SEQ_TIMES=(A B A B A B A B B A A B B A B A B A A B)
+for i in $(seq 0 19); do
+  T=${SEQ_TIMES[$i]}; COD=$CA; [[ $T == B ]] && COD=$CB
+  post /salas/$SALA/confirmar "{\"codigo\":\"$COD\",\"campeaoId\":\"${LIVRES[$i]}\"}" > /dev/null
+done
+checar "jogo 1 concluído com 20 ações" '[[ $(get /salas/$SALA | jq ".estado.jogos[0].acoes | length") -eq 20 && $(get /salas/$SALA | jq -r ".estado.status") == "jogo_concluido" ]]'
+checar "próximo jogo trocando lados" '[[ $(post /salas/$SALA/proximo "{\"codigo\":\"$CB\",\"trocarLados\":true}") == 200 && $(jq -r ".estado.jogos[1].azul" /tmp/resposta) == "B" ]]'
+checar "Fearless bloqueia os picks do jogo 1" '[[ $(get /salas/$SALA | jq "[.bloqueadosSerie[]] | length") -eq 10 ]]'
+
 rm -f "$COOKIES"
 echo
 if [[ $FALHAS -eq 0 ]]; then echo "Todos os testes passaram."; else echo "$FALHAS teste(s) falharam."; exit 1; fi

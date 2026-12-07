@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using Arena.Api.Models;
 using Npgsql;
 using Microsoft.AspNetCore.Identity;
@@ -155,6 +156,21 @@ builder.Services.AddRateLimiter(options =>
 });
 
 builder.Services.AdicionarLimiteContato();
+
+// Criação de salas de Draft rápido (sem conta): limite por IP.
+builder.Services.Configure<RateLimiterOptions>(options =>
+{
+    options.AddPolicy("salas", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "local",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
 
 // Publicado atrás de um proxy (Render, Azure...): usa o IP real do visitante
 // no limite de tentativas de login e reconhece o HTTPS do proxy.
@@ -1295,6 +1311,7 @@ app.MapearAcademia();
 app.MapearAnalise();
 app.MapearCoach();
 app.MapearPlayoffs();
+app.MapearSalasDraft();
 app.MapearLolDados();
 
 if (servirSite)

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { useConta } from "../context/ContaContext";
 import TextoFormatado from "../components/TextoFormatado";
 import { PainelBuild } from "../components/CoachBuild";
@@ -453,7 +453,12 @@ function Agendamento({ dados, campeaoId, plataforma }) {
 }
 
 export default function Coach() {
-  const { campeaoId: rotaCampeao } = useParams();
+  // /coach/katarina ou /coach/katarina-vs-zed-mid (link direto do confronto).
+  const { campeaoId: parametro } = useParams();
+  const navigate = useNavigate();
+  const confrontoRota = /^([a-z0-9]+)-vs-([a-z0-9]+)(?:-[a-z]+)?$/i.exec(parametro ?? "");
+  const rotaCampeao = confrontoRota ? confrontoRota[1] : parametro;
+  const inimigoRota = confrontoRota ? confrontoRota[2].toLowerCase() : null;
   const [lista, setLista] = useState(null);
   const [dados, setDados] = useState(null);
   const [detalhes, setDetalhes] = useState(null);
@@ -550,7 +555,7 @@ export default function Coach() {
     const termo = busca.trim().toLowerCase();
 
     const filtrados = catalogo.filter((c) => {
-      if (c.id === campeaoId) return false;
+      if (c.id.toLowerCase() === campeaoId?.toLowerCase()) return false;
       if (termo && !c.nome.toLowerCase().includes(termo)) return false;
       if (soRota && !c.posicoes.includes(rota)) return false;
       if (soGuia && !guiasPorInimigo.has(c.id)) return false;
@@ -580,11 +585,29 @@ export default function Coach() {
     });
   }
 
-  function travar() {
-    if (!selecionado) return;
+  // Confronto vindo do link: trava o inimigo assim que o catálogo chegar.
+  if (inimigoRota && catalogo.length > 0 && travado?.id.toLowerCase() !== inimigoRota) {
+    const alvo = catalogo.find((c) => c.id.toLowerCase() === inimigoRota);
+    if (alvo) {
+      setSelecionado(alvo);
+      setTravado(alvo);
+      setInimigo({ detalhes: null, guia: null, carregando: true, erro: "" });
+    }
+  }
+
+  function travarCampeao(alvo) {
+    if (!alvo) return;
+    setSelecionado(alvo);
     setInimigo({ detalhes: null, guia: null, carregando: true, erro: "" });
-    setTravado(selecionado);
+    setTravado(alvo);
+    const meu = (dados?.campeao.id ?? campeaoId ?? "").toLowerCase();
+    const lane = (dados?.campeao.rota ?? "mid").toLowerCase();
+    navigate(`/coach/${meu}-vs-${alvo.id.toLowerCase()}-${lane}`, { replace: Boolean(inimigoRota) });
     requestAnimationFrame(() => guiaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
+  function travar() {
+    travarCampeao(selecionado);
   }
 
   if (erro && !dados) {
@@ -728,11 +751,7 @@ export default function Coach() {
                     className="ch-inimigo"
                     aria-pressed={selecionado?.id === c.id}
                     onClick={() => setSelecionado(c)}
-                    onDoubleClick={() => {
-                      setSelecionado(c);
-                      setInimigo({ detalhes: null, guia: null, carregando: true, erro: "" });
-                      setTravado(c);
-                    }}
+                    onDoubleClick={() => travarCampeao(c)}
                   >
                     <img src={c.imagem} alt="" width="64" height="64" loading="lazy" />
                     <span>{c.nome}</span>

@@ -37,6 +37,7 @@ import Transmissoes from "./pages/Transmissoes";
 import Academia, { CursoAcademia } from "./pages/Academia";
 import Analise from "./pages/Analise";
 import VerificarEmail from "./pages/VerificarEmail";
+import DraftRapido, { SalaDraft } from "./pages/DraftRapido";
 import { AvisoVerificacao } from "./components/LoginExterno";
 
 import Cabecalho from "./components/Cabecalho";
@@ -84,6 +85,8 @@ export default function App() {
           <Route path="/analise" element={<Analise />} />
           <Route path="/analise/:id" element={<Analise />} />
           <Route path="/verificar-email" element={<VerificarEmail />} />
+          <Route path="/draft" element={<DraftRapido />} />
+          <Route path="/draft/:id" element={<SalaDraft />} />
 
           <Route path="/servicos" element={<Servicos />} />
 

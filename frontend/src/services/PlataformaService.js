@@ -172,3 +172,12 @@ export const salvarBuildCoach = (campeaoId, dados) =>
 
 export const salvarSkinCoach = (campeaoId, num) =>
   requisitar(`/coach/admin/campeoes/${encodeURIComponent(campeaoId)}/skin`, { metodo: "POST", corpo: { num } });
+
+// ---------------------------------------------------------------------------
+// Draft rápido (salas com link por time)
+// ---------------------------------------------------------------------------
+export const criarSala = (dados) => requisitar("/salas", { metodo: "POST", corpo: dados });
+export const consultarSala = (id, codigo, signal) =>
+  requisitar(`/salas/${id}${codigo ? `?t=${encodeURIComponent(codigo)}` : ""}`, { signal });
+export const acaoSala = (id, acao, corpo) =>
+  requisitar(`/salas/${id}/${acao}`, { metodo: "POST", corpo });

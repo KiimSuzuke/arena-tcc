@@ -7,6 +7,7 @@ export const linksArena = [
   { texto: "Blog", destino: "/blog" },
   { texto: "Serviços", destino: "/servicos" },
   { texto: "Torneios", destino: "/torneios" },
+  { texto: "Draft", destino: "/draft" },
   { texto: "Ao Vivo", destino: "/transmissoes" },
   { texto: "Coach", destino: "/coach" },
   { texto: "Academia", destino: "/academia" },
