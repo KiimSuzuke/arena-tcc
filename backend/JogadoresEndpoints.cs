@@ -149,12 +149,34 @@ public static class JogadoresEndpoints
                         SELECT jsonb_build_object(
                             'id', u.id, 'nome', u.nome,
                             'partidas', COUNT(*),
+                            'vitorias', COUNT(*) FILTER (WHERE p.status = 'finalizada' AND p.vencedora_id = d.equipe_id),
+                            'decididas', COUNT(*) FILTER (WHERE p.status = 'finalizada'),
                             'abates', SUM(d.abates), 'mortes', SUM(d.mortes),
                             'assistencias', SUM(d.assistencias),
-                            'kda', ROUND((SUM(d.abates) + SUM(d.assistencias))::numeric / GREATEST(SUM(d.mortes), 1), 2)
+                            'kda', ROUND((SUM(d.abates) + SUM(d.assistencias))::numeric / GREATEST(SUM(d.mortes), 1), 2),
+                            'lane', (
+                                SELECT d3.lane FROM public.arena_desempenhos d3
+                                WHERE d3.usuario_id = u.id
+                                GROUP BY d3.lane ORDER BY COUNT(*) DESC, d3.lane LIMIT 1),
+                            'equipe', (
+                                SELECT jsonb_build_object('id', e.id, 'sigla', e.sigla, 'nome', e.nome)
+                                FROM public.equipe_integrantes i
+                                JOIN public.equipes e ON e.id = i.equipe_id
+                                WHERE i.usuario_id = u.id
+                                ORDER BY i.entrou_em LIMIT 1),
+                            'principal', (
+                                SELECT jsonb_build_object(
+                                    'id', lc.id, 'nome', lc.nome,
+                                    'imagem', 'https://ddragon.leagueoflegends.com/cdn/' || lc.versao || '/img/champion/' || lc.imagem)
+                                FROM public.arena_desempenhos d2
+                                JOIN public.lol_campeoes lc ON lc.id = d2.campeao_id
+                                WHERE d2.usuario_id = u.id
+                                GROUP BY lc.id
+                                ORDER BY COUNT(*) DESC, lc.nome LIMIT 1)
                         ) AS item
                         FROM public.arena_desempenhos d
                         JOIN public.usuarios u ON u.id = d.usuario_id AND u.desativado = FALSE
+                        JOIN public.campeonato_partidas p ON p.id = d.partida_id
                         GROUP BY u.id
                         ORDER BY (SUM(d.abates) + SUM(d.assistencias))::numeric / GREATEST(SUM(d.mortes), 1) DESC
                         LIMIT 20

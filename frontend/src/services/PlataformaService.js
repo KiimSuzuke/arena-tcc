@@ -181,3 +181,5 @@ export const consultarSala = (id, codigo, signal) =>
   requisitar(`/salas/${id}${codigo ? `?t=${encodeURIComponent(codigo)}` : ""}`, { signal });
 export const acaoSala = (id, acao, corpo) =>
   requisitar(`/salas/${id}/${acao}`, { metodo: "POST", corpo });
+export const fixarTransmissao = (id, fixada) =>
+  requisitar(`/transmissoes/${id}/fixar`, { metodo: "POST", corpo: { fixada } });

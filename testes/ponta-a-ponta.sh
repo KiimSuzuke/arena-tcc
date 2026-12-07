@@ -102,7 +102,8 @@ checar "jogador vê o pedido confirmado" '[[ $(get /coach/agendamentos/meus | jq
 echo "9. Transmissões e análise"
 checar "cadastrar transmissão pelo link" '[[ $(post /transmissoes "{\"titulo\":\"Live CI\",\"plataforma\":\"twitch\",\"canal\":\"https://www.twitch.tv/arena_ci\"}") == 201 ]]'
 LIVE=$(jq ".id" /tmp/resposta)
-checar "marcar ao vivo" '[[ $(post /transmissoes/$LIVE/status "{\"status\":\"ao_vivo\"}") == 200 && $(get /transmissoes | jq -r ".aoVivo[0].canal") == "arena_ci" ]]'
+checar "fixar transmissão" '[[ $(post /transmissoes/$LIVE/fixar "{\"fixada\":true}") == 200 && $(get /transmissoes | jq -r ".fixada.canal") == "arena_ci" ]]'
+checar "canal do YouTube por @handle" '[[ $(post /transmissoes "{\"titulo\":\"Canal YT\",\"plataforma\":\"youtube\",\"canal\":\"https://www.youtube.com/@riotgames\"}") == 201 ]]'
 checar "link inválido recusado" '[[ $(post /transmissoes "{\"titulo\":\"Ruim\",\"plataforma\":\"youtube\",\"canal\":\"https://exemplo.com/x\"}") == 400 ]]'
 checar "meta dos Drafts" '[[ $(get /analise | jq ".drafts.jogos") -ge 4 ]]'
 checar "análise do jogador" '[[ $(get /analise/jogadores/$JOGADOR | jq ".resumo.partidas") -ge 1 ]]'

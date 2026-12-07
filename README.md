@@ -1,8 +1,9 @@
 # ARENA — plataforma de e-sports
 
-TCC de Ciência da Computação. Plataforma para organizar jogadores, equipes e
-campeonatos de League of Legends, com Draft 5v5 (Champion Select), séries
-MD1/MD3/MD5, estatísticas, rankings e biblioteca de campeões do Riot Data Dragon.
+Plataforma de e-sports de League of Legends: jogadores, equipes, campeonatos
+com mata-mata, Draft 5v5 (de campeonato e Draft rápido com links por time,
+Fearless/Ironman), estatísticas, rankings, Coach, transmissões ao vivo,
+Academia, blog e biblioteca de campeões do Riot Data Dragon.
 
 | Camada | Tecnologia |
 | --- | --- |

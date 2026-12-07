@@ -98,6 +98,10 @@ builder.Services.AddSingleton<SincronizadorCampeoes>();
 // Envio de e-mails (Brevo/Resend por HTTPS ou SMTP). Ver EnviadorEmail.cs.
 builder.Services.AddSingleton<EnviadorEmail>();
 
+// Verificação automática das lives (Twitch/YouTube) a cada 2 minutos.
+builder.Services.AddSingleton<VerificadorLives>();
+builder.Services.AddHostedService(servicos => servicos.GetRequiredService<VerificadorLives>());
+
 builder.Services.AddScoped<
     IPasswordHasher<CriarUsuarioRequest>,
     PasswordHasher<CriarUsuarioRequest>

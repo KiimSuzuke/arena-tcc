@@ -44,3 +44,10 @@ a:active {
   display: grid;
   grid-template-rows: auto 1fr;
 }
+
+/* Escala geral um pouco menor em telas de computador (celular fica igual). */
+@media (min-width: 900px) {
+  html {
+    zoom: 0.9;
+  }
+}

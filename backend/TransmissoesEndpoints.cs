@@ -14,6 +14,8 @@ public static partial class TransmissoesEndpoints
 
     public sealed record StatusRequest(string? Status);
 
+    public sealed record FixarRequest(bool Fixada);
+
     [GeneratedRegex(@"^[A-Za-z0-9_]{3,25}$")]
     private static partial Regex CanalTwitch();
 
@@ -29,6 +31,7 @@ public static partial class TransmissoesEndpoints
         grupo.MapPost("/{id:int}", Atualizar).RequireAuthorization();
         grupo.MapPost("/{id:int}/status", MudarStatus).RequireAuthorization();
         grupo.MapPost("/{id:int}/remover", Remover).RequireAuthorization();
+        grupo.MapPost("/{id:int}/fixar", Fixar).RequireAuthorization();
     }
 
     // Aceita o nome do canal, o id do vídeo ou o link completo.
@@ -63,6 +66,32 @@ public static partial class TransmissoesEndpoints
         return VideoYoutube().IsMatch(texto) ? texto : null;
     }
 
+    [GeneratedRegex(@"^@[A-Za-z0-9._-]{3,30}$")]
+    private static partial Regex HandleYoutube();
+
+    [GeneratedRegex(@"^UC[A-Za-z0-9_-]{22}$")]
+    private static partial Regex CanalYoutube();
+
+    // Twitch: canal. YouTube: @canal ou UC... (monitorados) ou um vídeo.
+    public static string? NormalizarCanalLive(string plataforma, string? entrada)
+    {
+        if (plataforma == "twitch") return NormalizarCanal("twitch", entrada);
+
+        var texto = entrada?.Trim() ?? "";
+
+        if (Uri.TryCreate(texto, UriKind.Absolute, out var uri) && uri.Host.Replace("www.", "").Replace("m.", "") == "youtube.com")
+        {
+            var partes = uri.AbsolutePath.Trim('/').Split('/');
+            if (partes[0].StartsWith('@')) texto = partes[0];
+            else if (partes[0] == "channel" && partes.Length > 1) texto = partes[1];
+        }
+
+        if (HandleYoutube().IsMatch(texto) || CanalYoutube().IsMatch(texto)) return texto;
+        if (!texto.StartsWith('@') && HandleYoutube().IsMatch("@" + texto) && texto.Length != 11) return "@" + texto;
+
+        return NormalizarCanal("youtube", entrada);
+    }
+
     private static async Task<bool> PodeGerenciar(
         NpgsqlDataSource banco, int usuarioId, int? campeonatoId, CancellationToken ct)
     {
@@ -89,6 +118,11 @@ public static partial class TransmissoesEndpoints
                     'status', t.status,
                     'inicioPrevisto', t.inicio_previsto,
                     'destaqueCoach', t.destaque_coach,
+                    'fixada', t.fixada,
+                    'videoLive', t.video_live,
+                    'tituloLive', t.titulo_live,
+                    'aoVivoDesde', t.ao_vivo_desde,
+                    'verificadoEm', t.verificado_em,
                     'campeonato', CASE WHEN c.id IS NULL THEN NULL
                         ELSE jsonb_build_object('id', c.id, 'nome', c.nome) END,
                     'partida', CASE WHEN p.id IS NULL THEN NULL
@@ -98,7 +132,7 @@ public static partial class TransmissoesEndpoints
                     'podeGerenciar', $2 OR EXISTS (
                         SELECT 1 FROM public.campeonato_organizadores o
                         WHERE o.campeonato_id = t.campeonato_id AND o.usuario_id = $1)
-                ) AS dados, t.status, t.inicio_previsto, t.atualizado_em
+                ) AS dados, t.status, t.inicio_previsto, t.atualizado_em, t.fixada
                 FROM public.transmissoes t
                 LEFT JOIN public.campeonatos c ON c.id = t.campeonato_id
                 LEFT JOIN public.campeonato_partidas p ON p.id = t.partida_id
@@ -107,8 +141,9 @@ public static partial class TransmissoesEndpoints
             )
             SELECT jsonb_build_object(
                 'podeCriar', $2 OR EXISTS (SELECT 1 FROM public.campeonato_organizadores WHERE usuario_id = $1),
-                'aoVivo', COALESCE((SELECT jsonb_agg(dados ORDER BY atualizado_em DESC) FROM t WHERE status = 'ao_vivo'), '[]'::jsonb),
-                'agendadas', COALESCE((SELECT jsonb_agg(dados ORDER BY inicio_previsto NULLS LAST) FROM t WHERE status = 'agendada'), '[]'::jsonb),
+                'aoVivo', COALESCE((SELECT jsonb_agg(dados ORDER BY fixada DESC, atualizado_em DESC) FROM t WHERE status = 'ao_vivo'), '[]'::jsonb),
+                'fixada', (SELECT dados FROM t WHERE fixada ORDER BY atualizado_em DESC LIMIT 1),
+                'agendadas', COALESCE((SELECT jsonb_agg(dados ORDER BY fixada DESC, inicio_previsto NULLS LAST) FROM t WHERE status = 'agendada'), '[]'::jsonb),
                 'encerradas', COALESCE((
                     SELECT jsonb_agg(dados ORDER BY COALESCE(inicio_previsto, atualizado_em) DESC)
                     FROM (SELECT * FROM t WHERE status = 'encerrada'
@@ -136,7 +171,7 @@ public static partial class TransmissoesEndpoints
         var titulo = dados.Titulo?.Trim() ?? "";
         var descricao = dados.Descricao?.Trim() ?? "";
         var plataforma = dados.Plataforma == "youtube" ? "youtube" : "twitch";
-        var canal = NormalizarCanal(plataforma, dados.Canal);
+        var canal = NormalizarCanalLive(plataforma, dados.Canal);
 
         if (titulo.Length is < 3 or > 120) erros["titulo"] = new[] { "O título deve ter entre 3 e 120 caracteres." };
         if (descricao.Length > 500) erros["descricao"] = new[] { "A descrição deve ter até 500 caracteres." };
@@ -146,7 +181,7 @@ public static partial class TransmissoesEndpoints
             {
                 plataforma == "twitch"
                     ? "Informe o canal da Twitch (ex.: twitch.tv/seucanal)."
-                    : "Informe o link do vídeo ou da live do YouTube."
+                    : "Informe o canal do YouTube (ex.: youtube.com/@seucanal) ou o link de um vídeo."
             };
         }
 
@@ -205,6 +240,8 @@ public static partial class TransmissoesEndpoints
         var id = (int)(await comando.ExecuteScalarAsync(ct))!;
 
         if (destaque) await DesmarcarOutrosDestaques(banco, id, ct);
+
+        await Verificar(context, id);
 
         return Results.Json(new { id, mensagem = "Transmissão cadastrada." }, statusCode: StatusCodes.Status201Created);
     }
@@ -267,6 +304,8 @@ public static partial class TransmissoesEndpoints
         }
 
         if (destaque) await DesmarcarOutrosDestaques(banco, id, ct);
+
+        await Verificar(context, id);
 
         return Results.Ok(new { mensagem = "Transmissão atualizada." });
     }
@@ -332,6 +371,45 @@ public static partial class TransmissoesEndpoints
                 _ => "Transmissão reagendada."
             }
         });
+    }
+
+    private static async Task<IResult> Fixar(
+        int id,
+        FixarRequest dados,
+        HttpContext context,
+        NpgsqlDataSource banco,
+        CancellationToken ct)
+    {
+        var campeonato = await CampeonatoDa(banco, id, ct);
+        if (campeonato is null) return ArenaHttp.Erro("Transmissão não encontrada.", 404);
+
+        if (!await PodeGerenciar(banco, ArenaHttp.UsuarioId(context), campeonato == 0 ? null : campeonato, ct))
+            return ArenaHttp.Erro("Você não pode alterar esta transmissão.", 403);
+
+        // Só uma transmissão fixada por vez.
+        await using var comando = ArenaHttp.Comando(
+            banco,
+            "UPDATE public.transmissoes SET fixada = CASE WHEN id = $1 THEN $2 ELSE FALSE END WHERE id = $1 OR fixada",
+            id, dados.Fixada);
+        await comando.ExecuteNonQueryAsync(ct);
+
+        return Results.Ok(new { mensagem = dados.Fixada ? "Transmissão fixada no topo." : "Transmissão desafixada." });
+    }
+
+    private static async Task Verificar(HttpContext context, int id)
+    {
+        var verificador = context.RequestServices.GetRequiredService<VerificadorLives>();
+        using var limite = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+        limite.CancelAfter(TimeSpan.FromSeconds(10));
+
+        try
+        {
+            await verificador.VerificarTodas(limite.Token, id);
+        }
+        catch (OperationCanceledException)
+        {
+            // A verificação automática tenta de novo em até 2 minutos.
+        }
     }
 
     private static async Task<IResult> Remover(

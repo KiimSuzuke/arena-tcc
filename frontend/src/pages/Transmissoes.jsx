@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { mensagemErro } from "../services/api";
 import {
+  fixarTransmissao,
   formatarData,
   listarTransmissoes,
-  mudarStatusTransmissao,
   removerTransmissao,
   salvarTransmissao,
 } from "../services/PlataformaService";
@@ -13,16 +13,27 @@ import "../PlataformaArena.css";
 
 function urlPlayer(t) {
   if (t.plataforma === "youtube") {
-    return `https://www.youtube-nocookie.com/embed/${t.canal}?rel=0`;
+    if (t.videoLive) return `https://www.youtube-nocookie.com/embed/${t.videoLive}?rel=0&autoplay=1&mute=1`;
+    if (t.canal.startsWith("UC")) return `https://www.youtube-nocookie.com/embed/live_stream?channel=${t.canal}`;
+    if (!t.canal.startsWith("@")) return `https://www.youtube-nocookie.com/embed/${t.canal}?rel=0`;
+    return null;
   }
   // A Twitch exige o domínio que incorpora o player no parâmetro "parent".
   return `https://player.twitch.tv/?channel=${t.canal}&parent=${window.location.hostname}&muted=true`;
 }
 
 function urlExterna(t) {
-  return t.plataforma === "youtube"
-    ? `https://www.youtube.com/watch?v=${t.canal}`
-    : `https://www.twitch.tv/${t.canal}`;
+  if (t.plataforma === "twitch") return `https://www.twitch.tv/${t.canal}`;
+  if (t.canal.startsWith("@")) return `https://www.youtube.com/${t.canal}`;
+  if (t.canal.startsWith("UC")) return `https://www.youtube.com/channel/${t.canal}`;
+  return `https://www.youtube.com/watch?v=${t.canal}`;
+}
+
+function haQuanto(valor) {
+  if (!valor) return "";
+  const minutos = Math.max(0, Math.round((Date.now() - new Date(valor).getTime()) / 60000));
+  if (minutos < 60) return `há ${minutos} min`;
+  return `há ${Math.floor(minutos / 60)} h ${minutos % 60} min`;
 }
 
 function paraCampoData(valor) {
@@ -77,8 +88,8 @@ function Formulario({ dados, inicial, aoSalvar, aoCancelar }) {
         </select>
       </div>
       <div className="gs-campo">
-        <label htmlFor="tr-canal">{campos.plataforma === "twitch" ? "Canal ou link da Twitch" : "Link do vídeo ou da live"}</label>
-        <input id="tr-canal" required value={campos.canal} placeholder={campos.plataforma === "twitch" ? "twitch.tv/seucanal" : "https://youtube.com/live/..."} onChange={(e) => setCampos({ ...campos, canal: e.target.value })} />
+        <label htmlFor="tr-canal">{campos.plataforma === "twitch" ? "Canal ou link da Twitch" : "Canal do YouTube (@canal) ou link de um vídeo"}</label>
+        <input id="tr-canal" required value={campos.canal} placeholder={campos.plataforma === "twitch" ? "twitch.tv/seucanal" : "youtube.com/@seucanal"} onChange={(e) => setCampos({ ...campos, canal: e.target.value })} />
       </div>
       <div className="gs-campo">
         <label htmlFor="tr-campeonato">Campeonato (opcional)</label>
@@ -110,10 +121,10 @@ function Formulario({ dados, inicial, aoSalvar, aoCancelar }) {
   );
 }
 
-function Cartao({ t, aoAlterar, aoEditar }) {
-  async function status(novo) {
+function Cartao({ t, aoAlterar, aoEditar, aoAssistir }) {
+  async function fixar() {
     try {
-      const resposta = await mudarStatusTransmissao(t.id, novo);
+      const resposta = await fixarTransmissao(t.id, !t.fixada);
       aoAlterar(resposta.mensagem);
     } catch (error) {
       aoAlterar(mensagemErro(error), true);
@@ -121,14 +132,17 @@ function Cartao({ t, aoAlterar, aoEditar }) {
   }
 
   return (
-    <article className="tr-cartao">
+    <article className="tr-cartao" data-fixada={t.fixada}>
       <div className="tr-cartao-corpo">
         <p className="bl-meta">
           {t.status === "ao_vivo" && <span className="ch-ao-vivo">AO VIVO</span>}
+          {t.fixada && <span className="bl-fixado">Fixada</span>}
           <span className="bl-categoria">{t.plataforma === "twitch" ? "Twitch" : "YouTube"}</span>
-          {t.inicioPrevisto && <time dateTime={t.inicioPrevisto}>{formatarData(t.inicioPrevisto, true)}</time>}
+          {t.status === "ao_vivo" && t.aoVivoDesde && <span>{haQuanto(t.aoVivoDesde)}</span>}
+          {t.status !== "ao_vivo" && t.inicioPrevisto && <time dateTime={t.inicioPrevisto}>{formatarData(t.inicioPrevisto, true)}</time>}
         </p>
         <h3>{t.titulo}</h3>
+        {t.status === "ao_vivo" && t.tituloLive && <p className="tr-titulo-live">{t.tituloLive}</p>}
         {t.partida && (
           <p className="tr-partida">
             {t.partida.equipeA} x {t.partida.equipeB} · rodada {t.partida.rodada}
@@ -140,15 +154,16 @@ function Cartao({ t, aoAlterar, aoEditar }) {
           </p>
         )}
         {t.descricao && <p>{t.descricao}</p>}
-        <div className="gs-acoes">
+        <div className="tr-acoes">
+          {urlPlayer(t) && (
+            <button type="button" className="botao-secundario" onClick={() => aoAssistir(t)}>Assistir aqui</button>
+          )}
           <a href={urlExterna(t)} target="_blank" rel="noopener noreferrer" className="botao-secundario">
-            Abrir na {t.plataforma === "twitch" ? "Twitch" : "YouTube"} ↗
+            {t.plataforma === "twitch" ? "Twitch" : "YouTube"} ↗
           </a>
           {t.podeGerenciar && (
             <>
-              {t.status !== "ao_vivo" && <button type="button" className="botao-primario" onClick={() => status("ao_vivo")}>Marcar ao vivo</button>}
-              {t.status === "ao_vivo" && <button type="button" className="botao-secundario" onClick={() => status("encerrada")}>Encerrar</button>}
-              {t.status === "encerrada" && <button type="button" className="botao-secundario" onClick={() => status("agendada")}>Reagendar</button>}
+              <button type="button" className="botao-secundario" onClick={fixar}>{t.fixada ? "Desafixar" : "Fixar"}</button>
               <button type="button" className="botao-secundario" onClick={() => aoEditar(t)}>Editar</button>
               <button
                 type="button"
@@ -175,6 +190,20 @@ export default function Transmissoes() {
   const [mensagem, setMensagem] = useState("");
   const [palco, setPalco] = useState(null);
   const [formulario, setFormulario] = useState(null);
+  const formularioRef = useRef(null);
+  const palcoRef = useRef(null);
+
+  function editar(dadosForm) {
+    setFormulario(dadosForm);
+    requestAnimationFrame(() => formularioRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
+  function assistir(t) {
+    setPalco(t);
+    requestAnimationFrame(() => palcoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
+  const paraEdicao = (x) => ({ ...x, campeonatoId: x.campeonato?.id ?? "", inicioPrevisto: paraCampoData(x.inicioPrevisto) });
 
   const carregar = useCallback(async (signal) => {
     try {
@@ -211,14 +240,21 @@ export default function Transmissoes() {
     carregar();
   }
 
-  const destaque = palco ?? dados?.aoVivo[0] ?? null;
+  const destaque =
+    palco ??
+    (dados?.fixada && (dados.fixada.status === "ao_vivo" || dados.aoVivo.length === 0) ? dados.fixada : null) ??
+    dados?.aoVivo[0] ??
+    null;
 
   return (
     <main className="conteudo tr-pagina">
       <div className="titulo-pagina">
         <p className="categoria">AO VIVO</p>
         <h1>Transmissões</h1>
-        <p>Partidas dos campeonatos, lives do coach e a cobertura do ARENA.</p>
+        <p>
+          Partidas dos campeonatos, lives do coach e a cobertura do ARENA. O site verifica sozinho, a cada
+          2 minutos, quais canais estão ao vivo.
+        </p>
       </div>
 
       {mensagem && <p className="gs-mensagem" role="status">{mensagem}</p>}
@@ -226,15 +262,15 @@ export default function Transmissoes() {
       {!dados && !erro && <p role="status">Carregando transmissões...</p>}
 
       {dados?.podeCriar && !formulario && (
-        <button type="button" className="botao-primario" onClick={() => setFormulario(vazio)}>
+        <button type="button" className="botao-primario" onClick={() => editar(vazio)}>
           Cadastrar transmissão
         </button>
       )}
 
       {dados && formulario && (
-        <section className="gs-painel">
-          <h2>{formulario.id ? "Editar transmissão" : "Nova transmissão"}</h2>
-          <p>Cole o link do canal da Twitch ou do vídeo do YouTube. Marque “ao vivo” quando começar.</p>
+        <section className="gs-painel tr-formulario" ref={formularioRef}>
+          <h2>{formulario.id ? `Editando: ${formulario.titulo}` : "Nova transmissão"}</h2>
+          <p>Cole o canal da Twitch ou do YouTube. Não precisa marcar “ao vivo”: o ARENA detecta sozinho.</p>
           <Formulario
             dados={dados}
             inicial={formulario}
@@ -248,19 +284,26 @@ export default function Transmissoes() {
       )}
 
       {destaque && (
-        <section className="tr-palco" aria-label="Transmissão em destaque">
+        <section className="tr-palco" aria-label="Transmissão em destaque" ref={palcoRef}>
           <div className="tr-player">
-            <iframe
-              key={destaque.id}
-              src={urlPlayer(destaque)}
-              title={destaque.titulo}
-              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-              allowFullScreen
-            />
+            {urlPlayer(destaque) ? (
+              <iframe
+                key={destaque.id}
+                src={urlPlayer(destaque)}
+                title={destaque.titulo}
+                allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                allowFullScreen
+              />
+            ) : (
+              <a className="tr-offline" href={urlExterna(destaque)} target="_blank" rel="noopener noreferrer">
+                Canal offline no momento. Abrir no YouTube ↗
+              </a>
+            )}
           </div>
           <div className="tr-palco-info">
-            {destaque.status === "ao_vivo" && <span className="ch-ao-vivo">AO VIVO</span>}
+            {destaque.status === "ao_vivo" ? <span className="ch-ao-vivo">AO VIVO</span> : <span className="bl-fixado">Offline</span>}
             <h2>{destaque.titulo}</h2>
+            {destaque.status === "ao_vivo" && destaque.tituloLive && <p className="tr-titulo-live">{destaque.tituloLive}</p>}
             {destaque.descricao && <p>{destaque.descricao}</p>}
           </div>
         </section>
@@ -275,12 +318,7 @@ export default function Transmissoes() {
             ) : (
               <div className="tr-grade">
                 {dados.aoVivo.map((t) => (
-                  <div key={t.id} className="tr-item">
-                    <button type="button" className="lol-chip" aria-pressed={destaque?.id === t.id} onClick={() => setPalco(t)}>
-                      Assistir aqui
-                    </button>
-                    <Cartao t={t} aoAlterar={aoAlterar} aoEditar={(x) => setFormulario({ ...x, campeonatoId: x.campeonato?.id ?? "", inicioPrevisto: paraCampoData(x.inicioPrevisto) })} />
-                  </div>
+                  <Cartao key={t.id} t={t} aoAlterar={aoAlterar} aoEditar={(x) => editar(paraEdicao(x))} aoAssistir={assistir} />
                 ))}
               </div>
             )}
@@ -293,7 +331,7 @@ export default function Transmissoes() {
             ) : (
               <div className="tr-grade">
                 {dados.agendadas.map((t) => (
-                  <Cartao key={t.id} t={t} aoAlterar={aoAlterar} aoEditar={(x) => setFormulario({ ...x, campeonatoId: x.campeonato?.id ?? "", inicioPrevisto: paraCampoData(x.inicioPrevisto) })} />
+                  <Cartao key={t.id} t={t} aoAlterar={aoAlterar} aoEditar={(x) => editar(paraEdicao(x))} aoAssistir={assistir} />
                 ))}
               </div>
             )}
@@ -301,15 +339,10 @@ export default function Transmissoes() {
 
           {dados.encerradas.length > 0 && (
             <section className="tr-secao">
-              <h2>Melhores momentos e reprises</h2>
+              <h2>Canais offline e reprises</h2>
               <div className="tr-grade">
                 {dados.encerradas.map((t) => (
-                  <div key={t.id} className="tr-item">
-                    <button type="button" className="lol-chip" aria-pressed={destaque?.id === t.id} onClick={() => setPalco(t)}>
-                      Assistir aqui
-                    </button>
-                    <Cartao t={t} aoAlterar={aoAlterar} aoEditar={(x) => setFormulario({ ...x, campeonatoId: x.campeonato?.id ?? "", inicioPrevisto: paraCampoData(x.inicioPrevisto) })} />
-                  </div>
+                  <Cartao key={t.id} t={t} aoAlterar={aoAlterar} aoEditar={(x) => editar(paraEdicao(x))} aoAssistir={assistir} />
                 ))}
               </div>
             </section>

@@ -23,30 +23,64 @@ const CATEGORIAS_BLOG = {
   evento: "Evento",
 };
 
-function CartaoPost({ post }) {
-  return (
-    <article className={`bl-cartao ${post.destaque ? "destaque" : ""}`}>
-      {post.capaUrl && <img src={post.capaUrl} alt="" loading="lazy" />}
-      <div className="bl-cartao-corpo">
-        <p className="bl-meta">
-          <span className="bl-categoria">{CATEGORIAS_BLOG[post.categoria]}</span>
-          {post.destaque && <span className="bl-fixado">Em destaque</span>}
-          {post.status === "rascunho" && <span className="ar-planejado">Rascunho</span>}
-          <time dateTime={post.publicadoEm ?? post.atualizadoEm}>
-            {formatarData(post.publicadoEm ?? post.atualizadoEm)}
-          </time>
-        </p>
-        <h2>
-          <Link to={`/blog/${post.slug}`}>{post.titulo}</Link>
-        </h2>
-        {post.resumo && <p>{post.resumo}</p>}
-      </div>
-    </article>
+function Capa({ post, grande }) {
+  return post.capaUrl ? (
+    <img src={post.capaUrl} alt="" loading="lazy" />
+  ) : (
+    <span className={`bl-capa-vazia ${grande ? "grande" : ""}`} aria-hidden="true">
+      <strong>ARENA<i>.</i></strong>
+      <small>{CATEGORIAS_BLOG[post.categoria]}</small>
+    </span>
   );
 }
 
+function Etiquetas({ post }) {
+  return (
+    <p className="bl-etiquetas">
+      <span className="bl-etiqueta lol">LOL</span>
+      <span className="bl-etiqueta">{CATEGORIAS_BLOG[post.categoria]}</span>
+      {post.status === "rascunho" && <span className="bl-etiqueta rascunho">Rascunho</span>}
+    </p>
+  );
+}
+
+function Autoria({ post }) {
+  return (
+    <p className="bl-autoria">
+      {post.autor && (
+        <span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10Zm0 2c-5 0-9 2.5-9 5.5V22h18v-2.5C21 16.5 17 14 12 14Z" /></svg>
+          {post.autor}
+        </span>
+      )}
+      <span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 2v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7Zm12 8v10H5V10h14Z" /></svg>
+        <time dateTime={post.publicadoEm ?? post.atualizadoEm}>{formatarData(post.publicadoEm ?? post.atualizadoEm)}</time>
+      </span>
+    </p>
+  );
+}
+
+function CartaoPost({ post, destaque }) {
+  return (
+    <Link to={`/blog/${post.slug}`} className={`bl-card ${destaque ? "bl-card-destaque" : ""}`}>
+      <div className="bl-card-capa"><Capa post={post} grande={destaque} /></div>
+      <div className="bl-card-corpo">
+        <Etiquetas post={post} />
+        <h2>{post.titulo}</h2>
+        {post.resumo && <p className="bl-card-resumo">{post.resumo}</p>}
+        <Autoria post={post} />
+      </div>
+    </Link>
+  );
+}
+
+const POR_PAGINA = 7;
+
 export default function Blog() {
   const [categoria, setCategoria] = useState("");
+  const [busca, setBusca] = useState("");
+  const [pagina, setPagina] = useState(1);
   const [dados, setDados] = useState(null);
   const [rascunhos, setRascunhos] = useState([]);
   const [erro, setErro] = useState("");
@@ -69,61 +103,95 @@ export default function Blog() {
     return () => controller.abort();
   }, [categoria]);
 
-  return (
-    <main className="conteudo bl-pagina">
-      <div className="titulo-pagina">
-        <p className="categoria">BLOG</p>
-        <h1>Notícias do ARENA</h1>
-        <p>Anúncios, campeonatos, guias e novidades da plataforma.</p>
-      </div>
+  const termo = busca.trim().toLowerCase();
+  const filtrados = (dados?.posts ?? []).filter(
+    (p) => !termo || `${p.titulo} ${p.resumo} ${p.autor ?? ""}`.toLowerCase().includes(termo)
+  );
+  const paginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
+  const atual = Math.min(pagina, paginas);
+  const daPagina = filtrados.slice((atual - 1) * POR_PAGINA, atual * POR_PAGINA);
+  const [primeiro, ...resto] = daPagina;
 
-      <div className="lol-chips" role="group" aria-label="Filtrar por categoria">
-        <button type="button" className="lol-chip" aria-pressed={categoria === ""} onClick={() => setCategoria("")}>
-          Todas
+  function mudarPagina(n) {
+    setPagina(n);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  return (
+    <main className="bl-pagina">
+      <header className="bl-topo">
+        <h1>Blog</h1>
+        <p>Guias, análises e novidades do ARENA e do cenário de League of Legends.</p>
+      </header>
+
+      <label className="bl-busca">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <span className="lol-sr">Buscar postagens</span>
+        <input
+          type="search"
+          placeholder="Buscar postagens..."
+          value={busca}
+          onChange={(e) => {
+            setBusca(e.target.value);
+            setPagina(1);
+          }}
+        />
+      </label>
+
+      <div className="bl-pilulas" role="group" aria-label="Filtrar por categoria">
+        <button type="button" aria-pressed={categoria === ""} onClick={() => { setCategoria(""); setPagina(1); }}>
+          Todos
         </button>
         {Object.entries(CATEGORIAS_BLOG).map(([id, nome]) => (
-          <button key={id} type="button" className="lol-chip" aria-pressed={categoria === id} onClick={() => setCategoria(id)}>
+          <button key={id} type="button" aria-pressed={categoria === id} onClick={() => { setCategoria(id); setPagina(1); }}>
             {nome}
           </button>
         ))}
-        {dados?.podeEditar && (
-          <Link to="/blog/novo" className="botao-primario bl-novo">Nova publicação</Link>
-        )}
       </div>
 
-      {erro && <p className="gs-erro" role="alert">{erro}</p>}
-      {!dados && !erro && <p role="status">Carregando publicações...</p>}
-
-      {dados?.podeEditar && rascunhos.length > 0 && (
-        <section className="gs-painel">
-          <h2>Rascunhos ({rascunhos.length})</h2>
-          <p>Só administradores veem os rascunhos.</p>
-          <ul className="gs-lista">
-            {rascunhos.map((p) => (
-              <li key={p.id} className="gs-item">
-                <div className="gs-item-info">
-                  <strong>{p.titulo}</strong>
-                  <small>{CATEGORIAS_BLOG[p.categoria]} · editado em {formatarData(p.atualizadoEm)}</small>
-                </div>
-                <Link to={`/blog/editar/${p.id}`} className="botao-secundario">Editar</Link>
-              </li>
-            ))}
-          </ul>
-        </section>
+      {dados && (
+        <p className="bl-contagem">
+          {filtrados.length} {filtrados.length === 1 ? "postagem" : "postagens"} • Página {atual} de {paginas}
+        </p>
       )}
 
-      {dados && dados.posts.length === 0 && (
-        <div className="gs-painel">
-          <h2>Nenhuma publicação {categoria ? "nesta categoria" : "ainda"}</h2>
-          <p>Volte em breve para as novidades do ARENA.</p>
+      {dados?.podeEditar && (
+        <div className="bl-admin">
+          <Link to="/blog/novo" className="botao-primario">Nova publicação</Link>
+          {rascunhos.map((p) => (
+            <Link key={p.id} to={`/blog/editar/${p.id}`} className="lol-chip">
+              Rascunho: {p.titulo}
+            </Link>
+          ))}
         </div>
       )}
 
+      {erro && <p className="gs-erro" role="alert">{erro}</p>}
+      {!dados && !erro && <p role="status" className="bl-contagem">Carregando publicações...</p>}
+
+      {dados && filtrados.length === 0 && (
+        <p className="bl-vazio">Nenhuma publicação {termo ? "encontrada" : categoria ? "nesta categoria" : "ainda"}.</p>
+      )}
+
+      {primeiro && atual === 1 && <CartaoPost post={primeiro} destaque />}
+
       <div className="bl-grade">
-        {dados?.posts.map((post) => (
+        {(atual === 1 ? resto : daPagina).map((post) => (
           <CartaoPost key={post.id} post={post} />
         ))}
       </div>
+
+      {paginas > 1 && (
+        <nav className="bl-paginacao" aria-label="Páginas">
+          <button type="button" disabled={atual === 1} onClick={() => mudarPagina(atual - 1)} aria-label="Página anterior">‹</button>
+          {Array.from({ length: paginas }, (_, i) => i + 1).map((n) => (
+            <button key={n} type="button" aria-current={n === atual ? "page" : undefined} onClick={() => mudarPagina(n)}>
+              {n}
+            </button>
+          ))}
+          <button type="button" disabled={atual === paginas} onClick={() => mudarPagina(atual + 1)} aria-label="Próxima página">›</button>
+        </nav>
+      )}
     </main>
   );
 }
