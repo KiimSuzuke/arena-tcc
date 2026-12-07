@@ -109,7 +109,15 @@ async def visitar(pagina, contexto, rota, problemas, celular=False, axe=False, l
 
     links = await pagina.evaluate(
         """[...document.querySelectorAll('a[href^="/"]')].map(a => a.getAttribute('href'))""")
-    return [l.split("#")[0] for l in links if l and not l.startswith("/api")]
+    rotas = []
+    for l in links:
+        if not l or l.startswith("/api"):
+            continue
+        l = l.split("#")[0]
+        if "?" in l and not l.startswith("/admin"):
+            l = l.split("?")[0]
+        rotas.append(l)
+    return rotas
 
 
 def observar(pagina, problemas):
@@ -133,6 +141,7 @@ async def percorrer(navegador, nome, extras, celular=False, logado=False, axe=Fa
     else:
         opcoes.update(viewport={"width": 1366, "height": 860})
     contexto = await navegador.new_context(**opcoes)
+    contexto.set_default_timeout(15000)
 
     if logado:
         resposta = await contexto.request.post(
@@ -177,14 +186,34 @@ async def percorrer(navegador, nome, extras, celular=False, logado=False, axe=Fa
     return vistas
 
 
+async def etapa(nome, corrotina):
+    try:
+        await corrotina
+    except Exception as erro:  # noqa: BLE001
+        falhar("fluxos", nome, f"falhou: {str(erro).splitlines()[0][:200]}")
+
+
 async def fluxos(navegador):
     """Interações principais como visitante."""
     contexto = await navegador.new_context(base_url=BASE, viewport={"width": 1366, "height": 860})
+    contexto.set_default_timeout(10000)
     pagina = await contexto.new_page()
     problemas = []
     observar(pagina, problemas)
 
-    # Busca global (Ctrl+K)
+    await etapa("busca", fluxo_busca(pagina))
+    await etapa("ranking", fluxo_ranking(pagina))
+    await etapa("acessibilidade", fluxo_acessibilidade(pagina))
+    await etapa("chat", fluxo_chat(pagina))
+    await etapa("login", fluxo_login(pagina))
+
+    for p in problemas:
+        falhar("fluxos", "-", p)
+    print("[fluxos] busca, ranking, acessibilidade, chat e login testados")
+    await contexto.close()
+
+
+async def fluxo_busca(pagina):
     await pagina.goto(BASE + "/")
     await pagina.wait_for_timeout(800)
     await pagina.keyboard.press("Control+k")
@@ -197,14 +226,18 @@ async def fluxos(navegador):
     if not pagina.url.endswith("/rankings"):
         falhar("fluxos", "busca", f"Enter não abriu /rankings (foi para {pagina.url})")
 
-    # Abas do ranking
+
+async def fluxo_ranking(pagina):
+    await pagina.goto(BASE + "/rankings")
+    await pagina.wait_for_timeout(1000)
     for aba in ("Times", "Ligas", "Jogadores"):
-        await pagina.get_by_role("button", name=re.compile(aba)).first.click()
+        await pagina.get_by_role("tab", name=re.compile(aba)).first.click()
         await pagina.wait_for_timeout(400)
     if await pagina.locator(".rk2-tabela tbody tr").count() == 0:
         falhar("fluxos", "/rankings", "a tabela de jogadores ficou vazia")
 
-    # Painel de acessibilidade: texto maior e alto contraste
+
+async def fluxo_acessibilidade(pagina):
     await pagina.get_by_role("button", name="Acessibilidade").click()
     await pagina.get_by_text("A++").click()
     await pagina.get_by_text("Alto contraste").click()
@@ -216,7 +249,8 @@ async def fluxos(navegador):
     await pagina.get_by_role("button", name="Restaurar padrão").click()
     await pagina.keyboard.press("Escape")
 
-    # Chat de suporte: abrir, perguntar e receber resposta da assistente
+
+async def fluxo_chat(pagina):
     await pagina.locator(".cs-botao").click()
     await pagina.wait_for_selector(".cs-msg.bot", timeout=10000)
     await pagina.locator("#cs-campo").fill("Quais times estão na Divisão S?")
@@ -233,7 +267,8 @@ async def fluxos(navegador):
     if await pagina.get_by_text("Começar nova conversa").count() == 0:
         falhar("fluxos", "chat", "encerrar a conversa não funcionou")
 
-    # Login pelo formulário leva para a página inicial
+
+async def fluxo_login(pagina):
     await pagina.goto(BASE + "/login")
     await pagina.locator("#login-email").fill(ADMIN_EMAIL)
     await pagina.locator("#login-senha").fill(ADMIN_SENHA)
@@ -242,11 +277,6 @@ async def fluxos(navegador):
         await pagina.wait_for_url(BASE + "/", timeout=8000)
     except Exception:  # noqa: BLE001
         falhar("fluxos", "/login", f"depois do login a página foi {pagina.url}, não a inicial")
-
-    for p in problemas:
-        falhar("fluxos", "-", p)
-    print("[fluxos] busca, ranking, acessibilidade, chat e login testados")
-    await contexto.close()
 
 
 async def main():
@@ -260,7 +290,10 @@ async def main():
         await percorrer(navegador, "visitante-celular", extras, celular=True)
         await percorrer(navegador, "admin-computador", extras, logado=True, axe=True)
         await percorrer(navegador, "admin-celular", extras, celular=True, logado=True)
-        await fluxos(navegador)
+        try:
+            await fluxos(navegador)
+        except Exception as erro:  # noqa: BLE001
+            falhar("fluxos", "-", f"interrompido: {erro}")
         await navegador.close()
 
     agrupados = defaultdict(list)
