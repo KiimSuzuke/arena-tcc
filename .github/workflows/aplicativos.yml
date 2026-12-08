@@ -1,0 +1,133 @@
+# Gera os aplicativos do ARENA e publica na versão "aplicativos" do GitHub:
+#   - ARENA-Setup.exe  (Windows, Electron)
+#   - ARENA.AppImage   (Linux, Electron)
+#   - ARENA.apk        (Android, Capacitor)
+# Os links da página /aplicativo do site apontam para esses arquivos.
+#
+# Assinatura do Android (opcional, recomendada): crie os segredos
+# ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_SENHA, ANDROID_CHAVE_ALIAS e
+# ANDROID_CHAVE_SENHA. Sem eles o APK é assinado com uma chave de depuração.
+name: Aplicativos (Windows, Linux e Android)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/**"
+      - ".github/workflows/aplicativos.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aplicativos
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npx electron-builder --win nsis --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: apps/desktop/dist/ARENA-Setup.exe
+          if-no-files-found: error
+
+  linux:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npx electron-builder --linux AppImage --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: apps/desktop/dist/ARENA.AppImage
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: SDK do Android
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-37" "platform-tools" > /dev/null
+      - run: npm ci --no-audit --no-fund
+      - run: npm run preparar
+      - name: Gerar o APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_SENHA: ${{ secrets.ANDROID_KEYSTORE_SENHA }}
+          CHAVE_ALIAS: ${{ secrets.ANDROID_CHAVE_ALIAS }}
+          CHAVE_SENHA: ${{ secrets.ANDROID_CHAVE_SENHA }}
+        working-directory: apps/mobile/android
+        run: |
+          chmod +x gradlew
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/arena.jks"
+            ./gradlew assembleRelease --no-daemon \
+              -Pandroid.injected.signing.store.file="$RUNNER_TEMP/arena.jks" \
+              -Pandroid.injected.signing.store.password="$KEYSTORE_SENHA" \
+              -Pandroid.injected.signing.key.alias="$CHAVE_ALIAS" \
+              -Pandroid.injected.signing.key.password="$CHAVE_SENHA"
+            cp app/build/outputs/apk/release/app-release.apk ../ARENA.apk
+          else
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../ARENA.apk
+          fi
+          ls -l ../ARENA.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: apps/mobile/ARENA.apk
+          if-no-files-found: error
+
+  publicar:
+    needs: [windows, linux, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: arquivos
+          merge-multiple: true
+      - name: Publicar na versão "aplicativos"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls -l arquivos
+          if ! gh release view aplicativos > /dev/null 2>&1; then
+            gh release create aplicativos --title "Aplicativos do ARENA" --target "$GITHUB_SHA" \
+              --notes "Instaladores do ARENA para Windows, Linux e Android. Baixe em https://arena-tcc.onrender.com/aplicativo"
+          fi
+          gh release upload aplicativos arquivos/ARENA-Setup.exe arquivos/ARENA.AppImage arquivos/ARENA.apk --clobber

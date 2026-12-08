@@ -547,7 +547,7 @@ function VistaServidor({ app, nomes, usuarios, onLigar, onAviso }) {
               ) : (
                 <button type="button" className="lb-botao lb-ok" onClick={() => onLigar(canal.chave)}>Entrar no canal de voz</button>
               )}
-              <p className="lb-dica">Voz, câmera e transmissão de tela vão direto entre os participantes (até 10 por sala).</p>
+              <p className="lb-dica">Voz, câmera e transmissão de tela em até 1920×1080 a 60 fps, direto entre os participantes (até 10 por sala).</p>
             </div>
           </div>
         </section>

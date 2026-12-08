@@ -12,6 +12,23 @@ const ICE = [
   { urls: "stun:stun.cloudflare.com:3478" },
 ];
 
+// Taxa de bits inicial alta para o vídeo já começar em Full HD (sem isso o
+// navegador começa em ~300 kbit/s e leva muitos segundos para subir).
+function sdpAltaQualidade(sdp) {
+  const tipos = [...sdp.matchAll(/^a=rtpmap:(\d+) (VP8|VP9|H264|AV1)\/90000/gm)].map((m) => m[1]);
+  let saida = sdp;
+  for (const pt of tipos) {
+    const extra = "x-google-start-bitrate=6000;x-google-min-bitrate=2500;x-google-max-bitrate=8000";
+    const linha = new RegExp(`^a=fmtp:${pt} (.*)$`, "m");
+    if (linha.test(saida)) {
+      saida = saida.replace(linha, (l, p) => (p.includes("x-google-start-bitrate") ? l : `a=fmtp:${pt} ${p};${extra}`));
+    } else {
+      saida = saida.replace(new RegExp(`^(a=rtpmap:${pt} .*)$`, "m"), `$1\r\na=fmtp:${pt} ${extra}`);
+    }
+  }
+  return saida;
+}
+
 class Par {
   constructor(chamada, outroId) {
     this.chamada = chamada;
@@ -52,13 +69,19 @@ class Par {
     pc.onnegotiationneeded = async () => {
       try {
         this.fazendoOferta = true;
-        await pc.setLocalDescription();
+        const oferta = await pc.createOffer();
+        if (pc.signalingState !== "stable") return; // outra negociação começou
+        await pc.setLocalDescription({ type: "offer", sdp: sdpAltaQualidade(oferta.sdp) });
         this.enviar({ tipo: "descricao", sdp: pc.localDescription.toJSON() });
       } catch {
         // tenta de novo na próxima mudança
       } finally {
         this.fazendoOferta = false;
       }
+    };
+
+    pc.onsignalingstatechange = () => {
+      if (pc.signalingState === "stable") this.ajustarQualidade();
     };
 
     pc.onconnectionstatechange = () => {
@@ -83,6 +106,27 @@ class Par {
     if (!faixa) return;
     if (this.remetenteVideo) this.pc.removeTrack(this.remetenteVideo);
     this.remetenteVideo = this.pc.addTrack(faixa, stream);
+    this.ajustarQualidade();
+  }
+
+  // Full HD a 60 fps: sem reduzir a resolução, até 8 Mbit/s por pessoa
+  // (dividido quando há muita gente na sala, porque cada um envia para todos).
+  ajustarQualidade() {
+    const remetente = this.remetenteVideo;
+    if (!remetente) return;
+    const outros = Math.max(1, this.chamada.pares.size);
+    const maxBitrate = Math.round(Math.max(2_500_000, Math.min(8_000_000, 16_000_000 / outros)));
+    const parametros = remetente.getParameters();
+    // Antes da negociação ainda não há codificação: ajusta quando estabilizar.
+    if (!parametros.encodings?.length) return;
+    for (const codificacao of parametros.encodings) {
+      codificacao.maxBitrate = maxBitrate;
+      codificacao.maxFramerate = 60;
+      codificacao.scaleResolutionDownBy = 1;
+    }
+    // Transmissão: mantém 1920×1080; a taxa alta segura os 60 fps.
+    parametros.degradationPreference = this.chamada.tipoVideo === "tela" ? "maintain-resolution" : "balanced";
+    remetente.setParameters(parametros).catch(() => null);
   }
 
   removerVideo() {
@@ -103,7 +147,8 @@ class Par {
       if (this.ignorarOferta) return;
       await pc.setRemoteDescription(sdp);
       if (sdp.type === "offer") {
-        await pc.setLocalDescription();
+        const resposta = await pc.createAnswer();
+        await pc.setLocalDescription({ type: "answer", sdp: sdpAltaQualidade(resposta.sdp) });
         this.enviar({ tipo: "descricao", sdp: pc.localDescription.toJSON() });
       }
     } else if (tipo === "ice" && candidato) {
@@ -117,6 +162,7 @@ class Par {
 
   fechar() {
     this.pc.ontrack = null;
+    this.pc.onsignalingstatechange = null;
     this.pc.onicecandidate = null;
     this.pc.onnegotiationneeded = null;
     this.pc.close();
@@ -180,6 +226,7 @@ export class Chamada {
         this.analisadores.delete(id);
       }
     }
+    for (const par of this.pares.values()) par.ajustarQualidade();
     this.notificar();
   }
 
@@ -230,9 +277,17 @@ export class Chamada {
 
   async compartilharTela() {
     const stream = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { ideal: 30, max: 60 } },
+      video: {
+        width: { ideal: 1920, max: 1920 },
+        height: { ideal: 1080, max: 1080 },
+        frameRate: { ideal: 60, max: 60 },
+      },
       audio: false,
     });
+    const faixa = stream.getVideoTracks()[0];
+    // Jogo: prioriza a fluidez (60 fps) em vez da nitidez de texto parado.
+    if (faixa && "contentHint" in faixa) faixa.contentHint = "motion";
+    await faixa?.applyConstraints({ width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } }).catch(() => null);
     this.definirVideo(stream, "tela");
     stream.getVideoTracks()[0].onended = () => {
       if (this.tipoVideo === "tela") this.pararVideo();
@@ -240,7 +295,10 @@ export class Chamada {
   }
 
   async ligarCamera() {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } },
+      audio: false,
+    });
     this.definirVideo(stream, "camera");
   }
 

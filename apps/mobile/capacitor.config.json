@@ -1,0 +1,15 @@
+{
+  "appId": "gg.arena.app",
+  "appName": "ARENA",
+  "webDir": "www",
+  "backgroundColor": "#101117",
+  "server": {
+    "url": "https://arena-tcc.onrender.com",
+    "androidScheme": "https",
+    "allowNavigation": ["arena-tcc.onrender.com"]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "webContentsDebuggingEnabled": false
+  }
+}

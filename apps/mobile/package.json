@@ -1,0 +1,17 @@
+{
+  "name": "arena-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ARENA — aplicativo Android (Capacitor) que abre o site do ARENA",
+  "scripts": {
+    "preparar": "cap add android && capacitor-assets generate --android && node configurar-android.mjs && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.1.1",
+    "@capacitor/core": "9.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "4.0.0",
+    "@capacitor/cli": "9.1.1"
+  }
+}
