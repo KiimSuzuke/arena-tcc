@@ -42,6 +42,10 @@ export default function RodapeArena() {
           <Link to="/contato" className="ar-contato-link">
             Fale com o ARENA ↗
           </Link>
+
+          <Link to="/aplicativo" className="ar-contato-link ar-link-app">
+            Baixe o aplicativo (Windows, Android e iPhone) ↗
+          </Link>
         </div>
 
         <nav className="ar-rodape-nav" aria-label="Navegação do rodapé">

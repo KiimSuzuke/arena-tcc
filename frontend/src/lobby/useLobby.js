@@ -105,11 +105,22 @@ export default function useLobby(ativo) {
     if (estadoRef.current?.status === "ocupado") return;
     tocarSom(false);
     if (document.visibilityState !== "visible" && "Notification" in window && Notification.permission === "granted") {
-      try {
-        new Notification(`${mensagem.autor.nome} · ARENA Lobby`, { body: mensagem.texto.slice(0, 140), icon: "/icone-192.png" });
-      } catch {
-        // alguns navegadores só notificam via service worker
-      }
+      const titulo = `${mensagem.autor.nome} · ARENA Lobby`;
+      const opcoes = {
+        body: mensagem.texto.slice(0, 140),
+        icon: "/icone-192.png",
+        tag: chave,
+        data: { url: chave.startsWith("d") ? `/lobby/dm/${chave.slice(1)}` : "/lobby" },
+      };
+      // No celular (e no app instalado) só o service worker pode notificar.
+      const viaWorker = navigator.serviceWorker?.getRegistration?.().then((r) => (r ? r.showNotification(titulo, opcoes) : Promise.reject()));
+      (viaWorker ?? Promise.reject()).catch(() => {
+        try {
+          new Notification(titulo, opcoes);
+        } catch {
+          // navegador sem suporte a notificações
+        }
+      });
     }
   }, []);
 

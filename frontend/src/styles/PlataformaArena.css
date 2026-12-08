@@ -3434,3 +3434,16 @@ button.bd-feitico[aria-pressed="true"] { opacity: 1; border-color: #c8aa6e; }
 .rk2-var.desceu { color: #ff7a85; }
 .rk2-var.igual { color: #7d8096; }
 .rk2-var.novo { padding: 1px 5px; color: #141020; background: #b9a9ff; border-radius: 999px; text-transform: uppercase; }
+
+/* Atalho para o ARENA Lobby (bate-papo) */
+.ar-botao-lobby {
+  position: relative;
+}
+
+.ar-rodape-marca .ar-contato-link {
+  display: block;
+}
+
+.ar-link-app {
+  margin-top: 8px;
+}

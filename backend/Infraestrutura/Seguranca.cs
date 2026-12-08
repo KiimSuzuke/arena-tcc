@@ -72,7 +72,9 @@ public static class Seguranca
             h["X-Content-Type-Options"] = "nosniff";
             h["Referrer-Policy"] = "strict-origin-when-cross-origin";
             h["X-Frame-Options"] = "DENY";
-            h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
+            // Câmera, microfone e captura de tela só para o próprio site (chamadas
+            // e transmissões do ARENA Lobby); nunca para conteúdo incorporado.
+            h["Permissions-Policy"] = "camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=()";
             h["Cross-Origin-Opener-Policy"] = "same-origin";
 
             if (comPoliticaDeConteudo)

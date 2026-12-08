@@ -408,6 +408,7 @@ checar "dono exclui o servidor" '[[ $(post /lobby/servidores/$SV/excluir) == 200
 checar "desfazer amizade" '[[ $(post /lobby/amigos/$T1/remover) == 200 ]]'
 checar "Lobby exige login" '[[ $(curl -s -o /dev/null -w "%{http_code}" "$API/lobby/estado") == 401 ]]'
 checar "página do Lobby" '[[ $(curl -s -o /dev/null -w "%{http_code}" "${API%/api}/lobby") == 200 ]]'
+checar "Lobby pode usar microfone, câmera e tela" 'curl -s -D - -o /dev/null "${API%/api}/lobby" | grep -i "^permissions-policy:" | grep -q "microphone=(self)"'
 post /logout > /dev/null
 
 rm -f "$COOKIES"

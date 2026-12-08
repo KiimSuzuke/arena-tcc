@@ -220,8 +220,9 @@ public static partial class LobbyEndpoints
             )::text
             """, eu);
 
+        // Clone: o JSON é escrito depois que o método termina (o documento já foi liberado).
         using var documento = JsonDocument.Parse((string)(await comando.ExecuteScalarAsync(ct))!);
-        var raiz = documento.RootElement;
+        var raiz = documento.RootElement.Clone();
 
         // Presença de amigos e contatos (em memória).
         var presencas = new Dictionary<string, string>();
@@ -530,7 +531,7 @@ public static partial class LobbyEndpoints
             .Select(m => m.GetProperty("id").GetInt32())
             .ToDictionary(m => m.ToString(), canal.Presenca);
 
-        return Results.Json(new { servidor = documento.RootElement, presencas });
+        return Results.Json(new { servidor = documento.RootElement.Clone(), presencas });
     }
 
     private static async Task<IResult> EditarServidor(

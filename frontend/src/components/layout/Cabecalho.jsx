@@ -154,6 +154,11 @@ export default function Cabecalho() {
         <BuscaGlobal />
         <PainelAcessibilidade />
 
+        <Link to="/lobby" className="ar-botao-icone ar-botao-lobby" title="ARENA Lobby: bate-papo com os amigos">
+          <IconeArena nome="conversa" />
+          <span className="sr-only">ARENA Lobby (bate-papo)</span>
+        </Link>
+
         <div className="ar-avisos">
           <button
             ref={botaoSinoRef}

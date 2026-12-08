@@ -31,6 +31,7 @@ const TimeArena = lazy(() => import("./pages/equipes/TimeArena"));
 const PaginaArena = lazy(() => import("./pages/institucional/PaginaArena"));
 const Servicos = lazy(() => import("./pages/institucional/Servicos"));
 const Contato = lazy(() => import("./pages/institucional/Contato"));
+const Aplicativo = lazy(() => import("./pages/institucional/Aplicativo"));
 const ChamadoSuporte = lazy(() => import("./pages/institucional/ChamadoSuporte"));
 const Torneios = lazy(() => import("./pages/campeonatos/Torneios"));
 const InscricaoTorneio = lazy(() => import("./pages/campeonatos/InscricaoTorneio"));
@@ -115,6 +116,7 @@ export default function App() {
           <Route path="/rankings" element={<Rankings />} />
 
           <Route path="/contato" element={<Contato />} />
+          <Route path="/aplicativo" element={<Aplicativo />} />
           <Route path="/suporte/chamado/:numero" element={<ChamadoSuporte />} />
 
           <Route path="/perfil" element={<Perfil />} />
