@@ -147,8 +147,8 @@ checar "não gera fase depois da final" '[[ $(post /campeonatos/$DEMO/gestao/pla
 
 echo "11. Draft pelos capitães"
 post /logout > /dev/null
-checar "cadastro de jogador comum" '[[ $(post /usuarios "{\"nome\":\"Jogador CI\",\"email\":\"tft9.ci@arena.test\",\"senha\":\"$SENHA\"}") == 201 ]]'
-checar "login do jogador" '[[ $(post /login "{\"email\":\"tft9.ci@arena.test\",\"senha\":\"$SENHA\"}") == 200 ]]'
+checar "cadastro de jogador comum" '[[ $(post /usuarios "{\"nome\":\"Jogador CI\",\"email\":\"jogador.ci@arena.test\",\"senha\":\"$SENHA\"}") == 201 ]]'
+checar "login do jogador" '[[ $(post /login "{\"email\":\"jogador.ci@arena.test\",\"senha\":\"$SENHA\"}") == 200 ]]'
 checar "jogador sem time não escolhe no Draft" '[[ $(post /drafts/$CONCLUIDO/acoes "{\"ordem\":1,\"campeaoId\":\"Ahri\"}") == 403 ]]'
 checar "estado do Draft informa lados do capitão" '[[ $(get /drafts/$CONCLUIDO | jq ".ladosCapitao | length") -eq 0 ]]'
 
@@ -187,7 +187,7 @@ checar "busca encontra campeão sem acento e minúsculo" '[[ $(get "/busca?q=ahr
 checar "busca recusa termo de 1 letra" '[[ $(curl -s -o /dev/null -w "%{http_code}" "$API/busca?q=a") == 400 ]]'
 checar "busca trata % como texto" '[[ $(get "/busca?q=%25%25" | jq ".equipes | length") -eq 0 ]]'
 DADOS=$(get /conta/meus-dados)
-checar "exportação traz a conta e nenhuma senha" '[[ $(echo "$DADOS" | jq -r ".conta.email") == "tft9.ci@arena.test" && $(echo "$DADOS" | jq "[paths | .[-1] | strings | select(test(\"senha|hash|token|codigo\"; \"i\"))] | length") -eq 0 ]]'
+checar "exportação traz a conta e nenhuma senha" '[[ $(echo "$DADOS" | jq -r ".conta.email") == "jogador.ci@arena.test" && $(echo "$DADOS" | jq "[paths | .[-1] | strings | select(test(\"senha|hash|token|codigo\"; \"i\"))] | length") -eq 0 ]]'
 checar "exportação exige login" '[[ $(curl -s -o /dev/null -w "%{http_code}" "$API/conta/meus-dados") == 401 ]]'
 checar "saúde do banco só para administradores" '[[ $(curl -s -b "$COOKIES" -o /dev/null -w "%{http_code}" "$API/admin/banco") == 403 ]]'
 checar "sitemap.xml" '[[ $(curl -s "${API%/api}/sitemap.xml" | grep -c "<urlset") -eq 1 ]]'
@@ -209,8 +209,8 @@ checar "5 divisões sempre presentes" '[[ $(get /rankings/score | jq ".divisoes 
 checar "voltar a equipe para a divisão automática" '[[ $(put /admin/equipes/$EQ_ID/divisao "{\"divisao\":null}") == 200 ]]'
 post /logout > /dev/null
 sleep 61
-for i in 1 2 3 4 5; do post /login "{\"email\":\"tft9.ci@arena.test\",\"senha\":\"errada-$i-Senha\"}" > /dev/null; done
-checar "conta bloqueada após 5 senhas erradas" '[[ $(post /login "{\"email\":\"tft9.ci@arena.test\",\"senha\":\"$SENHA\"}") == 429 && $(jq -r ".codigo" /tmp/resposta) == "conta_bloqueada" ]]'
+for i in 1 2 3 4 5; do post /login "{\"email\":\"jogador.ci@arena.test\",\"senha\":\"errada-$i-Senha\"}" > /dev/null; done
+checar "conta bloqueada após 5 senhas erradas" '[[ $(post /login "{\"email\":\"jogador.ci@arena.test\",\"senha\":\"$SENHA\"}") == 429 && $(jq -r ".codigo" /tmp/resposta) == "conta_bloqueada" ]]'
 
 echo "16. Chat de suporte (IA + atendimento em tempo real)"
 post /logout > /dev/null
