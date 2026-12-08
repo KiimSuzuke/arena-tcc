@@ -96,6 +96,20 @@ export default function ChatSuporte() {
     mensagensRef.current = mensagens;
   }, [aberto, mensagens]);
 
+  // A página do chamado (link do e-mail) entrega a chave de acesso: o chat
+  // passa a usar essa conversa.
+  useEffect(() => {
+    const trocar = (evento) => {
+      const novo = evento.detail?.token;
+      if (!novo) return;
+      setToken(novo);
+      setConversa(null);
+      setMensagens([]);
+    };
+    window.addEventListener("arena:suporte-token", trocar);
+    return () => window.removeEventListener("arena:suporte-token", trocar);
+  }, []);
+
   // Status do atendimento (online/offline) para o cabeçalho.
   useEffect(() => {
     const controle = new AbortController();

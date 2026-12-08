@@ -147,7 +147,7 @@ public static class AtendimentoEndpoints
         var enviado = await email.TentarEnviar(
             destino,
             $"Re: {assunto} — protocolo #{curto}",
-            $"Olá, {nome}!\n\n{resposta}\n\n— Atendimento ARENA",
+            $"Ei, {nome},\n\n{resposta}\n\n— Atendimento ARENA",
             ct,
             responderPara: email.Atendimento);
 

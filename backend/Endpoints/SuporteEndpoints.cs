@@ -76,7 +76,14 @@ public static class SuporteEndpoints
     {
         var token = http.Request.Headers[CabecalhoToken].ToString();
         if (token.Length is < 20 or > 100) return null;
-        return await Carregar(banco, "c.token_hash = $1", Hash(token), ct);
+        // Vale o token do navegador ou a chave enviada no e-mail do chamado.
+        return await Carregar(banco,
+            """
+            (c.token_hash = $1 OR EXISTS (
+                SELECT 1 FROM public.suporte_acessos a
+                WHERE a.conversa_id = c.id AND a.token_hash = $1 AND a.expira_em > now()))
+            """,
+            Hash(token), ct);
     }
 
     private static async Task<Conversa?> Carregar(NpgsqlDataSource banco, string filtro, object valor, CancellationToken ct)
@@ -101,6 +108,70 @@ public static class SuporteEndpoints
             leitor.IsDBNull(5) ? null : leitor.GetString(5),
             leitor.IsDBNull(6) ? null : leitor.GetString(6),
             leitor.IsDBNull(7) ? null : leitor.GetDateTime(7));
+    }
+
+    // Número do chamado exibido para a pessoa e nos e-mails (#100042).
+    public static string NumeroChamado(long id) => (100000 + id).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    // Gera uma chave de acesso (30 dias) e devolve o link do chamado.
+    private static async Task<string> LinkDoChamado(NpgsqlDataSource banco, long id, CancellationToken ct)
+    {
+        var chave = Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
+        await using var comando = ArenaHttp.Comando(banco,
+            "INSERT INTO public.suporte_acessos (token_hash, conversa_id) VALUES ($1, $2)", Hash(chave), id);
+        await comando.ExecuteNonQueryAsync(ct);
+        return $"{ArenaHttp.SitePrincipal}/suporte/chamado/{NumeroChamado(id)}?chave={chave}";
+    }
+
+    // Últimas mensagens da conversa, da mais nova para a mais antiga.
+    private static async Task<List<MensagemChamado>> ConversaDoChamado(
+        NpgsqlDataSource banco, long id, string? nomePessoa, CancellationToken ct)
+    {
+        var lista = new List<MensagemChamado>();
+        await using var comando = ArenaHttp.Comando(banco,
+            """
+            SELECT autor, autor_id, texto, criado_em
+            FROM public.suporte_mensagens
+            WHERE conversa_id = $1 AND autor <> 'sistema'
+            ORDER BY id DESC
+            LIMIT 12
+            """, id);
+        await using var leitor = await comando.ExecuteReaderAsync(ct);
+        while (await leitor.ReadAsync(ct))
+        {
+            var autor = leitor.GetString(0);
+            var autorId = leitor.IsDBNull(1) ? (int?)null : leitor.GetInt32(1);
+            var texto = leitor.GetString(2);
+            var quando = DateTime.SpecifyKind(leitor.GetDateTime(3), DateTimeKind.Utc);
+
+            lista.Add(autor switch
+            {
+                // Como na Riot: cada atendente assina com um apelido fixo.
+                "atendente" => new MensagemChamado($"Guardião Nº {autorId ?? 1}", "Suporte ARENA", quando, texto, true,
+                    Assinatura: $"Guardião Nº {autorId ?? 1}"),
+                "bot" => new MensagemChamado("Assistente ARENA", "IA", quando, texto, true),
+                _ => new MensagemChamado(nomePessoa ?? "Você", null, quando, texto, false)
+            });
+        }
+        return lista;
+    }
+
+    // Envia o e-mail do chamado para a pessoa (se ela deixou e-mail).
+    private static async Task<bool> AvisarPessoa(
+        NpgsqlDataSource banco, EnviadorEmail email, Conversa conversa, string assunto, string aviso, CancellationToken ct)
+    {
+        if (conversa.Email is not string destino || !email.Configurado) return false;
+
+        var numero = NumeroChamado(conversa.Id);
+        var chamado = new Chamado(
+            numero,
+            conversa.Nome,
+            aviso,
+            await LinkDoChamado(banco, conversa.Id, ct),
+            await ConversaDoChamado(banco, conversa.Id, conversa.Nome, ct),
+            ResponderPorEmail: email.Atendimento is not null);
+
+        return await email.TentarEnviarChamado(destino, assunto, chamado, ct, responderPara: email.Atendimento);
     }
 
     // Grava a mensagem, atualiza a conversa e avisa quem está ouvindo.
@@ -161,6 +232,7 @@ public static class SuporteEndpoints
             JsonSerializer.Serialize(new
             {
                 id = c.Id,
+                numero = NumeroChamado(c.Id),
                 token,
                 status = c.Status,
                 online = assistente.Online(),
@@ -473,9 +545,15 @@ public static class SuporteEndpoints
 
         await MudarStatus(banco, canal, conversa.Id, "aguardando", ct, extraSql: ", transferida_em = now()");
         await Gravar(banco, canal, conversa.Id, "sistema",
-            "Transferindo você para o suporte do ARENA… Um atendente vai responder aqui mesmo em instantes. " +
-            "Pode ir escrevendo o que precisa.", ct);
+            $"Transferindo você para o suporte do ARENA (chamado #{NumeroChamado(conversa.Id)})… " +
+            "Um atendente vai responder aqui mesmo em instantes. Pode ir escrevendo o que precisa.", ct);
         await AvisarAdministradores(banco, conversa, ct);
+
+        await AvisarPessoa(banco, email, conversa,
+            $"[ARENA Player Support] #{NumeroChamado(conversa.Id)}",
+            $"Recebemos a sua solicitação (#{NumeroChamado(conversa.Id)}). Um atendente vai responder pelo chat do site; " +
+            "se você sair, a resposta também chega por aqui. Para acompanhar ou adicionar algum comentário, " +
+            "responda a este e-mail ou clique no link abaixo.", ct);
     }
 
     private static async Task TransferirForaDoHorario(
@@ -485,20 +563,28 @@ public static class SuporteEndpoints
         await MudarStatus(banco, canal, conversa.Id, "aguardando", ct, extraSql: ", transferida_em = now()");
 
         var enviado = false;
+        var numero = NumeroChamado(conversa.Id);
         if (assistente.EmailContato is string caixa)
         {
-            var transcricao = await Transcricao(banco, conversa.Id, ct);
-            enviado = await email.TentarEnviar(
+            enviado = await email.TentarEnviarChamado(
                 caixa,
-                $"[ARENA Suporte] Conversa #{conversa.Id} fora do horário",
-                "Uma pessoa pediu atendimento no chat fora do horário.\n\n" +
-                $"Nome: {conversa.Nome ?? "visitante"}\nE-mail: {conversa.Email}\n\n" +
-                "Conversa:\n" + transcricao + "\n\n" +
-                "Responda pelo painel (Administração → Suporte) ou diretamente a este e-mail.",
+                $"[ARENA Suporte] Novo chamado #{numero} fora do horário",
+                new Chamado(
+                    numero,
+                    null,
+                    $"{conversa.Nome ?? "Um visitante"} ({conversa.Email}) pediu atendimento no chat fora do horário. " +
+                    "Responda pelo painel (Administração → Suporte) ou respondendo a este e-mail.",
+                    ArenaHttp.SitePrincipal + "/admin?aba=suporte&c=" + conversa.Id,
+                    await ConversaDoChamado(banco, conversa.Id, conversa.Nome, ct),
+                    ResponderPorEmail: false),
                 ct,
-                responderPara: conversa.Email,
-                botao: ("Abrir no painel", ArenaHttp.SitePrincipal + "/admin?aba=suporte&c=" + conversa.Id));
+                responderPara: conversa.Email);
         }
+
+        await AvisarPessoa(banco, email, conversa,
+            $"[ARENA Player Support] #{numero}",
+            $"Recebemos a sua solicitação (#{numero}). Nosso suporte está offline agora ({assistente.Horario}) " +
+            "e vai responder assim que voltar. Agora é só responder a este e-mail ou clicar no link abaixo para adicionar qualquer comentário.", ct);
 
         if (enviado)
         {
@@ -528,21 +614,6 @@ public static class SuporteEndpoints
             """,
             conversa.Id, (object?)conversa.Nome ?? DBNull.Value);
         await comando.ExecuteNonQueryAsync(ct);
-    }
-
-    private static async Task<string> Transcricao(NpgsqlDataSource banco, long id, CancellationToken ct)
-    {
-        await using var comando = ArenaHttp.Comando(
-            banco,
-            """
-            SELECT string_agg(
-                to_char(criado_em AT TIME ZONE 'America/Sao_Paulo', 'HH24:MI') || ' ' ||
-                CASE autor WHEN 'usuario' THEN 'Pessoa' WHEN 'bot' THEN 'Assistente' WHEN 'atendente' THEN 'Suporte' ELSE 'Sistema' END ||
-                ': ' || texto, E'\n' ORDER BY id)
-            FROM (SELECT * FROM public.suporte_mensagens WHERE conversa_id = $1 ORDER BY id DESC LIMIT 60) m
-            """,
-            id);
-        return await comando.ExecuteScalarAsync(ct) as string ?? "";
     }
 
     // ------------------------------------------------------------------
@@ -620,16 +691,13 @@ public static class SuporteEndpoints
         // Se a pessoa não está com o chat aberto e deixou e-mail, a resposta
         // também vai por e-mail.
         var porEmail = false;
-        if (!canal.ConversaConectada(id) && conversa.Email is string destino)
+        if (!canal.ConversaConectada(id))
         {
-            porEmail = await email.TentarEnviar(
-                destino,
-                "Resposta do suporte ARENA",
-                $"Olá{(conversa.Nome is null ? "" : ", " + conversa.Nome)}!\n\n{texto}\n\n" +
-                "Você também pode continuar a conversa pelo chat de suporte do site.\n\n— Suporte ARENA",
-                ct,
-                responderPara: email.Atendimento,
-                botao: ("Abrir o ARENA", ArenaHttp.SitePrincipal));
+            var numero = NumeroChamado(id);
+            porEmail = await AvisarPessoa(banco, email, conversa,
+                $"[ARENA Player Support] Re: #{numero}",
+                $"Só queríamos avisar que sua solicitação (#{numero}) foi atualizada. " +
+                "Agora é só responder a este e-mail ou clicar no link abaixo para adicionar qualquer comentário.", ct);
         }
 
         return Results.Text(
@@ -638,7 +706,8 @@ public static class SuporteEndpoints
             "application/json");
     }
 
-    private static async Task<IResult> EncerrarAdmin(long id, NpgsqlDataSource banco, SuporteCanal canal, CancellationToken ct)
+    private static async Task<IResult> EncerrarAdmin(
+        long id, NpgsqlDataSource banco, SuporteCanal canal, EnviadorEmail email, CancellationToken ct)
     {
         var conversa = await Carregar(banco, "c.id = $1", id, ct);
         if (conversa is null) return ArenaHttp.Erro("Conversa não encontrada.", 404);
@@ -646,6 +715,17 @@ public static class SuporteEndpoints
 
         await Gravar(banco, canal, id, "sistema", "Atendimento encerrado pelo suporte. Obrigado pelo contato!", ct);
         await MudarStatus(banco, canal, id, "encerrada", ct);
+
+        // Só avisa por e-mail quem chegou a falar com um atendente.
+        if (conversa.Status is "humano" or "aguardando" && !canal.ConversaConectada(id))
+        {
+            var numero = NumeroChamado(id);
+            await AvisarPessoa(banco, email, conversa,
+                $"[ARENA Player Support] Re: #{numero} (resolvido)",
+                $"A sua solicitação (#{numero}) foi marcada como resolvida. Se ainda precisar de ajuda, " +
+                "abra um novo atendimento pelo chat do site.", ct);
+        }
+
         return Results.NoContent();
     }
 

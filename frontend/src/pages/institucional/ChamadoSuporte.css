@@ -1,0 +1,56 @@
+/* Página do chamado de suporte (link do e-mail). */
+.chamado-pagina { max-width: 820px; }
+
+.chamado-lista {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chamado-mensagem {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 14px;
+  padding: 18px 0;
+  border-bottom: 1px dotted #3a3d52;
+}
+
+.chamado-mensagem img { border-radius: 8px; }
+
+.chamado-autor { margin: 0; font-size: 1rem; }
+.chamado-autor span { color: #a9a4c4; }
+.chamado-data { margin: 2px 0 10px; color: #a9a4c4; font-size: 0.82rem; }
+.chamado-texto { margin: 0; line-height: 1.65; white-space: pre-line; }
+
+.chamado-mensagem[data-autor="sistema"] .chamado-texto { color: #b5b0cf; font-style: italic; }
+
+.chamado-resposta {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.chamado-resposta label { font-weight: 700; }
+
+.chamado-resposta textarea {
+  width: 100%;
+  padding: 12px;
+  color: inherit;
+  background: #15121f;
+  border: 1px solid #2c2742;
+  border-radius: 10px;
+  font: inherit;
+  resize: vertical;
+}
+
+.chamado-resposta button { justify-self: start; }
+
+.chamado-fim {
+  margin-top: 20px;
+  padding: 14px;
+  background: #15121f;
+  border: 1px solid #2c2742;
+  border-radius: 10px;
+}

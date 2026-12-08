@@ -223,6 +223,8 @@ esperar_bot() { for i in $(seq 1 40); do [[ $(conv | jq "[.mensagens[] | select(
 checar "conversa criada com saudação da assistente" '[[ ${#TK} -ge 40 && $(echo "$NOVA" | jq -r ".mensagens[0].autor") == "bot" ]]'
 checar "status do suporte" '[[ $(curl -s "$API/suporte/status" | jq ".online") == "true" ]]'
 checar "conversa exige o token" '[[ $(curl -s -o /dev/null -w "%{http_code}" "$API/suporte/conversa") == 404 ]]'
+checar "número do chamado (#100000 + id)" '[[ $(conv | jq -r ".numero") == $((100000 + $(conv | jq ".id"))) ]]'
+checar "página do chamado e avatares dos e-mails" '[[ $(curl -s -o /dev/null -w "%{http_code}" "${API%/api}/suporte/chamado/100001") == 200 && $(curl -s -o /dev/null -w "%{http_code}" "${API%/api}/email/suporte.png") == 200 && $(curl -s -o /dev/null -w "%{http_code}" "${API%/api}/email/assinatura.png") == 200 ]]'
 curl -sN --max-time 6 -H "X-Suporte-Token: $TK" "$API/suporte/eventos" > /tmp/sse.txt &
 SSE=$!
 sleep 1

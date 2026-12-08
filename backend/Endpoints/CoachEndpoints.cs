@@ -568,7 +568,7 @@ public static partial class CoachEndpoints
         await email.TentarEnviar(
             enderecoUsuario,
             "Recebemos o seu pedido de coaching",
-            $"Olá, {nome}!\n\nRecebemos o seu pedido de {nomeServico} ({campeao}). " +
+            $"Ei, {nome},\n\nRecebemos o seu pedido de {nomeServico} ({campeao}). " +
             "O coach vai responder com a data e as condições da sessão.\n\n" +
             "Atendimento: segunda a sexta, das 10h às 22h (horário de Brasília).",
             ct,
@@ -717,7 +717,7 @@ public static partial class CoachEndpoints
         await email.TentarEnviar(
             endereco,
             titulo,
-            $"Olá, {nome}!\n\n{texto}" + (resposta.Length > 0 ? $"\n\nMensagem do coach:\n{resposta}" : ""),
+            $"Ei, {nome},\n\n{texto}" + (resposta.Length > 0 ? $"\n\nMensagem do coach:\n{resposta}" : ""),
             ct,
             responderPara: email.Atendimento,
             botao: ("Ver no ARENA", ArenaHttp.SitePrincipal + "/coach#meus-pedidos"));

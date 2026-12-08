@@ -80,10 +80,14 @@ public sealed class EnviadorEmail
         string? responderPara = null,
         (string Rotulo, string Link)? botao = null)
     {
+        await EnviarPronto(para, assunto, Html(assunto, texto, botao), texto, ct, responderPara);
+    }
+
+    private async Task EnviarPronto(
+        string para, string assunto, string html, string texto, CancellationToken ct, string? responderPara)
+    {
         if (!Configurado)
             throw new InvalidOperationException("O envio de e-mails não foi configurado.");
-
-        var html = Html(assunto, texto, botao);
 
         switch (Provedor)
         {
@@ -202,38 +206,25 @@ public sealed class EnviadorEmail
         }
     }
 
-    // Modelo simples e compatível com os principais leitores de e-mail.
-    private static string Html(string assunto, string texto, (string Rotulo, string Link)? botao)
+    // Visual comum a todos os e-mails (ver ModeloEmail).
+    private static string Html(string assunto, string texto, (string Rotulo, string Link)? botao) =>
+        ModeloEmail.Carta(ArenaHttp.SitePrincipal, assunto, texto, botao);
+
+    // E-mail de chamado (suporte): número, aviso, link e a conversa.
+    public async Task<bool> TentarEnviarChamado(
+        string para, string assunto, Chamado chamado, CancellationToken ct, string? responderPara = null)
     {
-        var paragrafos = string.Join("", texto
-            .Replace("\r\n", "\n")
-            .Split("\n\n", StringSplitOptions.RemoveEmptyEntries)
-            .Select(p => $"<p style=\"margin:0 0 14px;line-height:1.55\">{WebUtility.HtmlEncode(p).Replace("\n", "<br>")}</p>"));
-
-        var acao = botao is { } b
-            ? $"<p style=\"margin:22px 0\"><a href=\"{WebUtility.HtmlEncode(b.Link)}\" " +
-              "style=\"background:#b8a5ff;color:#141020;padding:12px 22px;border-radius:8px;" +
-              $"text-decoration:none;font-weight:700\">{WebUtility.HtmlEncode(b.Rotulo)}</a></p>"
-            : "";
-
-        return $"""
-            <!DOCTYPE html>
-            <html lang="pt-BR"><body style="margin:0;background:#101117;font-family:Arial,Helvetica,sans-serif">
-            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#101117;padding:24px 0">
-            <tr><td align="center">
-            <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;background:#1a1c26;border-radius:12px;color:#e8ecf4">
-            <tr><td style="padding:24px 28px;border-bottom:1px solid #36394a">
-            <strong style="font-size:22px;letter-spacing:2px;color:#ffffff">ARENA<span style="color:#b8a5ff">.</span></strong>
-            <div style="font-size:12px;color:#8b97b0">e-Sports Platform</div>
-            </td></tr>
-            <tr><td style="padding:26px 28px;font-size:15px">
-            <h1 style="font-size:18px;margin:0 0 16px;color:#ffffff">{WebUtility.HtmlEncode(assunto)}</h1>
-            {paragrafos}{acao}
-            </td></tr>
-            <tr><td style="padding:16px 28px;border-top:1px solid #36394a;font-size:12px;color:#8b97b0">
-            Mensagem automática do ARENA. ARENA não é endossado pela Riot Games.
-            </td></tr>
-            </table></td></tr></table></body></html>
-            """;
+        if (!Configurado) return false;
+        var (html, texto) = ModeloEmail.Chamado(ArenaHttp.SitePrincipal, assunto, chamado);
+        try
+        {
+            await EnviarPronto(para, assunto, html, texto, ct, responderPara);
+            return true;
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogError("Falha ao enviar e-mail de chamado ({Provedor}): {Erro}", Provedor, ex.Message);
+            return false;
+        }
     }
 }

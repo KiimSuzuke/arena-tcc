@@ -241,7 +241,7 @@ public static class PlataformaEndpoints
         return await email.TentarEnviar(
             endereco,
             $"Seu código ARENA: {codigo}",
-            $"Olá, {nome}!\n\n" +
+            $"Ei, {nome},\n\n" +
             $"O seu código de verificação do ARENA é:\n\n{codigo}\n\n" +
             "Ele vale por 15 minutos. Digite o código na página Confirmar e-mail.\n\n" +
             "Se você não criou uma conta no ARENA, ignore esta mensagem.",

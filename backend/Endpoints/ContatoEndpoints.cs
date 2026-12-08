@@ -158,18 +158,24 @@ public static class ContatoEndpoints
                 var curto = protocolo.ToString()[..8].ToUpperInvariant();
                 var encaminhada = false;
 
+                var agora = DateTime.UtcNow;
+                var conversa = new[]
+                {
+                    new MensagemChamado(nome, null, agora, $"{assunto}\n\n{mensagem}", false)
+                };
+
                 if (enviador.Atendimento is string caixa)
                 {
-                    encaminhada = await enviador.TentarEnviar(
+                    encaminhada = await enviador.TentarEnviarChamado(
                         caixa,
-                        $"[ARENA Contato #{curto}] {assunto}",
-                        $"Nova mensagem pelo formulário de Contato.\n\n" +
-                        $"Nome: {nome}\nE-mail: {email}\nProtocolo: {protocolo}\n\n" +
-                        $"{mensagem}\n\n" +
-                        "Responda pelo painel de Administração (aba Atendimento) ou diretamente a este e-mail.",
+                        $"[ARENA Contato] #{curto} — {assunto}",
+                        new Chamado(curto, null,
+                            $"Nova mensagem pelo formulário de Contato, de {nome} ({email}). " +
+                            "Responda a este e-mail ou pelo painel de Administração (aba Atendimento).",
+                            ArenaHttp.SitePrincipal + "/admin?aba=atendimento",
+                            conversa, ResponderPorEmail: false),
                         cancellationToken,
-                        responderPara: email,
-                        botao: ("Abrir no painel", ArenaHttp.SitePrincipal + "/admin?aba=atendimento"));
+                        responderPara: email);
                 }
 
                 if (encaminhada)
@@ -180,14 +186,16 @@ public static class ContatoEndpoints
                     await marcar.ExecuteNonQueryAsync(cancellationToken);
                 }
 
-                await enviador.TentarEnviar(
+                await enviador.TentarEnviarChamado(
                     email,
-                    $"Recebemos a sua mensagem — protocolo #{curto}",
-                    $"Olá, {nome}!\n\n" +
-                    $"Recebemos a sua mensagem \"{assunto}\" e vamos responder neste e-mail.\n\n" +
-                    "Atendimento: segunda a sexta, das 10h às 22h (horário de Brasília).\n\n" +
-                    $"Protocolo: {protocolo}",
-                    cancellationToken);
+                    $"[ARENA Player Support] #{curto}",
+                    new Chamado(curto, nome,
+                        $"Recebemos a sua solicitação (#{curto}) \"{assunto}\" e vamos responder neste e-mail. " +
+                        "Atendimento: segunda a sexta, das 10h às 22h (horário de Brasília). " +
+                        "Se quiser acrescentar algo, é só responder a este e-mail.",
+                        null, conversa, ResponderPorEmail: enviador.Atendimento is not null),
+                    cancellationToken,
+                    responderPara: enviador.Atendimento);
 
                 await PlataformaEndpoints.NotificarAdministradores(
                     banco, "atendimento",
