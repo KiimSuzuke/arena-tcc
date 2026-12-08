@@ -8,7 +8,7 @@ namespace Arena.Api;
 public sealed record NomeRequest(string? Nome);
 public sealed record ServidorRequest(string? Nome, string? Cor);
 public sealed record CanalRequest(string? Nome, string? Tipo, string? Topico);
-public sealed record LobbyMensagemRequest(string? Texto, long? RespondeA);
+public sealed record LobbyMensagemRequest(string? Texto, long? RespondeA, long[]? Anexos = null);
 public sealed record ReacaoRequest(string? Emoji);
 public sealed record StatusRequest(string? Status);
 public sealed record VozEstadoRequest(bool Mudo, bool Surdo, bool Tela, bool Camera);
@@ -26,8 +26,14 @@ public static partial class LobbyEndpoints
         jsonb_build_object(
             'id', m.id,
             'chave', CASE WHEN m.canal_id IS NOT NULL THEN 'c' || m.canal_id ELSE 'd' || m.direta_id END,
-            'autor', jsonb_build_object('id', u.id, 'nome', u.nome, 'temFoto', u.foto_png IS NOT NULL),
+            'autor', jsonb_build_object('id', u.id, 'nome', u.nome, 'temFoto', u.foto_png IS NOT NULL,
+                                        'elite', EXISTS (SELECT 1 FROM public.elite_assinaturas ea WHERE ea.usuario_id = u.id AND ea.ate > now())),
             'texto', m.texto, 'criadaEm', m.criada_em, 'editadaEm', m.editada_em,
+            'anexos', COALESCE((
+                SELECT jsonb_agg(jsonb_build_object('id', a.id, 'nome', a.nome, 'tipo', a.tipo, 'tamanho', a.tamanho,
+                                                    'largura', a.largura, 'altura', a.altura) ORDER BY a.id)
+                FROM public.lobby_anexos a WHERE a.mensagem_id = m.id
+            ), '[]'::jsonb),
             'respondeA', (SELECT jsonb_build_object('id', r.id, 'texto', left(r.texto, 140), 'autor', ru.nome)
                           FROM public.lobby_mensagens r JOIN public.usuarios ru ON ru.id = r.autor_id
                           WHERE r.id = m.responde_a),
@@ -174,11 +180,11 @@ public static partial class LobbyEndpoints
         await using var comando = ArenaHttp.Comando(banco,
             """
             SELECT jsonb_build_object(
-                'eu', (SELECT jsonb_build_object('id', u.id, 'nome', u.nome, 'temFoto', u.foto_png IS NOT NULL)
+                'eu', (SELECT jsonb_build_object('id', u.id, 'nome', u.nome, 'temFoto', u.foto_png IS NOT NULL, 'elite', EXISTS (SELECT 1 FROM public.elite_assinaturas ea WHERE ea.usuario_id = u.id AND ea.ate > now()))
                        FROM public.usuarios u WHERE u.id = $1),
                 'amizades', COALESCE((
                     SELECT jsonb_agg(jsonb_build_object(
-                        'usuario', jsonb_build_object('id', o.id, 'nome', o.nome, 'temFoto', o.foto_png IS NOT NULL),
+                        'usuario', jsonb_build_object('id', o.id, 'nome', o.nome, 'temFoto', o.foto_png IS NOT NULL, 'elite', EXISTS (SELECT 1 FROM public.elite_assinaturas ea WHERE ea.usuario_id = o.id AND ea.ate > now())),
                         'status', a.status,
                         'enviada', a.solicitante = $1,
                         'desde', COALESCE(a.aceita_em, a.criada_em)) ORDER BY o.nome)
@@ -191,7 +197,7 @@ public static partial class LobbyEndpoints
                     FROM (
                         SELECT jsonb_build_object(
                             'id', d.id, 'chave', 'd' || d.id,
-                            'usuario', jsonb_build_object('id', o.id, 'nome', o.nome, 'temFoto', o.foto_png IS NOT NULL),
+                            'usuario', jsonb_build_object('id', o.id, 'nome', o.nome, 'temFoto', o.foto_png IS NOT NULL, 'elite', EXISTS (SELECT 1 FROM public.elite_assinaturas ea WHERE ea.usuario_id = o.id AND ea.ate > now())),
                             'ultimaMensagem', (SELECT jsonb_build_object('texto', left(m.texto, 80), 'criadaEm', m.criada_em, 'autorId', m.autor_id)
                                                FROM public.lobby_mensagens m WHERE m.direta_id = d.id ORDER BY m.id DESC LIMIT 1),
                             'naoLidas', (SELECT COUNT(*) FROM public.lobby_mensagens m
@@ -317,7 +323,7 @@ public static partial class LobbyEndpoints
 
         await using var comando = ArenaHttp.Comando(banco,
             """
-            SELECT COALESCE(jsonb_agg(jsonb_build_object('id', u.id, 'nome', u.nome, 'temFoto', u.foto_png IS NOT NULL)), '[]'::jsonb)::text
+            SELECT COALESCE(jsonb_agg(jsonb_build_object('id', u.id, 'nome', u.nome, 'temFoto', u.foto_png IS NOT NULL, 'elite', EXISTS (SELECT 1 FROM public.elite_assinaturas ea WHERE ea.usuario_id = u.id AND ea.ate > now()))), '[]'::jsonb)::text
             FROM (
                 SELECT * FROM public.usuarios
                 WHERE desativado = FALSE AND id <> $1
@@ -507,6 +513,16 @@ public static partial class LobbyEndpoints
                 'id', s.id, 'nome', s.nome, 'cor', s.cor, 'donoId', s.dono_id,
                 'convite', s.convite,
                 'papel', eu.papel,
+                'impulsos', (SELECT COUNT(*) FROM public.lobby_impulsos i WHERE i.servidor_id = s.id),
+                'meusImpulsos', (SELECT COUNT(*) FROM public.lobby_impulsos i WHERE i.servidor_id = s.id AND i.usuario_id = $2),
+                'nivel', (SELECT CASE WHEN n >= 14 THEN 3 WHEN n >= 7 THEN 2 WHEN n >= 2 THEN 1 ELSE 0 END
+                          FROM (SELECT COUNT(*) AS n FROM public.lobby_impulsos i WHERE i.servidor_id = s.id) x),
+                'vagasEmoji', (SELECT CASE WHEN n >= 14 THEN 100 WHEN n >= 7 THEN 50 WHEN n >= 2 THEN 25 ELSE 10 END
+                               FROM (SELECT COUNT(*) AS n FROM public.lobby_impulsos i WHERE i.servidor_id = s.id) x),
+                'emojis', COALESCE((
+                    SELECT jsonb_agg(jsonb_build_object('id', e.id, 'nome', e.nome) ORDER BY e.nome)
+                    FROM public.lobby_emojis e WHERE e.servidor_id = s.id
+                ), '[]'::jsonb),
                 'canais', COALESCE((
                     SELECT jsonb_agg(jsonb_build_object(
                         'id', c.id, 'chave', 'c' || c.id, 'nome', c.nome, 'tipo', c.tipo, 'topico', c.topico,
@@ -520,7 +536,9 @@ public static partial class LobbyEndpoints
                 ), '[]'::jsonb),
                 'membros', COALESCE((
                     SELECT jsonb_agg(jsonb_build_object(
-                        'id', u.id, 'nome', u.nome, 'temFoto', u.foto_png IS NOT NULL, 'papel', lm.papel
+                        'id', u.id, 'nome', u.nome, 'temFoto', u.foto_png IS NOT NULL, 'papel', lm.papel,
+                        'elite', EXISTS (SELECT 1 FROM public.elite_assinaturas ea WHERE ea.usuario_id = u.id AND ea.ate > now()),
+                        'impulsiona', EXISTS (SELECT 1 FROM public.lobby_impulsos i WHERE i.servidor_id = s.id AND i.usuario_id = u.id)
                     ) ORDER BY CASE lm.papel WHEN 'dono' THEN 0 WHEN 'moderador' THEN 1 ELSE 2 END, u.nome)
                     FROM public.lobby_membros lm JOIN public.usuarios u ON u.id = lm.usuario_id
                     WHERE lm.servidor_id = s.id AND u.desativado = FALSE
@@ -734,34 +752,92 @@ public static partial class LobbyEndpoints
     {
         var eu = ArenaHttp.UsuarioId(context);
         var texto = (dados.Texto ?? "").Trim();
-        if (texto.Length == 0) return ArenaHttp.Erro("Escreva uma mensagem.");
-        if (texto.Length > 2000) return ArenaHttp.Erro("A mensagem pode ter até 2000 caracteres.");
+        var anexos = (dados.Anexos ?? []).Distinct().Take(5).ToArray();
+        if (anexos.Length > 4) return ArenaHttp.Erro("Envie até 4 imagens por mensagem.");
+        if (texto.Length == 0 && anexos.Length == 0) return ArenaHttp.Erro("Escreva uma mensagem.");
+        var elite = await EliteEndpoints.EhElite(banco, eu, ct);
+        var limite = elite ? EliteEndpoints.LimiteTextoElite : EliteEndpoints.LimiteTextoGratis;
+        if (texto.Length > limite)
+            return ArenaHttp.Erro(elite
+                ? $"A mensagem pode ter até {limite} caracteres."
+                : $"A mensagem pode ter até {limite} caracteres. Com o ARENA Elite, até {EliteEndpoints.LimiteTextoElite}.");
 
         var destinatarios = await Participantes(banco, chave, eu, ct, exigirTexto: true);
         if (destinatarios is null) return ArenaHttp.Erro("Conversa não encontrada.", 404);
 
         var id = int.Parse(chave[1..]);
         var coluna = chave[0] == 'c' ? "canal_id" : "direta_id";
+        texto = await ValidarEmojis(banco, texto, chave, elite, ct);
 
-        await using var comando = ArenaHttp.Comando(banco,
+        long mensagemId;
+        await using (var comando = ArenaHttp.Comando(banco,
             $"""
             WITH m AS (
                 INSERT INTO public.lobby_mensagens ({coluna}, autor_id, texto, responde_a)
                 VALUES ($1, $2, $3, (SELECT r.id FROM public.lobby_mensagens r WHERE r.id = $4::bigint AND r.{coluna} = $1))
-                RETURNING *
+                RETURNING id
             ), lida AS (
                 INSERT INTO public.lobby_leituras (usuario_id, chave, ultima_lida)
                 SELECT $2, $5, id FROM m
                 ON CONFLICT (usuario_id, chave) DO UPDATE SET ultima_lida = EXCLUDED.ultima_lida
             )
-            SELECT {MensagemJson}::text FROM m JOIN public.usuarios u ON u.id = m.autor_id
-            """, id, eu, texto, (object?)dados.RespondeA ?? DBNull.Value, chave);
+            SELECT id FROM m
+            """, id, eu, texto, (object?)dados.RespondeA ?? DBNull.Value, chave))
+        {
+            mensagemId = (long)(await comando.ExecuteScalarAsync(ct))!;
+        }
 
-        var json = (string)(await comando.ExecuteScalarAsync(ct))!;
+        // Imagens enviadas antes (POST /anexos) passam a pertencer à mensagem.
+        if (anexos.Length > 0)
+        {
+            await using var ligar = ArenaHttp.Comando(banco,
+                """
+                UPDATE public.lobby_anexos SET mensagem_id = $1
+                WHERE id = ANY($2) AND autor_id = $3 AND mensagem_id IS NULL
+                """, mensagemId, anexos, eu);
+            await ligar.ExecuteNonQueryAsync(ct);
+        }
+
+        await using var buscar = ArenaHttp.Comando(banco,
+            $"SELECT {MensagemJson}::text FROM public.lobby_mensagens m JOIN public.usuarios u ON u.id = m.autor_id WHERE m.id = $1",
+            mensagemId);
+        var json = (string)(await buscar.ExecuteScalarAsync(ct))!;
         using var documento = JsonDocument.Parse(json);
         canal.Enviar(destinatarios, new { tipo = "mensagem", chave, mensagem = documento.RootElement });
         if (chave[0] == 'd') canal.Enviar(destinatarios, new { tipo = "diretas" });
         return Results.Text(json, "application/json");
+    }
+
+    // Emojis próprios (<:nome:id>): do mesmo servidor, para todos; de outro
+    // servidor ou em conversa direta, só no ARENA Elite (senão viram :nome:).
+    [GeneratedRegex(@"<:([a-z0-9_]{2,32}):(\d{1,9})>")]
+    private static partial Regex EmojiProprio();
+
+    private static async Task<string> ValidarEmojis(NpgsqlDataSource banco, string texto, string chave, bool elite, CancellationToken ct)
+    {
+        var usados = EmojiProprio().Matches(texto).Select(m => int.Parse(m.Groups[2].Value)).Distinct().Take(50).ToArray();
+        if (usados.Length == 0) return texto;
+
+        var servidorDaConversa = 0;
+        if (chave[0] == 'c')
+        {
+            await using var c = ArenaHttp.Comando(banco, "SELECT servidor_id FROM public.lobby_canais WHERE id = $1", int.Parse(chave[1..]));
+            servidorDaConversa = await c.ExecuteScalarAsync(ct) is int s ? s : 0;
+        }
+
+        var existentes = new Dictionary<int, (string Nome, int Servidor)>();
+        await using (var c = ArenaHttp.Comando(banco, "SELECT id, nome, servidor_id FROM public.lobby_emojis WHERE id = ANY($1)", usados))
+        await using (var l = await c.ExecuteReaderAsync(ct))
+        {
+            while (await l.ReadAsync(ct)) existentes[l.GetInt32(0)] = (l.GetString(1), l.GetInt32(2));
+        }
+
+        return EmojiProprio().Replace(texto, m =>
+        {
+            var id = int.Parse(m.Groups[2].Value);
+            if (!existentes.TryGetValue(id, out var e)) return $":{m.Groups[1].Value}:";
+            return elite || e.Servidor == servidorDaConversa ? $"<:{e.Nome}:{id}>" : $":{e.Nome}:";
+        });
     }
 
     private static async Task<IResult> EditarMensagem(
@@ -769,7 +845,18 @@ public static partial class LobbyEndpoints
     {
         var eu = ArenaHttp.UsuarioId(context);
         var texto = (dados.Texto ?? "").Trim();
-        if (texto.Length is 0 or > 2000) return ArenaHttp.Erro("A mensagem precisa ter de 1 a 2000 caracteres.");
+        var elite = await EliteEndpoints.EhElite(banco, eu, ct);
+        var limite = elite ? EliteEndpoints.LimiteTextoElite : EliteEndpoints.LimiteTextoGratis;
+        if (texto.Length == 0 || texto.Length > limite) return ArenaHttp.Erro($"A mensagem precisa ter de 1 a {limite} caracteres.");
+        await using (var onde = ArenaHttp.Comando(banco,
+            """
+            SELECT CASE WHEN canal_id IS NOT NULL THEN 'c' || canal_id ELSE 'd' || direta_id END
+            FROM public.lobby_mensagens WHERE id = $1 AND autor_id = $2
+            """, id, eu))
+        {
+            if (await onde.ExecuteScalarAsync(ct) is not string chaveMensagem) return ArenaHttp.Erro("Mensagem não encontrada.", 404);
+            texto = await ValidarEmojis(banco, texto, chaveMensagem, elite, ct);
+        }
 
         await using var comando = ArenaHttp.Comando(banco,
             $"""

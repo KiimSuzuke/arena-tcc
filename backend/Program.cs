@@ -419,6 +419,7 @@ app.MapearBanco();
 app.MapearSuporte();
 app.MapearLobby();
 app.MapearAplicativo();
+app.MapearElite();
 app.MapearDiagnostico();
 app.MapearLolDados();
 app.MapearTft();

@@ -43,3 +43,22 @@ export const EMOJIS = [
   "😀", "😁", "😂", "🤣", "😊", "😍", "😎", "🤔", "😴", "😭", "😡", "🥳", "🤯", "😱", "🙏", "👏",
   "👍", "👎", "💪", "🔥", "✨", "🎉", "💜", "❤️", "💀", "👀", "🏆", "🎮", "⚔️", "🛡️", "🎯", "🚀",
 ];
+
+// ARENA Elite: decorações do avatar e temas do app.
+export const DECORACOES = [
+  { id: "nenhuma", nome: "Nenhuma" },
+  { id: "neon", nome: "Neon" },
+  { id: "fogo", nome: "Fogo" },
+  { id: "galaxia", nome: "Galáxia" },
+  { id: "cristal", nome: "Cristal" },
+  { id: "aurora", nome: "Aurora" },
+];
+
+export const TEMAS = [
+  { id: "padrao", nome: "Padrão", cores: ["#1b1926", "#6b4ef0"] },
+  { id: "meia-noite", nome: "Meia-noite", cores: ["#05060a", "#3b82f6"] },
+  { id: "aurora", nome: "Aurora", cores: ["#0b1d1b", "#22c55e"] },
+  { id: "sakura", nome: "Sakura", cores: ["#25141d", "#ec4899"] },
+  { id: "oceano", nome: "Oceano", cores: ["#0a1a2b", "#06b6d4"] },
+  { id: "brasa", nome: "Brasa", cores: ["#211208", "#f97316"] },
+];

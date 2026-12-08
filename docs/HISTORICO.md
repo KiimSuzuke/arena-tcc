@@ -201,3 +201,24 @@ e, se o site não estiver em `http://localhost:5173`, `Arena:FrontendUrl`.
   - Android: `apps/mobile/variante.mjs` (`gg.arena.lobby`, `ARENA-Lobby.apk`).
   - Navegador: `lobby.webmanifest` (instala "ARENA Lobby" separado do ARENA).
 - Dentro do app do Lobby, páginas que não são do bate-papo abrem no ARENA.
+
+## ARENA Elite — assinatura premium do Lobby (8/12/2026)
+
+Recursos no estilo das assinaturas premium de apps de chat (nome próprio,
+"Elite", para não usar marca de terceiros). Migração `2026-12-08_15_elite.sql`.
+
+| Recurso | Grátis | Elite |
+|---|---|---|
+| Transmissão de tela | 1280×720, 30 fps | 1920×1080, 60 fps |
+| Mensagem | 2000 caracteres | 4000 caracteres |
+| Imagens anexadas | até 2 MB | até 10 MB |
+| Emojis do servidor | só no próprio servidor | em qualquer servidor e nas diretas |
+| Perfil | bio e status | + banner, cor de destaque, decoração do avatar e tema do app |
+| Impulsos de servidor | — | 2 (nível 1/2/3 com 2/7/14 impulsos: 25/50/100 vagas de emoji) |
+
+- Perfil clicável (cartão com bio, status, servidores em comum, Mensagem/Ligar).
+- Envio de imagens (colar, arrastar ou botão +), emojis próprios de cada servidor.
+- Ativação por código de presente (`XXXX-XXXX-XXXX-XXXX`) ou concessão do
+  administrador em `/lobby/elite`. Pagamento: configure `Elite__LinkAssinatura`
+  (link do seu provedor) e, se quiser, `Elite__PrecoMensal` / `Elite__PrecoAnual`.
+- Testes: etapa 21 do `testes/ponta-a-ponta.sh`.

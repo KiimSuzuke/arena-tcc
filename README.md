@@ -116,6 +116,11 @@ Chamadas de voz, câmera e transmissão de tela usam WebRTC direto entre as pess
 (até 10 por sala); o backend só repassa a sinalização pelo canal de eventos (SSE).
 Redes muito restritas (sem conexão direta) podem precisar de um servidor TURN.
 
+**ARENA Elite** (`/lobby/elite`): transmissão em 1080p60, mensagens e imagens maiores,
+emojis do servidor em qualquer conversa, perfil personalizado e impulsos de servidor.
+Ativação por código de presente ou pelo administrador; tabela completa em
+[`docs/HISTORICO.md`](docs/HISTORICO.md).
+
 Detalhes em [`docs/DEPLOY.md`](docs/DEPLOY.md) e [`database/README.md`](database/README.md).
 
 ---

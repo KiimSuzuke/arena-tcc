@@ -58,8 +58,9 @@ import org.webrtc.VideoTrack;
 @CapacitorPlugin(name = "TelaNativa")
 public class TelaNativaPlugin extends Plugin {
 
-    private static final int LADO_MAIOR = 1920;
-    private static final int LADO_MENOR = 1080;
+    // Resolução máxima (o plano da pessoa define: Elite 1920×1080, grátis 1280×720).
+    private int ladoMaior = 1920;
+    private int ladoMenor = 1080;
 
     private final Map<String, PeerConnection> pares = new HashMap<>();
     private final Map<String, RtpSender> remetentes = new HashMap<>();
@@ -329,6 +330,10 @@ public class TelaNativaPlugin extends Plugin {
     private void lerOpcoes(PluginCall call) {
         Integer f = call.getInt("fps");
         if (f != null && f > 0 && f <= 60) fps = f;
+        Integer maior = call.getInt("ladoMaior");
+        Integer menor = call.getInt("ladoMenor");
+        if (maior != null && maior >= 320 && maior <= 1920) ladoMaior = maior;
+        if (menor != null && menor >= 180 && menor <= 1080) ladoMenor = menor;
         Integer taxa = call.getInt("maxBitrate");
         if (taxa != null && taxa >= 500_000 && taxa <= 12_000_000) maxBitrate = taxa;
 
@@ -380,8 +385,8 @@ public class TelaNativaPlugin extends Plugin {
 
         int w = Math.max(1, metricas.widthPixels);
         int h = Math.max(1, metricas.heightPixels);
-        double limiteW = w >= h ? LADO_MAIOR : LADO_MENOR;
-        double limiteH = w >= h ? LADO_MENOR : LADO_MAIOR;
+        double limiteW = w >= h ? ladoMaior : ladoMenor;
+        double limiteH = w >= h ? ladoMenor : ladoMaior;
         double escala = Math.min(1.0, Math.min(limiteW / w, limiteH / h));
         largura = ((int) Math.round(w * escala)) & ~1;
         altura = ((int) Math.round(h * escala)) & ~1;

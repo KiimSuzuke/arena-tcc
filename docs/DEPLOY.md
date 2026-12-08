@@ -50,6 +50,7 @@ Não é preciso rodar nenhum script: as tabelas são criadas pelo backend.
 | `Arena__EmailAtendimento` | Caixa que recebe o Contato e os pedidos de Coach (padrão: pensenumpense@gmail.com) |
 | `Arena__Empresa__RazaoSocial`, `Arena__Empresa__Cnpj`, `Arena__Empresa__Endereco` | Dados da empresa exibidos nos Termos, na Privacidade e no rodapé |
 | `Arena__ExigirEmailVerificado` | `false` para não exigir e-mail confirmado ao criar equipes, campeonatos e pedidos de coaching |
+| `Elite__LinkAssinatura`, `Elite__PrecoMensal`, `Elite__PrecoAnual` | Link de pagamento do ARENA Elite (do seu provedor) e preços exibidos em `/lobby/elite`; sem link, o Elite é ativado só por código de presente ou pelo administrador |
 
 ### E-mails (verificação, contato, coach, recuperação de senha)
 

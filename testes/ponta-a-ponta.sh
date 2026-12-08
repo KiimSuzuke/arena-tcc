@@ -412,6 +412,69 @@ checar "Lobby pode usar microfone, câmera e tela" 'curl -s -D - -o /dev/null "$
 checar "Versão do app Android para o aviso de atualização" 'curl -sf "$API/aplicativo/android" | grep -q "ARENA.apk"'
 post /logout > /dev/null
 
+echo "21. ARENA Elite (premium do Lobby: presentes, limites, perfil, emojis, impulsos e imagens)"
+COOKIES="$ADMIN_COOKIES"
+post /login "{\"email\":\"admin.ci@arena.test\",\"senha\":\"$SENHA\"}" > /dev/null
+upload() { curl -s -b "$COOKIES" -c "$COOKIES" -o /tmp/resposta -w "%{http_code}" -H "Content-Type: application/octet-stream" \
+             -H "X-Arena-Request: 1" -H "Origin: $ORIGEM" -X POST --data-binary @"$2" "$API$1"; }
+echo "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" | base64 -d > /tmp/ci.png
+echo "isto não é uma imagem" > /tmp/ci.txt
+LONGA=$(printf 'a%.0s' $(seq 1 2500))
+checar "planos do Elite (página pública)" '[[ $(curl -s "$API/elite" | jq ".planos | length") -eq 2 ]]'
+post /lobby/servidores "{\"nome\":\"Elite CI\"}" > /dev/null
+SE=$(jq ".id" /tmp/resposta)
+SEJ=$(get /lobby/servidores/$SE)
+SEG=$(echo "$SEJ" | jq -r "[.servidor.canais[] | select(.tipo == \"texto\")][0].chave")
+COOKIES="$T1_COOKIES"
+post /lobby/convites/$(echo "$SEJ" | jq -r ".servidor.convite") > /dev/null
+checar "sem Elite: situação e limites do plano grátis" '[[ $(get /elite | jq ".elite") == false && $(get /elite | jq ".limites.texto") -eq 2000 ]]'
+checar "sem Elite: bio e status liberados" '[[ $(post /lobby/perfil "{\"bio\":\"Jogo TFT\",\"statusTexto\":\"ranqueando\",\"statusEmoji\":\"🎮\"}") == 200 ]]'
+checar "sem Elite: banner e tema bloqueados" '[[ $(post /lobby/perfil "{\"bannerDe\":\"#ff0000\",\"tema\":\"sakura\"}") == 403 ]]'
+checar "sem Elite: mensagem de 2500 caracteres recusada" '[[ $(post /lobby/conversas/$SEG/mensagens "{\"texto\":\"$LONGA\"}") == 400 ]]'
+checar "sem Elite: não impulsiona servidor" '[[ $(post /lobby/servidores/$SE/impulsionar) == 403 ]]'
+checar "enviar imagem" '[[ $(upload "/lobby/anexos?nome=ci.png&largura=1&altura=1" /tmp/ci.png) == 200 ]]'
+ANX=$(jq ".id" /tmp/resposta)
+checar "arquivo que não é imagem é recusado" '[[ $(upload "/lobby/anexos?nome=x.png" /tmp/ci.txt) == 400 ]]'
+checar "mensagem só com imagem" '[[ $(post /lobby/conversas/$SEG/mensagens "{\"texto\":\"\",\"anexos\":[$ANX]}") == 200 && $(jq ".anexos | length" /tmp/resposta) -eq 1 ]]'
+COOKIES="$ADMIN_COOKIES"
+checar "membro do servidor vê a imagem" '[[ $(curl -s -o /dev/null -w "%{http_code}" -b "$COOKIES" "$API/lobby/anexos/$ANX") == 200 ]]'
+COOKIES="$JOGADOR_COOKIES"
+checar "quem não está no servidor não vê a imagem" '[[ $(curl -s -o /dev/null -w "%{http_code}" -b "$COOKIES" "$API/lobby/anexos/$ANX") == 404 ]]'
+COOKIES="$ADMIN_COOKIES"
+checar "moderação adiciona emoji ao servidor" '[[ $(upload "/lobby/servidores/$SE/emojis?nome=gg_ci" /tmp/ci.png) == 200 ]]'
+EMO=$(jq ".id" /tmp/resposta)
+checar "servidor com o emoji, nível 0 e 10 vagas" '[[ $(get /lobby/servidores/$SE | jq ".servidor.emojis | length") -eq 1 && $(get /lobby/servidores/$SE | jq ".servidor.nivel") -eq 0 && $(get /lobby/servidores/$SE | jq ".servidor.vagasEmoji") -eq 10 ]]'
+checar "imagem do emoji" '[[ $(curl -s -o /dev/null -w "%{http_code}" -b "$COOKIES" "$API/lobby/emojis/$EMO/imagem") == 200 ]]'
+checar "admin gera códigos de presente" '[[ $(post /elite/admin/presentes "{\"dias\":30,\"quantidade\":2,\"observacao\":\"CI\"}") == 200 && $(jq ".codigos | length" /tmp/resposta) -eq 2 ]]'
+CODIGO=$(jq -r ".codigos[0]" /tmp/resposta)
+checar "lista de presentes (admin)" '[[ $(get /elite/admin/presentes | jq "[.[] | select(.observacao == \"CI\")] | length") -ge 2 ]]'
+COOKIES="$T1_COOKIES"
+checar "quem não é admin não gera presentes" '[[ $(post /elite/admin/presentes "{\"dias\":30,\"quantidade\":1}") == 403 ]]'
+post /lobby/amigos/$EU > /dev/null
+COOKIES="$ADMIN_COOKIES"
+post /lobby/amigos/$T1/aceitar > /dev/null
+post /lobby/diretas/$T1 > /dev/null
+DM2=$(jq -r ".chave" /tmp/resposta)
+COOKIES="$T1_COOKIES"
+checar "sem Elite: emoji do servidor funciona no próprio servidor" '[[ $(post /lobby/conversas/$SEG/mensagens "{\"texto\":\"<:gg_ci:$EMO>\"}") == 200 && $(jq -r ".texto" /tmp/resposta) == "<:gg_ci:$EMO>" ]]'
+checar "sem Elite: emoji de servidor vira texto na conversa direta" '[[ $(post /lobby/conversas/$DM2/mensagens "{\"texto\":\"<:gg_ci:$EMO>\"}") == 200 && $(jq -r ".texto" /tmp/resposta) == ":gg_ci:" ]]'
+checar "resgatar código de presente" '[[ $(post /elite/resgatar "{\"codigo\":\"$CODIGO\"}") == 200 && $(get /elite | jq ".elite") == true ]]'
+checar "código não vale duas vezes" '[[ $(post /elite/resgatar "{\"codigo\":\"$CODIGO\"}") == 404 ]]'
+checar "com Elite: mensagem de 2500 caracteres e selo Elite" '[[ $(post /lobby/conversas/$SEG/mensagens "{\"texto\":\"$LONGA\"}") == 200 && $(jq ".autor.elite" /tmp/resposta) == true ]]'
+checar "com Elite: emoji de qualquer servidor na conversa direta" '[[ $(post /lobby/conversas/$DM2/mensagens "{\"texto\":\"<:gg_ci:$EMO>\"}") == 200 && $(jq -r ".texto" /tmp/resposta) == "<:gg_ci:$EMO>" ]]'
+checar "com Elite: banner, decoração e tema no perfil" '[[ $(post /lobby/perfil "{\"bio\":\"Elite\",\"bannerDe\":\"#ff0000\",\"bannerAte\":\"#0000ff\",\"decoracao\":\"neon\",\"tema\":\"sakura\"}") == 200 && $(get /lobby/perfis/$T1 | jq -r ".perfil.tema") == "sakura" && $(get /lobby/perfis/$T1 | jq ".perfil.elite") == true ]]'
+checar "2 impulsos sobem o servidor ao nível 1 (25 vagas)" '[[ $(post /lobby/servidores/$SE/impulsionar) == 200 && $(post /lobby/servidores/$SE/impulsionar) == 200 && $(get /lobby/servidores/$SE | jq ".servidor.nivel") -eq 1 && $(get /lobby/servidores/$SE | jq ".servidor.vagasEmoji") -eq 25 ]]'
+checar "terceiro impulso recusado" '[[ $(post /lobby/servidores/$SE/impulsionar) == 409 ]]'
+checar "retirar um impulso volta ao nível 0" '[[ $(post /lobby/servidores/$SE/impulsos/remover) == 200 && $(get /lobby/servidores/$SE | jq ".servidor.nivel") -eq 0 ]]'
+COOKIES="$ADMIN_COOKIES"
+checar "admin tira os dias de Elite" '[[ $(post /elite/admin/conceder "{\"usuarioId\":$T1,\"dias\":-400}") == 200 ]]'
+COOKIES="$T1_COOKIES"
+checar "Elite encerrado volta aos limites grátis" '[[ $(get /elite | jq ".elite") == false && $(post /lobby/conversas/$SEG/mensagens "{\"texto\":\"$LONGA\"}") == 400 ]]'
+COOKIES="$ADMIN_COOKIES"
+post /lobby/servidores/$SE/excluir > /dev/null
+post /lobby/amigos/$T1/remover > /dev/null
+post /logout > /dev/null
+
 rm -f "$COOKIES"
 echo
 if [[ $FALHAS -eq 0 ]]; then echo "Todos os testes passaram."; else echo "$FALHAS teste(s) falharam."; exit 1; fi

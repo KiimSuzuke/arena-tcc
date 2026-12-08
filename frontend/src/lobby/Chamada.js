@@ -76,14 +76,25 @@ class Par {
       // A transmissão traz vídeo e, às vezes, o som do computador no mesmo
       // stream: cada um é limpo quando a sua faixa sai.
       const aoSair = () => {
-        if (track.kind === "video" && this.video === stream && stream.getVideoTracks().length === 0) this.video = null;
-        if (track.kind === "audio" && this.audioTela === stream && stream.getAudioTracks().length === 0) this.audioTela = null;
+        if (
+          track.kind === "video" &&
+          this.video === stream &&
+          stream.getVideoTracks().length === 0
+        )
+          this.video = null;
+        if (
+          track.kind === "audio" &&
+          this.audioTela === stream &&
+          stream.getAudioTracks().length === 0
+        )
+          this.audioTela = null;
         chamada.notificar();
       };
       stream.addEventListener("removetrack", aoSair);
       track.addEventListener("ended", () => {
         if (track.kind === "video" && this.video === stream) this.video = null;
-        if (track.kind === "audio" && this.audioTela === stream) this.audioTela = null;
+        if (track.kind === "audio" && this.audioTela === stream)
+          this.audioTela = null;
         chamada.notificar();
       });
       if (track.kind === "audio") {
@@ -93,7 +104,8 @@ class Par {
       } else {
         this.video = stream;
       }
-      if (track.kind === "audio" && this.audio === stream) chamada.monitorarFala(outroId, stream);
+      if (track.kind === "audio" && this.audio === stream)
+        chamada.monitorarFala(outroId, stream);
       chamada.notificar();
     };
 
@@ -157,15 +169,17 @@ class Par {
     const remetente = this.remetenteVideo;
     if (!remetente) return;
     const outros = Math.max(1, this.chamada.pares.size);
+    // Cada pessoa envia para todas: divide a taxa quando a sala enche.
+    const { maxBitrate: teto, fps } = this.chamada.qualidade;
     const maxBitrate = Math.round(
-      Math.max(2_500_000, Math.min(8_000_000, 16_000_000 / outros)),
+      Math.max(Math.min(teto, 2_500_000), Math.min(teto, (teto * 2) / outros)),
     );
     const parametros = remetente.getParameters();
     // Antes da negociação ainda não há codificação: ajusta quando estabilizar.
     if (!parametros.encodings?.length) return;
     for (const codificacao of parametros.encodings) {
       codificacao.maxBitrate = maxBitrate;
-      codificacao.maxFramerate = 60;
+      codificacao.maxFramerate = fps;
       codificacao.scaleResolutionDownBy = 1;
     }
     // Transmissão: mantém 1920×1080; a taxa alta segura os 60 fps.
@@ -286,10 +300,17 @@ class Par {
   }
 }
 
+// Qualidade de transmissão por plano (ARENA Elite: Full HD a 60 fps).
+export const QUALIDADE = {
+  elite: { largura: 1920, altura: 1080, fps: 60, maxBitrate: 8_000_000 },
+  gratis: { largura: 1280, altura: 720, fps: 30, maxBitrate: 2_500_000 },
+};
+
 export class Chamada {
-  constructor({ sala, eu, aoMudar }) {
+  constructor({ sala, eu, aoMudar, elite = false }) {
     this.sala = sala;
     this.eu = eu;
+    this.qualidade = elite ? QUALIDADE.elite : QUALIDADE.gratis;
     this.aoMudar = aoMudar;
     this.pares = new Map();
     this.local = null;
@@ -414,9 +435,9 @@ export class Chamada {
     }
     const stream = await navigator.mediaDevices.getDisplayMedia({
       video: {
-        width: { ideal: 1920, max: 1920 },
-        height: { ideal: 1080, max: 1080 },
-        frameRate: { ideal: 60, max: 60 },
+        width: { ideal: this.qualidade.largura, max: this.qualidade.largura },
+        height: { ideal: this.qualidade.altura, max: this.qualidade.altura },
+        frameRate: { ideal: this.qualidade.fps, max: this.qualidade.fps },
       },
       // Som do computador/aba (opcional, a pessoa escolhe). Sem processamento
       // de voz, para música e jogo saírem como são; sem o som do próprio ARENA.
@@ -433,9 +454,9 @@ export class Chamada {
     if (faixa && "contentHint" in faixa) faixa.contentHint = "motion";
     await faixa
       ?.applyConstraints({
-        width: { ideal: 1920 },
-        height: { ideal: 1080 },
-        frameRate: { ideal: 60 },
+        width: { ideal: this.qualidade.largura, max: this.qualidade.largura },
+        height: { ideal: this.qualidade.altura, max: this.qualidade.altura },
+        frameRate: { ideal: this.qualidade.fps, max: this.qualidade.fps },
       })
       .catch(() => null);
     this.definirVideo(stream, "tela");
@@ -460,7 +481,14 @@ export class Chamada {
         }),
       );
     }
-    await tela.iniciar({ iceServers: ICE, fps: 60, maxBitrate: 8_000_000 });
+    const q = this.qualidade;
+    await tela.iniciar({
+      iceServers: ICE,
+      fps: q.fps,
+      maxBitrate: q.maxBitrate,
+      ladoMaior: q.largura,
+      ladoMenor: q.altura,
+    });
     if (this.encerrada) {
       tela.parar().catch(() => null);
       return;
@@ -487,9 +515,9 @@ export class Chamada {
     if (this.telaNativa) this.pararVideo();
     const stream = await navigator.mediaDevices.getUserMedia({
       video: {
-        width: { ideal: 1920 },
-        height: { ideal: 1080 },
-        frameRate: { ideal: 60 },
+        width: { ideal: this.qualidade.largura },
+        height: { ideal: this.qualidade.altura },
+        frameRate: { ideal: this.qualidade.fps, max: this.qualidade.fps },
       },
       audio: false,
     });

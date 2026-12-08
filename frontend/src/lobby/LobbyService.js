@@ -28,7 +28,7 @@ export const lobby = {
   entrarConvite: (codigo) => post(`/convites/${encodeURIComponent(codigo)}`),
 
   mensagens: (chave, antes, signal) => get(`/conversas/${chave}/mensagens${antes ? `?antes=${antes}` : ""}`, signal),
-  enviar: (chave, texto, respondeA) => post(`/conversas/${chave}/mensagens`, { texto, respondeA }),
+  enviar: (chave, texto, respondeA, anexos) => post(`/conversas/${chave}/mensagens`, { texto, respondeA, anexos }),
   lida: (chave) => post(`/conversas/${chave}/lida`),
   digitando: (chave) => post(`/conversas/${chave}/digitando`).catch(() => null),
   editar: (id, texto) => post(`/mensagens/${id}/editar`, { texto }),
@@ -40,8 +40,53 @@ export const lobby = {
   estadoVoz: (sala, estado) => post(`/voz/${sala}/estado`, estado),
   sinal: (para, sala, dados) => post("/voz/sinal", { para, sala, dados }),
 
+  // Perfil do Lobby, emojis dos servidores, impulsos e imagens
+  perfil: (id, signal) => get(`/perfis/${id}`, signal),
+  salvarPerfil: (perfil) => post("/perfil", perfil),
+  meusEmojis: (signal) => get("/emojis", signal),
+  enviarEmoji: (servidorId, nome, arquivo) => enviarArquivo(`/lobby/servidores/${servidorId}/emojis?nome=${encodeURIComponent(nome)}`, arquivo),
+  excluirEmoji: (id) => post(`/emojis/${id}/excluir`),
+  impulsionar: (servidorId) => post(`/servidores/${servidorId}/impulsionar`),
+  removerImpulso: (servidorId) => post(`/servidores/${servidorId}/impulsos/remover`),
+  enviarAnexo: (arquivo, largura, altura) =>
+    enviarArquivo(
+      `/lobby/anexos?nome=${encodeURIComponent(arquivo.name || "imagem")}${largura ? `&largura=${largura}&altura=${altura}` : ""}`,
+      arquivo
+    ),
+
   eventos: (aoEvento, aoEstado, aoReconectar) =>
     ouvirEventos("/lobby/eventos", { aoEvento, aoEstado, aoReconectar }),
 };
+
+// ARENA Elite (premium do Lobby)
+export const elite = {
+  situacao: (signal) => requisitar("/elite", { signal }),
+  resgatar: (codigo) => requisitar("/elite/resgatar", { metodo: "POST", corpo: { codigo } }),
+  presentes: (signal) => requisitar("/elite/admin/presentes", { signal }),
+  criarPresentes: (dias, quantidade, observacao) =>
+    requisitar("/elite/admin/presentes", { metodo: "POST", corpo: { dias, quantidade, observacao } }),
+  excluirPresente: (codigo) => requisitar(`/elite/admin/presentes/${encodeURIComponent(codigo)}/excluir`, { metodo: "POST", corpo: {} }),
+  conceder: (usuarioId, dias) => requisitar("/elite/admin/conceder", { metodo: "POST", corpo: { usuarioId, dias } }),
+};
+
+// Envia um arquivo (imagem) como corpo da requisição.
+async function enviarArquivo(caminho, arquivo) {
+  const resposta = await fetch(`${API_URL}${caminho}`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "X-Arena-Request": "1", "Content-Type": arquivo.type || "application/octet-stream" },
+    body: arquivo,
+  });
+  const dados = await resposta.json().catch(() => null);
+  if (!resposta.ok) {
+    const erro = new Error(dados?.mensagem ?? dados?.erro ?? "Não foi possível enviar o arquivo.");
+    erro.status = resposta.status;
+    throw erro;
+  }
+  return dados;
+}
+
+export const imagemEmoji = (id) => `${API_URL}/lobby/emojis/${id}/imagem`;
+export const imagemAnexo = (id) => `${API_URL}/lobby/anexos/${id}`;
 
 export const avatarDe = (usuario) => (usuario?.temFoto ? `${API_URL}/lobby/avatar/${usuario.id}` : null);

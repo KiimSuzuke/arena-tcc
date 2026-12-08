@@ -6,7 +6,9 @@ import Amigos from "./Amigos";
 import { abrirNoArena, useAppLobby } from "./appLobby";
 import Avatar from "./Avatar";
 import Conversa from "./Conversa";
-import { lobby } from "./LobbyService";
+import Elite from "./Elite";
+import { CartaoPerfil, EditarPerfil, SeloElite } from "./Perfil";
+import { imagemEmoji, lobby } from "./LobbyService";
 import PainelChamada, { ControlesChamada } from "./PainelChamada";
 import useLobby from "./useLobby";
 import { NOME_STATUS, iniciais } from "./utils";
@@ -78,6 +80,8 @@ function Lobby() {
   const [menuAberto, setMenuAberto] = useState(false);
   const [modal, setModal] = useState(null);
   const [aviso, setAviso] = useState("");
+  const [perfilAberto, setPerfilAberto] = useState(null);
+  const [editandoPerfil, setEditandoPerfil] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -149,9 +153,20 @@ function Lobby() {
   }
 
   const quemLiga = tocando ? usuarios[tocando.de] : null;
+  const tema = app.ehElite ? app.meuPerfil?.tema ?? "padrao" : "padrao";
+
+  async function mensagemPara(usuarioId) {
+    try {
+      const { chave } = await lobby.abrirDireta(usuarioId);
+      setPerfilAberto(null);
+      navigate(`/lobby/dm/${chave.slice(1)}`);
+    } catch (error) {
+      setAviso(mensagemErro(error));
+    }
+  }
 
   return (
-    <div className="lb-raiz" data-menu={menuAberto || undefined}>
+    <div className="lb-raiz" data-menu={menuAberto || undefined} data-tema={tema}>
       <a className="lb-pular" href="#lb-principal">Pular para a conversa</a>
 
       <Trilho app={app} onAdicionar={() => setModal({ tipo: "servidor" })} />
@@ -161,7 +176,7 @@ function Lobby() {
           <Route path="s/:servidorId/*" element={<LateralServidor app={app} onModal={setModal} onLigar={ligar} usuarios={usuarios} />} />
           <Route path="*" element={<LateralInicio app={app} />} />
         </Routes>
-        <PainelUsuario app={app} onSair={sairDaChamada} onAviso={setAviso} />
+        <PainelUsuario app={app} onSair={sairDaChamada} onAviso={setAviso} onEditarPerfil={() => setEditandoPerfil(true)} />
       </aside>
 
       <main className="lb-principal" id="lb-principal">
@@ -179,15 +194,40 @@ function Lobby() {
 
         <Routes>
           <Route index element={<Amigos app={app} onLigar={ligarPara} />} />
-          <Route path="dm/:id" element={<VistaDireta app={app} nomes={nomes} usuarios={usuarios} onLigar={ligar} onAviso={setAviso} />} />
-          <Route path="s/:servidorId" element={<VistaServidor app={app} nomes={nomes} usuarios={usuarios} onLigar={ligar} onAviso={setAviso} />} />
-          <Route path="s/:servidorId/:canalId" element={<VistaServidor app={app} nomes={nomes} usuarios={usuarios} onLigar={ligar} onAviso={setAviso} />} />
+          <Route path="dm/:id" element={<VistaDireta app={app} nomes={nomes} usuarios={usuarios} onLigar={ligar} onAviso={setAviso} onPerfil={setPerfilAberto} />} />
+          <Route path="s/:servidorId" element={<VistaServidor app={app} nomes={nomes} usuarios={usuarios} onLigar={ligar} onAviso={setAviso} onPerfil={setPerfilAberto} />} />
+          <Route path="s/:servidorId/:canalId" element={<VistaServidor app={app} nomes={nomes} usuarios={usuarios} onLigar={ligar} onAviso={setAviso} onPerfil={setPerfilAberto} />} />
+          <Route path="elite" element={<Elite app={app} />} />
           <Route path="convite/:codigo" element={<TelaConvite app={app} />} />
           <Route path="*" element={<Navigate to="/lobby" replace />} />
         </Routes>
       </main>
 
       {modal && <Modal modal={modal} app={app} onFechar={() => setModal(null)} />}
+
+      {perfilAberto && (
+        <CartaoPerfil
+          usuarioId={perfilAberto}
+          app={app}
+          onFechar={() => setPerfilAberto(null)}
+          onMensagem={mensagemPara}
+          onLigar={(id) => {
+            setPerfilAberto(null);
+            ligarPara(id);
+          }}
+        />
+      )}
+
+      {editandoPerfil && (
+        <EditarPerfil
+          app={app}
+          onFechar={() => setEditandoPerfil(false)}
+          onAbrirElite={() => {
+            setEditandoPerfil(false);
+            navigate("/lobby/elite");
+          }}
+        />
+      )}
 
       {tocando && (
         <div className="lb-tocando" role="alertdialog" aria-labelledby="lb-tocando-titulo">
@@ -222,7 +262,7 @@ function Lobby() {
 function Trilho({ app, onAdicionar }) {
   const { estado, naoLidasTotais } = app;
   const { pathname } = useLocation();
-  const naInicio = !pathname.startsWith("/lobby/s/");
+  const naInicio = !pathname.startsWith("/lobby/s/") && pathname !== "/lobby/elite";
   const noApp = useAppLobby();
 
   return (
@@ -268,6 +308,15 @@ function Trilho({ app, onAdicionar }) {
           );
         })}
       </ul>
+      <Link
+        to="/lobby/elite"
+        className={`lb-trilho-item lb-trilho-elite${pathname === "/lobby/elite" ? " ativo" : ""}`}
+        title="ARENA Elite"
+        aria-label="ARENA Elite"
+        aria-current={pathname === "/lobby/elite" ? "page" : undefined}
+      >
+        <span aria-hidden="true">◆</span>
+      </Link>
       <button type="button" className="lb-trilho-item lb-trilho-mais" onClick={onAdicionar} title="Adicionar um servidor" aria-label="Adicionar um servidor">
         +
       </button>
@@ -347,11 +396,19 @@ function LateralServidor({ app, onModal, onLigar, usuarios }) {
     <div className="lb-lateral-conteudo">
       <header className="lb-lateral-topo">
         <button type="button" className="lb-servidor-nome" onClick={() => setMenu((v) => !v)} aria-expanded={menu} aria-haspopup="menu">
-          <strong>{s.nome}</strong> <span aria-hidden="true">{menu ? "✕" : "⌄"}</span>
+          <strong>{s.nome}</strong>
+          {s.nivel > 0 && (
+            <span className="lb-nivel" title={`Nível ${s.nivel} · ${s.impulsos} impulso(s)`}>
+              🚀 {s.nivel}
+            </span>
+          )}
+          <span aria-hidden="true">{menu ? "✕" : "⌄"}</span>
         </button>
         {menu && (
           <div className="lb-menu-servidor" role="menu">
+            <button type="button" role="menuitem" className="lb-menu-impulso" onClick={() => { setMenu(false); onModal({ tipo: "impulso", servidor: s }); }}>🚀 Impulsionar servidor</button>
             <button type="button" role="menuitem" onClick={() => { setMenu(false); onModal({ tipo: "convite", servidor: s }); }}>Convidar pessoas</button>
+            <button type="button" role="menuitem" onClick={() => { setMenu(false); onModal({ tipo: "emojis", servidor: s }); }}>Emojis do servidor</button>
             {moderacao && <button type="button" role="menuitem" onClick={() => { setMenu(false); onModal({ tipo: "canal", servidor: s }); }}>Criar canal</button>}
             {moderacao && <button type="button" role="menuitem" onClick={() => { setMenu(false); onModal({ tipo: "config", servidor: s }); }}>Configurações do servidor</button>}
             {s.papel === "dono" ? (
@@ -417,7 +474,7 @@ function LateralServidor({ app, onModal, onLigar, usuarios }) {
   );
 }
 
-function PainelUsuario({ app, onSair, onAviso }) {
+function PainelUsuario({ app, onSair, onAviso, onEditarPerfil }) {
   const { estado, setEstado, chamada, servidores } = app;
   const [menu, setMenu] = useState(false);
   const eu = estado.eu;
@@ -459,10 +516,21 @@ function PainelUsuario({ app, onSair, onAviso }) {
       <div className="lb-usuario-linha">
         <button type="button" className="lb-usuario-botao" onClick={() => setMenu((v) => !v)} aria-expanded={menu} aria-haspopup="menu">
           <span className="sr-only">Mudar status. </span>
-          <Avatar usuario={eu} tamanho={34} presenca={estado.status === "invisivel" ? "offline" : estado.status} />
+          <Avatar
+            usuario={eu}
+            tamanho={34}
+            presenca={estado.status === "invisivel" ? "offline" : estado.status}
+            decoracao={app.ehElite ? app.meuPerfil?.decoracao : undefined}
+          />
           <span className="lb-usuario-nome">
-            <strong>{eu.nome}</strong>
-            <small>{NOME_STATUS[estado.status]} · #{eu.id}</small>
+            <strong>
+              {eu.nome} {app.ehElite && <SeloElite />}
+            </strong>
+            <small>
+              {app.meuPerfil?.statusTexto
+                ? `${app.meuPerfil.statusEmoji ?? ""} ${app.meuPerfil.statusTexto}`
+                : `${NOME_STATUS[estado.status]} · #${eu.id}`}
+            </small>
           </span>
         </button>
         <Link to="/perfil" className="lb-icone" title="Perfil no ARENA" aria-label="Perfil no ARENA" onClick={(e) => abrirNoArena("/perfil") && e.preventDefault()}>
@@ -471,6 +539,16 @@ function PainelUsuario({ app, onSair, onAviso }) {
       </div>
       {menu && (
         <div className="lb-menu-status" role="menu">
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setMenu(false);
+              onEditarPerfil();
+            }}
+          >
+            ✏️ Editar perfil e status
+          </button>
           {["online", "ausente", "ocupado", "invisivel"].map((s) => (
             <button key={s} type="button" role="menuitemradio" aria-checked={estado.status === s} onClick={() => mudarStatus(s)}>
               <span className="lb-presenca" data-status={s === "invisivel" ? "offline" : s} aria-hidden="true" /> {NOME_STATUS[s]}
@@ -485,7 +563,7 @@ function PainelUsuario({ app, onSair, onAviso }) {
 // ------------------------------------------------------------------
 // Vistas principais
 // ------------------------------------------------------------------
-function VistaDireta({ app, nomes, usuarios, onLigar, onAviso }) {
+function VistaDireta({ app, nomes, usuarios, onLigar, onAviso, onPerfil }) {
   const { id } = useParams();
   const { estado, chamada, sairDaChamada } = app;
   const chave = `d${id}`;
@@ -515,6 +593,7 @@ function VistaDireta({ app, nomes, usuarios, onLigar, onAviso }) {
         topico={NOME_STATUS[estado.presencas[direta.usuario.id] ?? "offline"]}
         app={app}
         nomes={nomes}
+        onPerfil={onPerfil}
         acoesCabecalho={
           !naChamada && (
             <button type="button" className="lb-icone" onClick={() => onLigar(chave)} title="Iniciar chamada de voz" aria-label={`Ligar para ${direta.usuario.nome}`}>
@@ -527,7 +606,7 @@ function VistaDireta({ app, nomes, usuarios, onLigar, onAviso }) {
   );
 }
 
-function VistaServidor({ app, nomes, usuarios, onLigar, onAviso }) {
+function VistaServidor({ app, nomes, usuarios, onLigar, onAviso, onPerfil }) {
   const { servidorId, canalId } = useParams();
   const id = Number(servidorId);
   const { servidores, estado, chamada, sairDaChamada } = app;
@@ -591,15 +670,17 @@ function VistaServidor({ app, nomes, usuarios, onLigar, onAviso }) {
           app={app}
           nomes={nomes}
           podeModerar={moderacao}
+          servidorId={id}
+          onPerfil={onPerfil}
           acoesCabecalho={botaoMembros}
         />
       )}
-      {membrosVisiveis && <ListaMembros dados={dados} />}
+      {membrosVisiveis && <ListaMembros dados={dados} onPerfil={onPerfil} />}
     </div>
   );
 }
 
-function ListaMembros({ dados }) {
+function ListaMembros({ dados, onPerfil }) {
   const s = dados.servidor;
   const presenca = (id) => dados.presencas[id] ?? "offline";
   const online = s.membros.filter((m) => presenca(m.id) !== "offline");
@@ -611,11 +692,20 @@ function ListaMembros({ dados }) {
         <h2 className="lb-secao">{titulo} — {lista.length}</h2>
         <ul>
           {lista.map((m) => (
-            <li key={m.id} className="lb-membro" data-offline={presenca(m.id) === "offline" || undefined}>
-              <Avatar usuario={m} tamanho={32} presenca={presenca(m.id)} />
-              <span>{m.nome}</span>
-              {m.papel === "dono" && <span title="Dono do servidor" aria-label="dono">👑</span>}
-              {m.papel === "moderador" && <span title="Moderador" aria-label="moderador">🛡️</span>}
+            <li key={m.id}>
+              <button
+                type="button"
+                className="lb-membro"
+                data-offline={presenca(m.id) === "offline" || undefined}
+                onClick={() => onPerfil?.(m.id)}
+              >
+                <Avatar usuario={m} tamanho={32} presenca={presenca(m.id)} />
+                <span className="lb-membro-nome">{m.nome}</span>
+                {m.elite && <SeloElite />}
+                {m.impulsiona && <span title="Impulsiona o servidor" aria-label="impulsiona o servidor">🚀</span>}
+                {m.papel === "dono" && <span title="Dono do servidor" aria-label="dono">👑</span>}
+                {m.papel === "moderador" && <span title="Moderador" aria-label="moderador">🛡️</span>}
+              </button>
             </li>
           ))}
         </ul>
@@ -852,6 +942,152 @@ function Modal({ modal, app, onFechar }) {
         </ul>
         <button type="submit" className="lb-botao" disabled={ocupado}>Salvar</button>
       </form>
+    );
+  } else if (modal.tipo === "emojis") {
+    const atual = app.servidores[s.id]?.servidor ?? s;
+    const moderacao = atual.papel === "dono" || atual.papel === "moderador";
+    titulo = `Emojis de ${atual.nome}`;
+    corpo = (
+      <>
+        <p className="lb-dica">
+          {atual.emojis.length} de {atual.vagasEmoji} vagas usadas (nível {atual.nivel}). Use <code>:nome:</code> no seletor de emojis.
+          Impulsione o servidor para ganhar mais vagas.
+        </p>
+        {moderacao && (
+          <form
+            className="lb-form-emoji"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const arquivo = e.currentTarget.elements.imagem.files[0];
+              const nomeEmoji = e.currentTarget.elements.nomeEmoji.value.trim().toLowerCase();
+              if (!arquivo) return setErro("Escolha uma imagem.");
+              if (arquivo.size > 256 * 1024) return setErro("O emoji pode ter até 256 KB.");
+              const formulario = e.currentTarget;
+              executar(async () => {
+                await lobby.enviarEmoji(atual.id, nomeEmoji, arquivo);
+                formulario.reset();
+                await app.carregarServidor(atual.id);
+              });
+            }}
+          >
+            <label htmlFor="lb-emoji-nome">Nome (letras minúsculas, números e _)</label>
+            <input id="lb-emoji-nome" name="nomeEmoji" ref={primeiroRef} pattern="[a-z0-9_]{2,32}" minLength={2} maxLength={32} required placeholder="gg_time" />
+            <label htmlFor="lb-emoji-imagem">Imagem PNG, GIF ou WEBP (até 256 KB)</label>
+            <input id="lb-emoji-imagem" name="imagem" type="file" accept="image/png,image/gif,image/webp" required />
+            <button type="submit" className="lb-botao" disabled={ocupado || atual.emojis.length >= atual.vagasEmoji}>
+              Adicionar emoji
+            </button>
+          </form>
+        )}
+        {atual.emojis.length === 0 ? (
+          <p className="lb-dica">Este servidor ainda não tem emojis próprios.</p>
+        ) : (
+          <ul className="lb-lista-emojis">
+            {atual.emojis.map((e) => (
+              <li key={e.id}>
+                <img src={imagemEmoji(e.id)} alt="" width="32" height="32" />
+                <code>:{e.nome}:</code>
+                {moderacao && (
+                  <button
+                    type="button"
+                    className="lb-link lb-perigo"
+                    onClick={() =>
+                      executar(async () => {
+                        await lobby.excluirEmoji(e.id);
+                        await app.carregarServidor(atual.id);
+                      })
+                    }
+                  >
+                    Excluir<span className="sr-only"> :{e.nome}:</span>
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </>
+    );
+  } else if (modal.tipo === "impulso") {
+    const atual = app.servidores[s.id]?.servidor ?? s;
+    const info = app.eliteInfo;
+    const proximo = atual.nivel >= 3 ? null : [2, 7, 14][atual.nivel];
+    titulo = `Impulsionar ${atual.nome}`;
+    corpo = (
+      <>
+        <div className="lb-impulso-nivel">
+          <span className="lb-impulso-foguete" aria-hidden="true">
+            🚀
+          </span>
+          <div>
+            <strong>Nível {atual.nivel}</strong>
+            <p className="lb-dica">
+              {atual.impulsos} impulso(s){proximo ? ` · faltam ${proximo - atual.impulsos} para o nível ${atual.nivel + 1}` : " · nível máximo"}
+            </p>
+            <div className="lb-barra" role="progressbar" aria-label="Impulsos até o nível máximo" aria-valuemin={0} aria-valuemax={14} aria-valuenow={Math.min(14, atual.impulsos)}>
+              <span style={{ width: `${Math.min(100, (atual.impulsos / 14) * 100)}%` }} />
+            </div>
+          </div>
+        </div>
+        <ul className="lb-niveis">
+          <li data-ativo={atual.nivel >= 1 || undefined}>Nível 1 (2 impulsos): 25 vagas de emoji</li>
+          <li data-ativo={atual.nivel >= 2 || undefined}>Nível 2 (7 impulsos): 50 vagas de emoji</li>
+          <li data-ativo={atual.nivel >= 3 || undefined}>Nível 3 (14 impulsos): 100 vagas de emoji</li>
+        </ul>
+        {info?.elite ? (
+          <>
+            <p className="lb-dica">
+              Você usou {info.impulsos.usados} de {info.impulsos.total} impulsos
+              {atual.meusImpulsos > 0 ? ` (${atual.meusImpulsos} aqui)` : ""}.
+            </p>
+            <div className="lb-entrar-acoes">
+              <button
+                type="button"
+                ref={primeiroRef}
+                className="lb-botao lb-botao-elite"
+                disabled={ocupado || info.impulsos.usados >= info.impulsos.total}
+                onClick={() =>
+                  executar(async () => {
+                    await lobby.impulsionar(atual.id);
+                    await Promise.all([app.carregarServidor(atual.id), app.recarregarElite()]);
+                  })
+                }
+              >
+                Usar um impulso aqui
+              </button>
+              {atual.meusImpulsos > 0 && (
+                <button
+                  type="button"
+                  className="lb-botao lb-botao-secundario"
+                  disabled={ocupado}
+                  onClick={() =>
+                    executar(async () => {
+                      await lobby.removerImpulso(atual.id);
+                      await Promise.all([app.carregarServidor(atual.id), app.recarregarElite()]);
+                    })
+                  }
+                >
+                  Retirar um impulso
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          <p className="lb-dica">
+            Cada assinante do <SeloElite /> ARENA Elite tem 2 impulsos para usar nos servidores que quiser.{" "}
+            <button
+              type="button"
+              ref={primeiroRef}
+              className="lb-link"
+              onClick={() => {
+                onFechar();
+                navigate("/lobby/elite");
+              }}
+            >
+              Conhecer o Elite
+            </button>
+          </p>
+        )}
+      </>
     );
   } else if (modal.tipo === "sair" || modal.tipo === "excluir") {
     const excluir = modal.tipo === "excluir";

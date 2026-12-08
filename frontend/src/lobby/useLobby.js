@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { lobby } from "./LobbyService";
+import { elite, lobby } from "./LobbyService";
 import { Chamada } from "./Chamada";
 
 // Estado do ARENA Lobby: conta, amigos, conversas, servidores, presença,
@@ -15,17 +15,22 @@ export default function useLobby(ativo) {
   const [chamada, setChamada] = useState(null); // instância de Chamada
   const [, setVersaoChamada] = useState(0);
   const [tocando, setTocando] = useState(null); // { sala, de }
+  const [eliteInfo, setEliteInfo] = useState(null); // situação do ARENA Elite
+  const [meuPerfil, setMeuPerfil] = useState(null); // perfil do Lobby (tema, decoração…)
+  const [meusEmojis, setMeusEmojis] = useState(null); // emojis dos meus servidores
 
   const abertaRef = useRef(null); // conversa aberta na tela
   const chamadaRef = useRef(null);
   const estadoRef = useRef(null);
   const servidoresRef = useRef({});
+  const eliteRef = useRef(false);
 
   useEffect(() => {
     estadoRef.current = estado;
     servidoresRef.current = servidores;
     chamadaRef.current = chamada;
-  }, [estado, servidores, chamada]);
+    eliteRef.current = Boolean(eliteInfo?.elite);
+  }, [estado, servidores, chamada, eliteInfo]);
 
   const recarregar = useCallback(async () => {
     try {
@@ -54,6 +59,31 @@ export default function useLobby(ativo) {
     }
   }, []);
 
+  const recarregarElite = useCallback(async () => {
+    try {
+      setEliteInfo(await elite.situacao());
+    } catch {
+      // sem a situação do Elite: segue com os limites grátis
+    }
+  }, []);
+
+  const recarregarPerfil = useCallback(async (id) => {
+    try {
+      const { perfil } = await lobby.perfil(id);
+      setMeuPerfil(perfil);
+    } catch {
+      // perfil padrão
+    }
+  }, []);
+
+  const carregarEmojis = useCallback(async () => {
+    try {
+      setMeusEmojis(await lobby.meusEmojis());
+    } catch {
+      setMeusEmojis([]);
+    }
+  }, []);
+
   // Estado inicial.
   useEffect(() => {
     if (!ativo) return undefined;
@@ -63,10 +93,18 @@ export default function useLobby(ativo) {
       .then((dados) => {
         setEstado(dados);
         setErro("");
+        lobby
+          .perfil(dados.eu.id, controle.signal)
+          .then(({ perfil }) => setMeuPerfil(perfil))
+          .catch(() => null);
       })
       .catch((error) => {
         if (!controle.signal.aborted) setErro(error.message);
       });
+    elite
+      .situacao(controle.signal)
+      .then(setEliteInfo)
+      .catch(() => null);
     return () => controle.abort();
   }, [ativo]);
 
@@ -150,6 +188,12 @@ export default function useLobby(ativo) {
 
         case "servidor":
           if (servidoresRef.current[evento.servidorId]) carregarServidor(evento.servidorId);
+          recarregar();
+          setMeusEmojis(null); // recarrega os emojis na próxima vez
+          break;
+
+        case "elite":
+          recarregarElite();
           recarregar();
           break;
 
@@ -238,7 +282,7 @@ export default function useLobby(ativo) {
           break;
       }
     },
-    [recarregar, carregarServidor, contarNaoLida, avisar]
+    [recarregar, carregarServidor, contarNaoLida, avisar, recarregarElite]
   );
 
   useEffect(() => {
@@ -330,6 +374,7 @@ export default function useLobby(ativo) {
       const nova = new Chamada({
         sala,
         eu: estadoRef.current.eu.id,
+        elite: eliteRef.current,
         aoMudar: () => setVersaoChamada((v) => v + 1),
       });
       chamadaRef.current = nova;
@@ -388,6 +433,14 @@ export default function useLobby(ativo) {
     tocando,
     setTocando,
     naoLidasTotais,
+    eliteInfo,
+    ehElite: Boolean(eliteInfo?.elite),
+    recarregarElite,
+    meuPerfil,
+    setMeuPerfil,
+    recarregarPerfil,
+    meusEmojis,
+    carregarEmojis,
   };
 }
 
