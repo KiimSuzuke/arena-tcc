@@ -5,6 +5,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- O app do Lobby abre o app ARENA quando ele está instalado. -->
+    <queries>
+        <package android:name="gg.arena.app" />
+    </queries>
+
     <application>
         <service
             android:name="gg.arena.telanativa.ServicoTela"

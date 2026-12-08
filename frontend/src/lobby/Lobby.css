@@ -2027,3 +2027,14 @@ html.lb-html body {
 .lb-telinha-nativa small {
   color: var(--lb-texto-2);
 }
+
+.lb-trilho-baixar {
+  color: #4fd18b;
+  font-size: 1.25rem;
+  background: #22202d;
+}
+
+.lb-trilho-baixar:hover {
+  color: #fff;
+  background: var(--lb-verde);
+}

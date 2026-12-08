@@ -1,10 +1,12 @@
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import AvisoAtualizacaoApp from "./components/app/AvisoAtualizacaoApp";
+import { abrirNoArena, ehPaginaDoLobby, useAppLobby } from "./lobby/appLobby";
 import {
   BrowserRouter,
   Route,
   Routes,
   useLocation,
+  useNavigate,
 } from "react-router";
 
 import Inicio from "./pages/inicio/Inicio";
@@ -238,10 +240,25 @@ export default function App() {
           <ChatSuporte />
         </ForaDoLobby>
         <AvisoAtualizacaoApp />
+        <GuardaAppLobby />
       </ContaProvider>
     </BrowserRouter>
   );
 }
+// No app separado ARENA Lobby, só o bate-papo (e entrar/cadastrar) abre ali;
+// as outras páginas abrem no ARENA e o app volta para o Lobby.
+function GuardaAppLobby() {
+  const noApp = useAppLobby();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!noApp || ehPaginaDoLobby(pathname)) return;
+    if (pathname !== "/") abrirNoArena(pathname + search);
+    navigate("/lobby", { replace: true });
+  }, [noApp, pathname, search, navigate]);
+  return null;
+}
+
 // O Lobby tem layout próprio (estilo Discord): sem o cabeçalho, o rodapé e
 // o chat de suporte do site.
 function ForaDoLobby({ children }) {

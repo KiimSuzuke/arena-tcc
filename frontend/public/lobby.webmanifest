@@ -1,0 +1,52 @@
+{
+  "id": "/lobby",
+  "name": "ARENA Lobby",
+  "short_name": "Lobby",
+  "description": "Bate-papo, chamadas de voz e transmissão de tela com os amigos do ARENA.",
+  "start_url": "/lobby",
+  "scope": "/lobby",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#14121d",
+  "theme_color": "#14121d",
+  "lang": "pt-BR",
+  "categories": [
+    "social",
+    "games"
+  ],
+  "icons": [
+    {
+      "src": "/icones-lobby/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/icones-lobby/icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icones-lobby/icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icones-lobby/icone-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Amigos",
+      "url": "/lobby",
+      "icons": [
+        {
+          "src": "/icones-lobby/icone-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

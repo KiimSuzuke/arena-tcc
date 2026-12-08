@@ -8,6 +8,9 @@ import "./Aplicativo.css";
 const DOWNLOADS = "https://github.com/KiimSuzuke/arena-tcc/releases/download/aplicativos";
 const WINDOWS = `${DOWNLOADS}/ARENA-Setup.exe`;
 const ANDROID = `${DOWNLOADS}/ARENA.apk`;
+const LOBBY_WINDOWS = `${DOWNLOADS}/ARENA-Lobby-Setup.exe`;
+const LOBBY_ANDROID = `${DOWNLOADS}/ARENA-Lobby.apk`;
+const LOBBY_LINUX = `${DOWNLOADS}/ARENA-Lobby.AppImage`;
 
 function sistema() {
   const ua = navigator.userAgent;
@@ -125,6 +128,32 @@ export default function Aplicativo() {
           </li>
         ))}
       </ul>
+
+      <section className="ap-lobby" id="lobby" aria-labelledby="ap-lobby-titulo">
+        <img src="/icones-lobby/icone-192.png" alt="" width="88" height="88" />
+        <div>
+          <h2 id="ap-lobby-titulo">ARENA Lobby: o bate-papo em um app separado</h2>
+          <p>
+            Só o Lobby (amigos, servidores, chamadas e transmissões), com ícone próprio e abrindo direto nas
+            conversas. O ícone do ARENA dentro dele abre o ARENA.
+          </p>
+          <div className="ap-lobby-botoes">
+            <a className="ap-botao" href={LOBBY_WINDOWS} rel="noopener">
+              Windows <small>(.exe)</small>
+            </a>
+            <a className="ap-botao" href={LOBBY_ANDROID} rel="noopener">
+              Android <small>(.apk)</small>
+            </a>
+            <a className="ap-botao ap-botao-secundario" href={LOBBY_LINUX} rel="noopener">
+              Linux <small>(.AppImage)</small>
+            </a>
+          </div>
+          <p className="ap-dica">
+            No iPhone, Mac ou Chromebook: abra <Link to="/lobby">arena-tcc.onrender.com/lobby</Link> e use “Adicionar à
+            Tela de Início” ou “Instalar ARENA Lobby” no navegador.
+          </p>
+        </div>
+      </section>
 
       <section className="ap-detalhes" aria-labelledby="ap-detalhes-titulo">
         <h2 id="ap-detalhes-titulo">O que muda no aplicativo</h2>

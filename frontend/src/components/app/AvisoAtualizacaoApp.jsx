@@ -22,8 +22,11 @@ export default function AvisoAtualizacaoApp() {
     const plugin = cap?.Plugins?.TelaNativa;
     if (!cap?.isNativePlatform?.() || cap.getPlatform?.() !== "android" || !plugin?.informacoes) return undefined;
     let ativo = true;
-    Promise.all([plugin.informacoes(), requisitar("/aplicativo/android")])
-      .then(([instalado, ultima]) => {
+    plugin
+      .informacoes()
+      .then(async (instalado) => {
+        const lobby = instalado?.pacote === "gg.arena.lobby";
+        const ultima = await requisitar(`/aplicativo/android${lobby ? "?app=lobby" : ""}`);
         if (!ativo || !ultima?.versao || !instalado?.versao) return;
         if (ultima.versao > instalado.versao && ultima.versao !== lerAdiado()) setNova(ultima);
       })
@@ -47,7 +50,7 @@ export default function AvisoAtualizacaoApp() {
   return (
     <div className="ar-atualizar-app" role="status">
       <span>
-        <strong>Nova versão do app ARENA.</strong> Instala por cima, sem perder nada.
+        <strong>Nova versão do app.</strong> Instala por cima, sem perder nada.
       </span>
       <a className="ar-atualizar-app-botao" href={nova.url}>
         Atualizar

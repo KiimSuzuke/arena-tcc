@@ -54,7 +54,10 @@ public static partial class PreviaSocial
         }
 
         var origem = $"{context.Request.Scheme}://{context.Request.Host}";
-        await context.Response.WriteAsync(Aplicar(html, previa, origem, origem + caminho), context.RequestAborted);
+        var pagina = Aplicar(html, previa, origem, origem + caminho);
+        if (caminho == "/lobby" || caminho.StartsWith("/lobby/", StringComparison.OrdinalIgnoreCase))
+            pagina = ComoLobby(pagina, origem);
+        await context.Response.WriteAsync(pagina, context.RequestAborted);
     }
 
     private static async Task<string> Modelo(string arquivo)
@@ -159,6 +162,23 @@ public static partial class PreviaSocial
 
         var extras = $"""<meta property="og:url" content="{Cod(url)}" />""";
         return html.Replace("</head>", extras + "\n  </head>");
+    }
+
+    // O ARENA Lobby é um aplicativo à parte: nome, ícone e manifest próprios
+    // (instala separado do ARENA no computador e no celular).
+    private static string ComoLobby(string html, string origem)
+    {
+        const string descricao = "ARENA Lobby: bate-papo, servidores, chamadas de voz e transmissão de tela com os amigos.";
+        html = TagTitulo().Replace(html, "<title>ARENA Lobby</title>", 1);
+        html = Meta("property", "og:title", "ARENA Lobby", html);
+        html = Meta("name", "description", descricao, html);
+        html = Meta("property", "og:description", descricao, html);
+        html = Meta("property", "og:image", origem + "/icones-lobby/icone-512.png", html);
+        html = Meta("name", "theme-color", "#14121d", html);
+        return html
+            .Replace("href=\"/manifest.webmanifest\"", "href=\"/lobby.webmanifest\"")
+            .Replace("<link rel=\"icon\" href=\"/favicon.svg\"", "<link rel=\"icon\" href=\"/icones-lobby/favicon.svg\"")
+            .Replace("<link rel=\"apple-touch-icon\" href=\"/apple-touch-icon.png\"", "<link rel=\"apple-touch-icon\" href=\"/icones-lobby/icone-192.png\"");
     }
 
     private static string Meta(string atributo, string nome, string valor, string html)

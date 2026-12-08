@@ -10,7 +10,7 @@ public static class AplicativoEndpoints
     private const string Downloads = "https://github.com/KiimSuzuke/arena-tcc/releases/download/aplicativos";
     private static readonly HttpClient Cliente = CriarCliente();
     private static readonly SemaphoreSlim Trava = new(1, 1);
-    private static (DateTime Quando, int? Versao) cache = (DateTime.MinValue, null);
+    private static readonly Dictionary<string, (DateTime Quando, int? Versao)> Cache = new();
 
     public static void MapearAplicativo(this WebApplication app)
     {
@@ -24,24 +24,28 @@ public static class AplicativoEndpoints
         return cliente;
     }
 
-    private static async Task<IResult> VersaoAndroid(HttpContext context, CancellationToken ct)
+    // ?app=lobby: o app separado ARENA Lobby; sem parâmetro: o app ARENA.
+    private static async Task<IResult> VersaoAndroid(string? app, HttpContext context, CancellationToken ct)
     {
-        var versao = await UltimaVersao(ct);
+        var lobby = string.Equals(app, "lobby", StringComparison.OrdinalIgnoreCase);
+        var versao = await UltimaVersao(lobby ? "versao-lobby-android.json" : "versao-android.json", ct);
         context.Response.Headers.CacheControl = "public, max-age=600";
-        return Results.Ok(new { versao, url = $"{Downloads}/ARENA.apk" });
+        return Results.Ok(new { versao, url = $"{Downloads}/{(lobby ? "ARENA-Lobby.apk" : "ARENA.apk")}" });
     }
 
-    private static async Task<int?> UltimaVersao(CancellationToken ct)
+    private static async Task<int?> UltimaVersao(string arquivo, CancellationToken ct)
     {
-        if (DateTime.UtcNow - cache.Quando < TimeSpan.FromMinutes(10)) return cache.Versao;
+        if (Cache.TryGetValue(arquivo, out var guardado) && DateTime.UtcNow - guardado.Quando < TimeSpan.FromMinutes(10))
+            return guardado.Versao;
         await Trava.WaitAsync(ct);
         try
         {
-            if (DateTime.UtcNow - cache.Quando < TimeSpan.FromMinutes(10)) return cache.Versao;
+            if (Cache.TryGetValue(arquivo, out guardado) && DateTime.UtcNow - guardado.Quando < TimeSpan.FromMinutes(10))
+                return guardado.Versao;
             int? versao = null;
             try
             {
-                using var resposta = await Cliente.GetAsync($"{Downloads}/versao-android.json", ct);
+                using var resposta = await Cliente.GetAsync($"{Downloads}/{arquivo}", ct);
                 if (resposta.IsSuccessStatusCode)
                 {
                     using var documento = JsonDocument.Parse(await resposta.Content.ReadAsStringAsync(ct));
@@ -54,8 +58,9 @@ public static class AplicativoEndpoints
                 // GitHub fora do ar: tenta de novo em alguns minutos
             }
             // Sem resposta, guarda por menos tempo para tentar logo de novo.
-            cache = (versao is null ? DateTime.UtcNow.AddMinutes(-8) : DateTime.UtcNow, versao ?? cache.Versao);
-            return cache.Versao;
+            var anterior = Cache.TryGetValue(arquivo, out var velho) ? velho.Versao : null;
+            Cache[arquivo] = (versao is null ? DateTime.UtcNow.AddMinutes(-8) : DateTime.UtcNow, versao ?? anterior);
+            return Cache[arquivo].Versao;
         }
         finally
         {

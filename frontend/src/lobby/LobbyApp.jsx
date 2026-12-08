@@ -3,6 +3,7 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, usePa
 import { useConta } from "../context/ContaContext";
 import { mensagemErro } from "../services/api";
 import Amigos from "./Amigos";
+import { abrirNoArena, useAppLobby } from "./appLobby";
 import Avatar from "./Avatar";
 import Conversa from "./Conversa";
 import { lobby } from "./LobbyService";
@@ -21,9 +22,22 @@ export default function LobbyApp() {
     const anterior = document.title;
     document.title = "ARENA Lobby";
     document.documentElement.classList.add("lb-html");
+    // Identidade do app ARENA Lobby (instala separado do ARENA).
+    const trocas = [
+      ['link[rel="manifest"]', "href", "/lobby.webmanifest"],
+      ['link[rel="icon"]', "href", "/icones-lobby/favicon.svg"],
+      ['link[rel="apple-touch-icon"]', "href", "/icones-lobby/icone-192.png"],
+      ['meta[name="theme-color"]', "content", "#14121d"],
+    ].map(([seletor, atributo, valor]) => {
+      const el = document.querySelector(seletor);
+      const antes = el?.getAttribute(atributo);
+      if (el && antes !== valor) el.setAttribute(atributo, valor);
+      return () => el && antes != null && el.setAttribute(atributo, antes);
+    });
     return () => {
       document.title = anterior;
       document.documentElement.classList.remove("lb-html");
+      trocas.forEach((desfazer) => desfazer());
     };
   }, []);
 
@@ -51,7 +65,9 @@ function TelaEntrar() {
         <Link className="lb-botao" to={`/login?voltar=${encodeURIComponent(pathname)}`}>Entrar</Link>
         <Link className="lb-botao lb-botao-secundario" to="/cadastro">Criar conta</Link>
       </div>
-      <Link to="/" className="lb-voltar-arena">← Voltar ao ARENA</Link>
+      <Link to="/" className="lb-voltar-arena" onClick={(e) => abrirNoArena("/") && e.preventDefault()}>
+        ← Ir para o ARENA
+      </Link>
     </main>
   );
 }
@@ -207,10 +223,17 @@ function Trilho({ app, onAdicionar }) {
   const { estado, naoLidasTotais } = app;
   const { pathname } = useLocation();
   const naInicio = !pathname.startsWith("/lobby/s/");
+  const noApp = useAppLobby();
 
   return (
     <nav className="lb-trilho" aria-label="Servidores">
-      <Link to="/" className="lb-trilho-arena" title="Voltar ao ARENA" aria-label="Voltar ao ARENA">
+      <Link
+        to="/"
+        className="lb-trilho-arena"
+        title={noApp ? "Abrir o ARENA" : "Voltar ao ARENA"}
+        aria-label={noApp ? "Abrir o ARENA" : "Voltar ao ARENA"}
+        onClick={(e) => abrirNoArena("/") && e.preventDefault()}
+      >
         <img src="/favicon.svg" alt="" width="48" height="48" />
       </Link>
       <NavLink
@@ -248,6 +271,11 @@ function Trilho({ app, onAdicionar }) {
       <button type="button" className="lb-trilho-item lb-trilho-mais" onClick={onAdicionar} title="Adicionar um servidor" aria-label="Adicionar um servidor">
         +
       </button>
+      {!noApp && (
+        <Link to="/aplicativo#lobby" className="lb-trilho-item lb-trilho-baixar" title="Baixar o app do Lobby" aria-label="Baixar o app do ARENA Lobby">
+          <span aria-hidden="true">⬇</span>
+        </Link>
+      )}
     </nav>
   );
 }
@@ -437,7 +465,9 @@ function PainelUsuario({ app, onSair, onAviso }) {
             <small>{NOME_STATUS[estado.status]} · #{eu.id}</small>
           </span>
         </button>
-        <Link to="/perfil" className="lb-icone" title="Perfil no ARENA" aria-label="Perfil no ARENA">⚙️</Link>
+        <Link to="/perfil" className="lb-icone" title="Perfil no ARENA" aria-label="Perfil no ARENA" onClick={(e) => abrirNoArena("/perfil") && e.preventDefault()}>
+          ⚙️
+        </Link>
       </div>
       {menu && (
         <div className="lb-menu-status" role="menu">

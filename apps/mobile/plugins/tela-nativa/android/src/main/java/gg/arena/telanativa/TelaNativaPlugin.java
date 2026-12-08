@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.net.Uri;
 import android.hardware.display.DisplayManager;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
@@ -89,10 +90,30 @@ public class TelaNativaPlugin extends Plugin {
                 : pacote.versionCode;
             resposta.put("versao", (int) codigo);
             resposta.put("nome", pacote.versionName);
+            resposta.put("pacote", getContext().getPackageName());
         } catch (Exception erro) {
             resposta.put("versao", 0);
         }
         call.resolve(resposta);
+    }
+
+    /** App do Lobby: abre o app ARENA (se instalado) ou o site no navegador. */
+    @PluginMethod
+    public void abrirArena(PluginCall call) {
+        String url = call.getString("url", "https://arena-tcc.onrender.com/");
+        if (url == null || !url.startsWith("https://")) url = "https://arena-tcc.onrender.com/";
+        Intent abrir = null;
+        if (!"gg.arena.app".equals(getContext().getPackageName())) {
+            abrir = getContext().getPackageManager().getLaunchIntentForPackage("gg.arena.app");
+        }
+        if (abrir == null) abrir = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+        abrir.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            getContext().startActivity(abrir);
+            call.resolve();
+        } catch (Exception erro) {
+            call.reject("Não foi possível abrir o ARENA.");
+        }
     }
 
     // ------------------------------------------------------------------

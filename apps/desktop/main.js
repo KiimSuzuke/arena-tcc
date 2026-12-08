@@ -15,6 +15,17 @@ try {
 
 const SITE = new URL(process.env.ARENA_URL || "https://arena-tcc.onrender.com");
 
+// O mesmo código gera dois aplicativos: o ARENA completo e o ARENA Lobby
+// (só o bate-papo, com nome e ícone próprios). A variante vem do package.json
+// empacotado (electron-builder -c.extraMetadata.arenaVariante=lobby).
+const VARIANTE = require("./package.json").arenaVariante === "lobby" ? "lobby" : "arena";
+const EH_LOBBY = VARIANTE === "lobby";
+const NOME_APP = EH_LOBBY ? "ARENA Lobby" : "ARENA";
+const INICIO = EH_LOBBY ? "/lobby" : "/";
+
+// No app do Lobby, só estas páginas abrem dentro dele; o resto abre no ARENA.
+const PAGINAS_DO_LOBBY = /^\/(lobby(\/|$)|login|cadastro|esqueci-senha|redefinir-senha|verificar-email|api\/)/;
+
 // Páginas de login externas que precisam abrir dentro do aplicativo para a
 // sessão ficar nele (Google e Riot).
 const LOGIN_EXTERNO = new Set(["accounts.google.com", "auth.riotgames.com", "authenticate.riotgames.com"]);
@@ -22,9 +33,10 @@ const LOGIN_EXTERNO = new Set(["accounts.google.com", "auth.riotgames.com", "aut
 // Permissões que o site pode pedir (e só o site do ARENA).
 const PERMITIDAS = new Set(["media", "notifications", "fullscreen", "clipboard-sanitized-write", "display-capture"]);
 
-const ICONE = path.join(__dirname, "build", "icon.png");
+const ICONE = path.join(__dirname, "build", EH_LOBBY ? "icon-lobby.png" : "icon.png");
 
 let janela = null;
+let caminhoInicial = EH_LOBBY ? null : caminhoDoProtocolo(process.argv);
 let bandeja = null;
 let saindo = false;
 
@@ -39,11 +51,42 @@ const doSite = (endereco) => {
 const podeNavegar = (endereco) => {
   try {
     const url = new URL(endereco);
-    return url.origin === SITE.origin || (url.protocol === "https:" && LOGIN_EXTERNO.has(url.hostname));
+    if (url.origin === SITE.origin) return !EH_LOBBY || PAGINAS_DO_LOBBY.test(url.pathname);
+    return url.protocol === "https:" && LOGIN_EXTERNO.has(url.hostname);
   } catch {
     return false;
   }
 };
+
+// Abre uma página do ARENA: no app ARENA, se estiver instalado (protocolo
+// arena://), senão no navegador.
+function abrirNoArena(endereco) {
+  let url;
+  try {
+    url = new URL(endereco, SITE);
+  } catch {
+    return;
+  }
+  if (url.origin !== SITE.origin) return abrirFora(url.href);
+  const caminho = url.pathname + url.search + url.hash;
+  if (app.getApplicationNameForProtocol("arena://")) {
+    shell.openExternal(`arena://abrir?caminho=${encodeURIComponent(caminho)}`).catch(() => abrirFora(url.href));
+  } else {
+    abrirFora(url.href);
+  }
+}
+
+// arena://abrir?caminho=/torneios (vindo do app do Lobby ou de um link).
+function caminhoDoProtocolo(argumentos) {
+  const link = argumentos.find((a) => typeof a === "string" && a.startsWith("arena://"));
+  if (!link) return null;
+  try {
+    const caminho = new URL(link).searchParams.get("caminho") || "/";
+    return caminho.startsWith("/") && !caminho.startsWith("//") ? caminho : "/";
+  } catch {
+    return "/";
+  }
+}
 
 const abrirFora = (endereco) => {
   try {
@@ -67,12 +110,14 @@ function criarJanela() {
     height: 860,
     minWidth: 380,
     minHeight: 520,
-    title: "ARENA",
+    title: NOME_APP,
     icon: ICONE,
-    backgroundColor: "#101117",
+    backgroundColor: EH_LOBBY ? "#14121d" : "#101117",
     autoHideMenuBar: true,
     show: false,
     webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      additionalArguments: [`--arena-variante=${VARIANTE}`],
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
@@ -88,21 +133,22 @@ function criarJanela() {
   const wc = janela.webContents;
 
   // Links: o próprio ARENA abre aqui; o resto, no navegador.
+  const recusar = (url) => (doSite(url) ? abrirNoArena(url) : abrirFora(url));
   wc.setWindowOpenHandler(({ url }) => {
-    if (doSite(url)) wc.loadURL(url);
-    else abrirFora(url);
+    if (podeNavegar(url)) wc.loadURL(url);
+    else recusar(url);
     return { action: "deny" };
   });
   wc.on("will-navigate", (evento, url) => {
     if (!podeNavegar(url)) {
       evento.preventDefault();
-      abrirFora(url);
+      recusar(url);
     }
   });
   wc.on("will-redirect", (evento, url) => {
     if (!podeNavegar(url)) {
       evento.preventDefault();
-      abrirFora(url);
+      recusar(url);
     }
   });
 
@@ -130,8 +176,17 @@ function criarJanela() {
     janela = null;
   });
 
-  janela.loadURL(SITE.href);
+  janela.loadURL(new URL(caminhoInicial ?? INICIO, SITE).href);
+  caminhoInicial = null;
 }
+
+// Página pede para abrir algo no ARENA (ícone do ARENA dentro do Lobby).
+ipcMain.on("arena:abrir", (evento, caminho) => {
+  if (!janela || evento.sender !== janela.webContents) return;
+  if (typeof caminho !== "string" || !caminho.startsWith("/") || caminho.startsWith("//")) return;
+  if (EH_LOBBY) abrirNoArena(caminho);
+  else janela.loadURL(new URL(caminho, SITE).href);
+});
 
 function configurarSessao() {
   const s = session.defaultSession;
@@ -229,7 +284,7 @@ function escolherFonte(somPedido) {
       return {
         somDisponivel: process.platform === "win32" && somPedido,
         fontes: fontes
-          .filter((f) => f.id.startsWith("screen:") || (f.name && f.name !== "ARENA" && f.name !== "Transmitir no ARENA Lobby"))
+          .filter((f) => f.id.startsWith("screen:") || (f.name && f.name !== NOME_APP && f.name !== "Transmitir no ARENA Lobby"))
           .map((f) => ({
             id: f.id,
             tipo: f.id.startsWith("screen:") ? "screen" : "window",
@@ -260,10 +315,17 @@ function escolherFonte(somPedido) {
 function criarMenus() {
   const modelo = [
     {
-      label: "ARENA",
+      label: NOME_APP,
       submenu: [
-        { label: "Início", accelerator: "Alt+Home", click: () => irPara("/") },
-        { label: "ARENA Lobby", accelerator: "CmdOrCtrl+L", click: () => irPara("/lobby") },
+        ...(EH_LOBBY
+          ? [
+              { label: "Amigos", accelerator: "Alt+Home", click: () => irPara("/lobby") },
+              { label: "Abrir o ARENA", click: () => abrirNoArena("/") },
+            ]
+          : [
+              { label: "Início", accelerator: "Alt+Home", click: () => irPara("/") },
+              { label: "ARENA Lobby", accelerator: "CmdOrCtrl+L", click: () => irPara("/lobby") },
+            ]),
         { type: "separator" },
         { label: "Voltar", accelerator: "Alt+Left", click: () => janela?.webContents.navigationHistory.goBack() },
         { label: "Avançar", accelerator: "Alt+Right", click: () => janela?.webContents.navigationHistory.goForward() },
@@ -295,11 +357,18 @@ function criarMenus() {
   try {
     const imagem = nativeImage.createFromPath(ICONE).resize({ width: 32, height: 32 });
     bandeja = new Tray(imagem);
-    bandeja.setToolTip("ARENA");
+    bandeja.setToolTip(NOME_APP);
     bandeja.setContextMenu(
       Menu.buildFromTemplate([
-        { label: "Abrir o ARENA", click: () => irPara("/") },
-        { label: "Abrir o Lobby", click: () => irPara("/lobby") },
+        ...(EH_LOBBY
+          ? [
+              { label: "Abrir o Lobby", click: () => irPara("/lobby") },
+              { label: "Abrir o ARENA", click: () => abrirNoArena("/") },
+            ]
+          : [
+              { label: "Abrir o ARENA", click: () => irPara("/") },
+              { label: "Abrir o Lobby", click: () => irPara("/lobby") },
+            ]),
         { type: "separator" },
         { label: "Sair", click: () => sair() },
       ])
@@ -348,14 +417,31 @@ function sair() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on("second-instance", () => {
+  app.on("second-instance", (_evento, argumentos) => {
+    const caminho = EH_LOBBY ? null : caminhoDoProtocolo(argumentos);
     if (!janela) criarJanela();
     if (janela.isMinimized()) janela.restore();
     janela.show();
     janela.focus();
+    if (caminho) janela.loadURL(new URL(caminho, SITE).href);
+  });
+  // macOS: arena:// chega por evento.
+  app.on("open-url", (evento, link) => {
+    evento.preventDefault();
+    const caminho = EH_LOBBY ? null : caminhoDoProtocolo([link]);
+    if (!caminho) return;
+    if (janela) {
+      janela.show();
+      janela.loadURL(new URL(caminho, SITE).href);
+    } else {
+      caminhoInicial = caminho;
+    }
   });
 
-  if (process.platform === "win32") app.setAppUserModelId("gg.arena.app");
+  app.setName(NOME_APP);
+  if (process.platform === "win32") app.setAppUserModelId(EH_LOBBY ? "gg.arena.lobby" : "gg.arena.app");
+  // O app ARENA atende os links arena:// (usados pelo app do Lobby).
+  if (!EH_LOBBY && app.isPackaged) app.setAsDefaultProtocolClient("arena");
 
   app.whenReady().then(() => {
     configurarSessao();

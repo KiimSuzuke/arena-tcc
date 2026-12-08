@@ -43,6 +43,8 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm pkg set version=1.0.${{ env.ARENA_VERSAO }}
       - run: npx electron-builder --win nsis --publish never
+      - name: ARENA Lobby (app separado do bate-papo)
+        run: npx electron-builder --win nsis --publish never --config lobby.config.js
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -50,6 +52,9 @@ jobs:
             apps/desktop/dist/ARENA-Setup.exe
             apps/desktop/dist/ARENA-Setup.exe.blockmap
             apps/desktop/dist/latest.yml
+            apps/desktop/dist-lobby/ARENA-Lobby-Setup.exe
+            apps/desktop/dist-lobby/ARENA-Lobby-Setup.exe.blockmap
+            apps/desktop/dist-lobby/lobby.yml
           if-no-files-found: error
 
   linux:
@@ -65,16 +70,31 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npm pkg set version=1.0.${{ env.ARENA_VERSAO }}
       - run: npx electron-builder --linux AppImage --publish never
+      - name: ARENA Lobby (app separado do bate-papo)
+        run: npx electron-builder --linux AppImage --publish never --config lobby.config.js
       - uses: actions/upload-artifact@v4
         with:
           name: linux
           path: |
             apps/desktop/dist/ARENA.AppImage
             apps/desktop/dist/latest-linux.yml
+            apps/desktop/dist-lobby/ARENA-Lobby.AppImage
+            apps/desktop/dist-lobby/lobby-linux.yml
           if-no-files-found: error
 
   android:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - variante: arena
+            apk: ARENA.apk
+            versao: versao-android.json
+          - variante: lobby
+            apk: ARENA-Lobby.apk
+            versao: versao-lobby-android.json
+    env:
+      ARENA_VARIANTE: ${{ matrix.variante }}
     defaults:
       run:
         working-directory: apps/mobile
@@ -88,6 +108,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - run: npm ci --no-audit --no-fund
+      - run: node variante.mjs
       - run: npm run preparar
       - name: SDK do Android
         run: |
@@ -115,19 +136,19 @@ jobs:
               -Pandroid.injected.signing.store.password="$KEYSTORE_SENHA" \
               -Pandroid.injected.signing.key.alias="$CHAVE_ALIAS" \
               -Pandroid.injected.signing.key.password="$CHAVE_SENHA"
-            cp app/build/outputs/apk/release/app-release.apk ../ARENA.apk
+            cp app/build/outputs/apk/release/app-release.apk "../${{ matrix.apk }}"
           else
             ./gradlew assembleDebug --no-daemon
-            cp app/build/outputs/apk/debug/app-debug.apk ../ARENA.apk
+            cp app/build/outputs/apk/debug/app-debug.apk "../${{ matrix.apk }}"
           fi
-          ls -l ../ARENA.apk
-          echo "{\"versao\": $ARENA_VERSAO}" > ../versao-android.json
+          ls -l "../${{ matrix.apk }}"
+          echo "{\"versao\": $ARENA_VERSAO}" > "../${{ matrix.versao }}"
       - uses: actions/upload-artifact@v4
         with:
-          name: android
+          name: android-${{ matrix.variante }}
           path: |
-            apps/mobile/ARENA.apk
-            apps/mobile/versao-android.json
+            apps/mobile/${{ matrix.apk }}
+            apps/mobile/${{ matrix.versao }}
           if-no-files-found: error
 
   publicar:
@@ -153,4 +174,7 @@ jobs:
           gh release upload aplicativos \
             arquivos/ARENA-Setup.exe arquivos/ARENA-Setup.exe.blockmap arquivos/latest.yml \
             arquivos/ARENA.AppImage arquivos/latest-linux.yml \
-            arquivos/ARENA.apk arquivos/versao-android.json --clobber
+            arquivos/ARENA.apk arquivos/versao-android.json \
+            arquivos/ARENA-Lobby-Setup.exe arquivos/ARENA-Lobby-Setup.exe.blockmap arquivos/lobby.yml \
+            arquivos/ARENA-Lobby.AppImage arquivos/lobby-linux.yml \
+            arquivos/ARENA-Lobby.apk arquivos/versao-lobby-android.json --clobber

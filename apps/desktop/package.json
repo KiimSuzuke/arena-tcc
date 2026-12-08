@@ -10,7 +10,9 @@
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --win nsis --publish never",
-    "dist:linux": "electron-builder --linux AppImage --publish never"
+    "dist:linux": "electron-builder --linux AppImage --publish never",
+    "dist:win:lobby": "electron-builder --win nsis --publish never --config lobby.config.js",
+    "dist:linux:lobby": "electron-builder --linux AppImage --publish never --config lobby.config.js"
   },
   "devDependencies": {
     "electron": "45.6.1",
@@ -26,10 +28,12 @@
     },
     "files": [
       "main.js",
+      "preload.js",
       "preload-seletor.js",
       "seletor.html",
       "seletor.js",
-      "build/icon.png"
+      "build/icon.png",
+      "build/icon-lobby.png"
     ],
     "win": {
       "target": "nsis",

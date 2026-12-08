@@ -190,3 +190,14 @@ e, se o site não estiver em `http://localhost:5173`, `Arena:FrontendUrl`.
   o app Android tem número de versão crescente, assinatura fixa (segredos
   `ANDROID_*` no GitHub) e mostra "Atualizar" quando há versão nova
   (`GET /api/aplicativo/android`).
+
+## App separado do bate-papo: ARENA Lobby (8/12/2026)
+
+- O mesmo código gera dois aplicativos: **ARENA** e **ARENA Lobby** (só o
+  bate-papo, abrindo direto no `/lobby`, com nome e ícone próprios).
+  - PC: `apps/desktop/lobby.config.js` (`ARENA-Lobby-Setup.exe`, atualização
+    própria pelo canal `lobby`). O app ARENA atende links `arena://`; o ícone
+    do ARENA dentro do Lobby abre o app ARENA (ou o site).
+  - Android: `apps/mobile/variante.mjs` (`gg.arena.lobby`, `ARENA-Lobby.apk`).
+  - Navegador: `lobby.webmanifest` (instala "ARENA Lobby" separado do ARENA).
+- Dentro do app do Lobby, páginas que não são do bate-papo abrem no ARENA.
