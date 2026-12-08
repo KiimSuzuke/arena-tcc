@@ -291,6 +291,7 @@
 }
 
 .tft-tabela-receitas-caixa {
+  position: relative;
   max-width: 100%;
   margin-bottom: 20px;
   overflow-x: auto;
@@ -364,6 +365,7 @@
 
 .tft-tabuleiro {
   --tft-hex: clamp(46px, 7.4vw, 86px);
+  position: relative;
   padding: 18px 12px 22px;
   overflow-x: auto;
   background: radial-gradient(ellipse at center, #1f2233, #12131b 70%);
@@ -599,7 +601,11 @@
 .tft-tabela .numero { text-align: right; font-variant-numeric: tabular-nums; }
 .tft-tabela tbody tr:hover { background: #ffffff06; }
 
-.tft-tabela-caixa { overflow-x: auto; }
+/* position: relative segura os textos .sr-only (absolutos) dentro da caixa
+   com rolagem; sem isso eles "vazam" e alargam a página no celular. */
+.tft-tabela-caixa { position: relative; overflow-x: auto; }
+
+.lol-filtros .lol-select { max-width: 100%; }
 
 .tft-colocacoes {
   display: flex;
@@ -711,14 +717,27 @@
 
 .tft-formulario label { font-weight: 700; }
 
+.tft-coluna { display: grid; gap: 16px; min-width: 0; align-content: start; }
+
+/* No celular o painel da direita se mistura à coluna principal para a
+   unidade selecionada e os traços ficarem logo abaixo do tabuleiro. */
 @media (max-width: 980px) {
-  .tft-montador { grid-template-columns: 1fr; }
+  .tft-montador { display: flex; flex-direction: column; align-items: stretch; }
+  .tft-coluna { display: contents; }
+  .tft-ordem-tabuleiro { order: 1; }
+  .tft-ordem-selecionada { order: 2; }
+  .tft-ordem-tracos { order: 3; }
+  .tft-ordem-escolha { order: 4; }
+  .tft-ordem-salvar { order: 5; }
+  .tft-ordem-listas { order: 6; }
 }
 
 @media (max-width: 600px) {
   .tft-tracos-lista,
   .tft-itens { grid-template-columns: 1fr; }
   .tft-tabuleiro-linha { gap: 3px; }
+  /* 7 hexágonos + meio de deslocamento cabem na largura do celular. */
+  .tft-tabuleiro { --tft-hex: calc((100vw - 76px) / 7.6); padding: 12px 6px 16px; }
 }
 
 /* Abas da biblioteca com o visual dos chips. */

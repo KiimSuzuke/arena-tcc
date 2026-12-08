@@ -63,7 +63,7 @@ export function TorneioTft({ campeonatoId, versao = 0, onAlterado }) {
   if (!torneio) return <p role="status">Carregando torneio…</p>;
 
   return (
-    <div style={{ display: "grid", gap: 22 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 22 }}>
       <Inscricao torneio={torneio} onAlterado={recarregar} />
       <Classificacao torneio={torneio} onAlterado={recarregar} />
       <Rodadas torneio={torneio} onAlterado={recarregar} />

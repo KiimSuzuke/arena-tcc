@@ -238,7 +238,8 @@ export default function MontadorTft() {
           )}
 
           <div className="tft-montador">
-            <div style={{ display: "grid", gap: 16, minWidth: 0 }}>
+            <div className="tft-coluna">
+              <div className="tft-ordem-tabuleiro" style={{ display: "grid", gap: 12, minWidth: 0 }}>
               <Tabuleiro
                 porCasa={porCasa}
                 indices={indices}
@@ -258,11 +259,14 @@ export default function MontadorTft() {
               </div>
 
               {mensagem && <p role="status" className="tft-meta" style={{ fontSize: "0.85rem" }}>{mensagem}</p>}
+              </div>
 
-              <Escolha dados={dados} onEscolher={colocar} />
+              <div className="tft-ordem-escolha">
+                <Escolha dados={dados} onEscolher={colocar} />
+              </div>
             </div>
 
-            <aside className="tft-painel" aria-label="Detalhes da composição">
+            <div className="tft-painel tft-coluna">
               {unidadeSelecionada && indices.campeoes.get(unidadeSelecionada.id) && (
                 <Selecionada
                   unidade={unidadeSelecionada}
@@ -274,7 +278,7 @@ export default function MontadorTft() {
                 />
               )}
 
-              <section className="tft-caixa" aria-labelledby="tft-titulo-tracos">
+              <section className="tft-caixa tft-ordem-tracos" aria-labelledby="tft-titulo-tracos">
                 <h2 id="tft-titulo-tracos">
                   Traços {ativos.length > 0 ? `(${ativos.length} ativos)` : ""}
                 </h2>
@@ -304,7 +308,7 @@ export default function MontadorTft() {
                 )}
               </section>
 
-              <section className="tft-caixa" aria-labelledby="tft-titulo-salvar">
+              <section className="tft-caixa tft-ordem-salvar" aria-labelledby="tft-titulo-salvar">
                 <h2 id="tft-titulo-salvar">{minha ? "Editar composição" : "Salvar composição"}</h2>
                 {usuario ? (
                   <form className="tft-formulario" onSubmit={salvar}>
@@ -355,8 +359,10 @@ export default function MontadorTft() {
                 )}
               </section>
 
-              <ListasComposicoes indices={indices} usuario={usuario} versao={versaoListas} atual={carregadaAtual?.id} />
-            </aside>
+              <div className="tft-ordem-listas tft-painel">
+                <ListasComposicoes indices={indices} usuario={usuario} versao={versaoListas} atual={carregadaAtual?.id} />
+              </div>
+            </div>
           </div>
         </>
       )}
@@ -480,7 +486,7 @@ function Selecionada({ unidade, campeao, dados, indices, onAlterar, onRemover })
   }, [dados, busca]);
 
   return (
-    <section className="tft-caixa tft-selecionada" aria-labelledby="tft-titulo-selecionada">
+    <section className="tft-caixa tft-selecionada tft-ordem-selecionada" aria-labelledby="tft-titulo-selecionada">
       <div className="tft-selecionada-topo">
         <UnidadeTft campeao={campeao} tamanho={56} estrelas={unidade.estrelas} />
         <div>
