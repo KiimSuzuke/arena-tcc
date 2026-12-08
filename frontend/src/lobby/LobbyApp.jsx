@@ -11,7 +11,7 @@ import { CartaoPerfil, EditarPerfil, SeloElite } from "./Perfil";
 import { imagemEmoji, lobby } from "./LobbyService";
 import PainelChamada, { ControlesChamada } from "./PainelChamada";
 import useLobby from "./useLobby";
-import { NOME_STATUS, iniciais } from "./utils";
+import { NOME_STATUS, dataHora, iniciais, textoSimples } from "./utils";
 import "./Lobby.css";
 
 // ARENA Lobby: bate-papo entre amigos inspirado no Discord, separado do
@@ -82,6 +82,7 @@ function Lobby() {
   const [aviso, setAviso] = useState("");
   const [perfilAberto, setPerfilAberto] = useState(null);
   const [editandoPerfil, setEditandoPerfil] = useState(false);
+  const [alvo, setAlvo] = useState(null); // { chave, id }: pular para uma mensagem (busca)
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -195,8 +196,8 @@ function Lobby() {
         <Routes>
           <Route index element={<Amigos app={app} onLigar={ligarPara} />} />
           <Route path="dm/:id" element={<VistaDireta app={app} nomes={nomes} usuarios={usuarios} onLigar={ligar} onAviso={setAviso} onPerfil={setPerfilAberto} />} />
-          <Route path="s/:servidorId" element={<VistaServidor app={app} nomes={nomes} usuarios={usuarios} onLigar={ligar} onAviso={setAviso} onPerfil={setPerfilAberto} />} />
-          <Route path="s/:servidorId/:canalId" element={<VistaServidor app={app} nomes={nomes} usuarios={usuarios} onLigar={ligar} onAviso={setAviso} onPerfil={setPerfilAberto} />} />
+          <Route path="s/:servidorId" element={<VistaServidor app={app} nomes={nomes} usuarios={usuarios} onLigar={ligar} onAviso={setAviso} onPerfil={setPerfilAberto} alvo={alvo} onAlvo={setAlvo} />} />
+          <Route path="s/:servidorId/:canalId" element={<VistaServidor app={app} nomes={nomes} usuarios={usuarios} onLigar={ligar} onAviso={setAviso} onPerfil={setPerfilAberto} alvo={alvo} onAlvo={setAlvo} />} />
           <Route path="elite" element={<Elite app={app} />} />
           <Route path="convite/:codigo" element={<TelaConvite app={app} />} />
           <Route path="*" element={<Navigate to="/lobby" replace />} />
@@ -291,6 +292,7 @@ function Trilho({ app, onAdicionar }) {
       <ul>
         {estado.servidores.map((s) => {
           const ativo = pathname.startsWith(`/lobby/s/${s.id}`);
+          const mudo = app.estaSilenciado("", s.id);
           return (
             <li key={s.id}>
               <Link
@@ -301,8 +303,8 @@ function Trilho({ app, onAdicionar }) {
                 aria-current={ativo ? "page" : undefined}
               >
                 <span aria-hidden="true">{iniciais(s.nome)}</span>
-                <span className="sr-only">{`${s.nome}${s.naoLidas ? `, ${s.naoLidas} mensagens não lidas` : ""}`}</span>
-                {s.naoLidas > 0 && <span className="lb-bolinha" aria-hidden="true" />}
+                <span className="sr-only">{`${s.nome}${s.naoLidas && !mudo ? `, ${s.naoLidas} mensagens não lidas` : ""}${mudo ? ", silenciado" : ""}`}</span>
+                {s.naoLidas > 0 && !mudo && <span className="lb-bolinha" aria-hidden="true" />}
               </Link>
             </li>
           );
@@ -353,16 +355,23 @@ function LateralInicio({ app }) {
           {estado.diretas.map((d) => {
             const ativo = pathname === `/lobby/dm/${d.id}`;
             const naChamada = (estado.voz[d.chave] ?? []).length > 0;
+            const mudo = app.estaSilenciado(d.chave);
             return (
               <li key={d.id}>
-                <Link to={`/lobby/dm/${d.id}`} className={`lb-direta${ativo ? " ativo" : ""}${d.naoLidas ? " nao-lida" : ""}`} aria-current={ativo ? "page" : undefined}>
+                <Link
+                  to={`/lobby/dm/${d.id}`}
+                  className={`lb-direta${ativo ? " ativo" : ""}${d.naoLidas && !mudo ? " nao-lida" : ""}`}
+                  data-silenciado={mudo || undefined}
+                  aria-current={ativo ? "page" : undefined}
+                >
                   <Avatar usuario={d.usuario} tamanho={32} presenca={estado.presencas[d.usuario.id] ?? "offline"} />
                   <span className="lb-direta-nome">
                     {d.usuario.nome}
-                    {d.ultimaMensagem && <small>{d.ultimaMensagem.texto}</small>}
+                    {d.ultimaMensagem && <small>{textoSimples(d.ultimaMensagem.texto) || "📎 Imagem ou enquete"}</small>}
                   </span>
                   {naChamada && <span title="Em chamada" aria-label="em chamada">🔊</span>}
-                  {d.naoLidas > 0 && <span className="lb-contador">{d.naoLidas}</span>}
+                  {mudo && <span title="Silenciada" aria-label="silenciada">🔕</span>}
+                  {d.naoLidas > 0 && !mudo && <span className="lb-contador">{d.naoLidas}</span>}
                 </Link>
               </li>
             );
@@ -391,12 +400,23 @@ function LateralServidor({ app, onModal, onLigar, usuarios }) {
   const moderacao = s.papel === "dono" || s.papel === "moderador";
   const texto = s.canais.filter((c) => c.tipo === "texto");
   const voz = s.canais.filter((c) => c.tipo === "voz");
+  const servidorMudo = (estado.silenciados ?? []).includes(`s${id}`);
+
+  async function silenciarServidor() {
+    setMenu(false);
+    try {
+      await lobby.silenciar(`s${id}`, !servidorMudo);
+    } catch {
+      // o ícone continua como estava
+    }
+  }
 
   return (
     <div className="lb-lateral-conteudo">
       <header className="lb-lateral-topo">
         <button type="button" className="lb-servidor-nome" onClick={() => setMenu((v) => !v)} aria-expanded={menu} aria-haspopup="menu">
           <strong>{s.nome}</strong>
+          {servidorMudo && <span title="Servidor silenciado" aria-label="silenciado">🔕</span>}
           {s.nivel > 0 && (
             <span className="lb-nivel" title={`Nível ${s.nivel} · ${s.impulsos} impulso(s)`}>
               🚀 {s.nivel}
@@ -411,6 +431,8 @@ function LateralServidor({ app, onModal, onLigar, usuarios }) {
             <button type="button" role="menuitem" onClick={() => { setMenu(false); onModal({ tipo: "emojis", servidor: s }); }}>Emojis do servidor</button>
             {moderacao && <button type="button" role="menuitem" onClick={() => { setMenu(false); onModal({ tipo: "canal", servidor: s }); }}>Criar canal</button>}
             {moderacao && <button type="button" role="menuitem" onClick={() => { setMenu(false); onModal({ tipo: "config", servidor: s }); }}>Configurações do servidor</button>}
+            {moderacao && <button type="button" role="menuitem" onClick={() => { setMenu(false); onModal({ tipo: "banidos", servidor: s }); }}>Banimentos</button>}
+            <button type="button" role="menuitem" onClick={silenciarServidor}>{servidorMudo ? "🔔 Ativar notificações" : "🔕 Silenciar servidor"}</button>
             {s.papel === "dono" ? (
               <button type="button" role="menuitem" className="lb-perigo" onClick={() => { setMenu(false); onModal({ tipo: "excluir", servidor: s }); }}>Excluir servidor</button>
             ) : (
@@ -425,11 +447,18 @@ function LateralServidor({ app, onModal, onLigar, usuarios }) {
         <ul>
           {texto.map((c) => {
             const ativo = pathname === `/lobby/s/${id}/${c.id}` || (pathname === `/lobby/s/${id}` && c === texto[0]);
+            const mudo = app.estaSilenciado(c.chave, id);
             return (
               <li key={c.id}>
-                <Link to={`/lobby/s/${id}/${c.id}`} className={`lb-canal${ativo ? " ativo" : ""}${c.naoLidas ? " nao-lida" : ""}`} aria-current={ativo ? "page" : undefined}>
+                <Link
+                  to={`/lobby/s/${id}/${c.id}`}
+                  className={`lb-canal${ativo ? " ativo" : ""}${c.naoLidas && !mudo ? " nao-lida" : ""}`}
+                  data-silenciado={mudo || undefined}
+                  aria-current={ativo ? "page" : undefined}
+                >
                   <span aria-hidden="true">#</span> {c.nome}
-                  {c.naoLidas > 0 && <span className="lb-contador">{c.naoLidas}</span>}
+                  {mudo && <span className="sr-only">, silenciado</span>}
+                  {c.naoLidas > 0 && !mudo && <span className="lb-contador">{c.naoLidas}</span>}
                 </Link>
               </li>
             );
@@ -594,6 +623,8 @@ function VistaDireta({ app, nomes, usuarios, onLigar, onAviso, onPerfil }) {
         app={app}
         nomes={nomes}
         onPerfil={onPerfil}
+        podeFixar
+        bloqueioDireta={app.bloqueados.has(direta.usuario.id) ? direta.usuario : null}
         acoesCabecalho={
           !naChamada && (
             <button type="button" className="lb-icone" onClick={() => onLigar(chave)} title="Iniciar chamada de voz" aria-label={`Ligar para ${direta.usuario.nome}`}>
@@ -606,13 +637,16 @@ function VistaDireta({ app, nomes, usuarios, onLigar, onAviso, onPerfil }) {
   );
 }
 
-function VistaServidor({ app, nomes, usuarios, onLigar, onAviso, onPerfil }) {
+function VistaServidor({ app, nomes, usuarios, onLigar, onAviso, onPerfil, alvo, onAlvo }) {
   const { servidorId, canalId } = useParams();
+  const navigate = useNavigate();
   const id = Number(servidorId);
   const { servidores, estado, chamada, sairDaChamada } = app;
   const dados = servidores[id];
   const [membrosVisiveis, setMembrosVisiveis] = useState(() => window.innerWidth > 1100);
 
+  // Saiu, foi expulso ou o servidor foi excluído.
+  if (!estado.servidores.some((x) => x.id === id)) return <Navigate to="/lobby" replace />;
   if (!dados) return <p className="lb-vazio" role="status">Carregando servidor…</p>;
 
   const s = dados.servidor;
@@ -670,8 +704,15 @@ function VistaServidor({ app, nomes, usuarios, onLigar, onAviso, onPerfil }) {
           app={app}
           nomes={nomes}
           podeModerar={moderacao}
+          podeFixar={moderacao}
           servidorId={id}
           onPerfil={onPerfil}
+          alvoMensagem={alvo}
+          onAlvoAlcancado={() => onAlvo(null)}
+          onIrPara={(chave, mensagemId) => {
+            onAlvo({ chave, id: mensagemId });
+            navigate(`/lobby/s/${id}/${chave.slice(1)}`);
+          }}
           acoesCabecalho={botaoMembros}
         />
       )}
@@ -769,6 +810,54 @@ function TelaConvite({ app }) {
 // ------------------------------------------------------------------
 // Janelas (criar/entrar em servidor, convite, canal, configurações)
 // ------------------------------------------------------------------
+function ListaBanidos({ servidor, primeiroRef }) {
+  const [lista, setLista] = useState(null);
+  const [erro, setErro] = useState("");
+
+  useEffect(() => {
+    const controle = new AbortController();
+    lobby
+      .banidos(servidor.id, controle.signal)
+      .then(setLista)
+      .catch((error) => !controle.signal.aborted && setErro(mensagemErro(error)));
+    return () => controle.abort();
+  }, [servidor.id]);
+
+  async function desbanir(usuarioId) {
+    try {
+      await lobby.desbanir(servidor.id, usuarioId);
+      setLista((l) => l.filter((b) => b.usuario.id !== usuarioId));
+    } catch (error) {
+      setErro(mensagemErro(error));
+    }
+  }
+
+  return (
+    <div className="lb-banidos" ref={primeiroRef} tabIndex={-1}>
+      {erro && <p className="lb-aviso-inline" role="alert">{erro}</p>}
+      {!lista && !erro && <p className="lb-dica" role="status">Carregando…</p>}
+      {lista?.length === 0 && <p className="lb-dica">Ninguém banido. Para banir, abra o perfil de um membro.</p>}
+      <ul className="lb-lista-amigos">
+        {lista?.map((b) => (
+          <li key={b.usuario.id}>
+            <Avatar usuario={b.usuario} tamanho={36} />
+            <div className="lb-amigo-info">
+              <strong>{b.usuario.nome}</strong>
+              <small>
+                {b.motivo ? `Motivo: ${b.motivo}` : "Sem motivo informado"}
+                {b.por ? ` · por ${b.por}` : ""} · {dataHora(b.em)}
+              </small>
+            </div>
+            <button type="button" className="lb-botao lb-botao-secundario" onClick={() => desbanir(b.usuario.id)}>
+              Tirar banimento
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function Modal({ modal, app, onFechar }) {
   const navigate = useNavigate();
   const [nome, setNome] = useState(modal.servidor?.nome ?? "");
@@ -1089,6 +1178,9 @@ function Modal({ modal, app, onFechar }) {
         )}
       </>
     );
+  } else if (modal.tipo === "banidos") {
+    titulo = `Banimentos de ${s.nome}`;
+    corpo = <ListaBanidos servidor={s} primeiroRef={primeiroRef} />;
   } else if (modal.tipo === "sair" || modal.tipo === "excluir") {
     const excluir = modal.tipo === "excluir";
     titulo = excluir ? `Excluir ${s.nome}?` : `Sair de ${s.nome}?`;

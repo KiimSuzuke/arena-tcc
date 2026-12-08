@@ -9,6 +9,7 @@ const ABAS = [
   { id: "online", nome: "Disponível" },
   { id: "todos", nome: "Todos" },
   { id: "pendentes", nome: "Pendentes" },
+  { id: "bloqueados", nome: "Bloqueados" },
   { id: "adicionar", nome: "Adicionar amigo" },
 ];
 
@@ -73,6 +74,29 @@ export default function Amigos({ app, onLigar }) {
 
         {aba === "adicionar" ? (
           <AdicionarAmigo estado={estado} onAcao={acao} />
+        ) : aba === "bloqueados" ? (
+          <>
+            <h2 className="lb-subtitulo">Bloqueados — {(estado.bloqueados ?? []).length}</h2>
+            {(estado.bloqueados ?? []).length === 0 && (
+              <Vazio texto="Você não bloqueou ninguém. Para bloquear, abra o perfil da pessoa." />
+            )}
+            <ul className="lb-lista-amigos">
+              {(estado.bloqueados ?? []).map((u) => (
+                <li key={u.id}>
+                  <Avatar usuario={u} tamanho={36} />
+                  <div className="lb-amigo-info">
+                    <strong>{u.nome}</strong>
+                    <small>Não manda mensagens diretas nem pedidos de amizade para você</small>
+                  </div>
+                  <div className="lb-amigo-acoes">
+                    <button type="button" className="lb-botao lb-botao-secundario" onClick={() => acao(() => lobby.desbloquear(u.id))}>
+                      Desbloquear
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
         ) : aba === "pendentes" ? (
           <>
             <h2 className="lb-subtitulo">Pendentes — {pendentes.length}</h2>

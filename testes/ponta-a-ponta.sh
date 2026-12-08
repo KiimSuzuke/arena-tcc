@@ -475,6 +475,83 @@ post /lobby/servidores/$SE/excluir > /dev/null
 post /lobby/amigos/$T1/remover > /dev/null
 post /logout > /dev/null
 
+echo "22. Lobby: mensagens fixadas, busca, enquetes, moderação, bloqueio e silenciar"
+COOKIES="$ADMIN_COOKIES"
+post /login "{\"email\":\"admin.ci@arena.test\",\"senha\":\"$SENHA\"}" > /dev/null
+post /lobby/servidores "{\"nome\":\"Recursos CI\"}" > /dev/null
+SR=$(jq ".id" /tmp/resposta)
+SRJ=$(get /lobby/servidores/$SR)
+SRG=$(echo "$SRJ" | jq -r "[.servidor.canais[] | select(.tipo == \"texto\")][0].chave")
+CONV=$(echo "$SRJ" | jq -r ".servidor.convite")
+COOKIES="$JOGADOR_COOKIES"
+post /login "{\"email\":\"jogador.ci@arena.test\",\"senha\":\"$SENHA\"}" > /dev/null
+JOG=$(get /lobby/estado | jq ".eu.id")
+checar "quem não está no servidor não busca nele" '[[ $(curl -s -o /dev/null -w "%{http_code}" -b "$COOKIES" "$API/lobby/buscar?q=zebra&servidor=$SR") == 404 ]]'
+post /lobby/convites/$CONV > /dev/null
+COOKIES="$T1_COOKIES"
+post /lobby/convites/$CONV > /dev/null
+checar "três pessoas no servidor" '[[ $(get /lobby/servidores/$SR | jq ".servidor.membros | length") -eq 3 ]]'
+checar "mensagem para fixar" '[[ $(post /lobby/conversas/$SRG/mensagens "{\"texto\":\"Treino às 20h, palavra-chave Zebra\"}") == 200 && $(jq ".fixada" /tmp/resposta) == false ]]'
+MF=$(jq ".id" /tmp/resposta)
+checar "membro comum não fixa no canal" '[[ $(post /lobby/mensagens/$MF/fixar) == 403 ]]'
+checar "enquete com opções repetidas recusada" '[[ $(post /lobby/conversas/$SRG/mensagens "{\"enquete\":{\"pergunta\":\"Mapa?\",\"opcoes\":[\"ARAM\",\"aram\"],\"horas\":24}}") == 400 ]]'
+checar "enquete com duração inválida recusada" '[[ $(post /lobby/conversas/$SRG/mensagens "{\"enquete\":{\"pergunta\":\"Mapa?\",\"opcoes\":[\"A\",\"B\"],\"horas\":5}}") == 400 ]]'
+checar "criar enquete" '[[ $(post /lobby/conversas/$SRG/mensagens "{\"texto\":\"\",\"enquete\":{\"pergunta\":\"Qual mapa hoje?\",\"opcoes\":[\"Summoner\",\"ARAM\",\"TFT\"],\"horas\":24}}") == 200 && $(jq ".enquete.opcoes | length" /tmp/resposta) -eq 3 && $(jq ".enquete.encerrada" /tmp/resposta) == false ]]'
+EQ=$(jq ".id" /tmp/resposta)
+checar "votar" '[[ $(post /lobby/mensagens/$EQ/votar "{\"opcoes\":[1]}") == 200 && $(jq ".enquete.opcoes[1].votos | length" /tmp/resposta) -eq 1 ]]'
+checar "enquete de uma escolha recusa duas opções" '[[ $(post /lobby/mensagens/$EQ/votar "{\"opcoes\":[0,1]}") == 400 ]]'
+checar "opção inexistente recusada" '[[ $(post /lobby/mensagens/$EQ/votar "{\"opcoes\":[7]}") == 400 ]]'
+checar "trocar o voto" '[[ $(post /lobby/mensagens/$EQ/votar "{\"opcoes\":[2]}") == 200 && $(jq ".enquete.opcoes[1].votos | length" /tmp/resposta) -eq 0 && $(jq ".enquete.opcoes[2].votos | length" /tmp/resposta) -eq 1 ]]'
+COOKIES="$ADMIN_COOKIES"
+checar "outra pessoa vota" '[[ $(post /lobby/mensagens/$EQ/votar "{\"opcoes\":[2]}") == 200 && $(jq ".enquete.opcoes[2].votos | length" /tmp/resposta) -eq 2 ]]'
+checar "só quem criou encerra a enquete" '[[ $(post /lobby/mensagens/$EQ/encerrar) == 403 ]]'
+COOKIES="$T1_COOKIES"
+checar "autor encerra a enquete e os votos param" '[[ $(post /lobby/mensagens/$EQ/encerrar) == 200 && $(jq ".enquete.encerrada" /tmp/resposta) == true && $(post /lobby/mensagens/$EQ/votar "{\"opcoes\":[0]}") == 409 ]]'
+COOKIES="$ADMIN_COOKIES"
+checar "moderação fixa mensagem" '[[ $(post /lobby/mensagens/$MF/fixar) == 200 && $(jq ".fixada" /tmp/resposta) == true && $(get /lobby/conversas/$SRG/fixadas | jq "length") -eq 1 ]]'
+checar "buscar no servidor sem diferenciar maiúsculas" '[[ $(get "/lobby/buscar?q=zebra&servidor=$SR" | jq ".[0].id") -eq $MF && $(get "/lobby/buscar?q=zebra&servidor=$SR" | jq -r ".[0].local") != null ]]'
+checar "buscar a enquete pela pergunta" '[[ $(get "/lobby/buscar?q=qual%20mapa&chave=$SRG" | jq ".[0].id") -eq $EQ ]]'
+checar "busca filtrando por autor" '[[ $(get "/lobby/buscar?q=zebra&chave=$SRG&autor=$EU" | jq "length") -eq 0 && $(get "/lobby/buscar?q=zebra&chave=$SRG&autor=$T1" | jq "length") -eq 1 ]]'
+checar "busca trata % como texto" '[[ $(get "/lobby/buscar?q=%25%25&chave=$SRG" | jq "length") -eq 0 ]]'
+checar "busca curta recusada" '[[ $(curl -s -o /dev/null -w "%{http_code}" -b "$COOKIES" "$API/lobby/buscar?q=z&chave=$SRG") == 400 ]]'
+COOKIES="$JOGADOR_COOKIES"
+checar "membro comum não expulsa" '[[ $(post /lobby/servidores/$SR/membros/$T1/expulsar) == 403 ]]'
+COOKIES="$ADMIN_COOKIES"
+checar "dono promove a moderador" '[[ $(post /lobby/servidores/$SR/membros/$T1/papel "{\"papel\":\"moderador\"}") == 200 && $(get /lobby/servidores/$SR | jq -r "[.servidor.membros[] | select(.id == $T1)][0].papel") == "moderador" ]]'
+COOKIES="$T1_COOKIES"
+checar "moderador desafixa" '[[ $(post /lobby/mensagens/$MF/fixar) == 200 && $(jq ".fixada" /tmp/resposta) == false && $(get /lobby/conversas/$SRG/fixadas | jq "length") -eq 0 ]]'
+checar "moderador não expulsa o dono nem muda cargos" '[[ $(post /lobby/servidores/$SR/membros/$EU/expulsar) == 403 && $(post /lobby/servidores/$SR/membros/$JOG/papel "{\"papel\":\"moderador\"}") == 403 ]]'
+checar "moderador bane membro" '[[ $(post /lobby/servidores/$SR/membros/$JOG/banir "{\"motivo\":\"spam\"}") == 200 ]]'
+COOKIES="$JOGADOR_COOKIES"
+checar "banido sai do servidor e não volta pelo convite" '[[ $(get /lobby/estado | jq "[.servidores[] | select(.id == $SR)] | length") -eq 0 && $(post /lobby/convites/$CONV) == 403 ]]'
+COOKIES="$T1_COOKIES"
+checar "lista de banidos com o motivo" '[[ $(get /lobby/servidores/$SR/banidos | jq -r ".[0].motivo") == "spam" ]]'
+checar "tirar o banimento" '[[ $(post /lobby/servidores/$SR/banidos/$JOG/remover) == 200 ]]'
+COOKIES="$JOGADOR_COOKIES"
+checar "desbanido volta pelo convite" '[[ $(post /lobby/convites/$CONV) == 200 ]]'
+COOKIES="$ADMIN_COOKIES"
+checar "dono expulsa" '[[ $(post /lobby/servidores/$SR/membros/$JOG/expulsar) == 200 && $(get /lobby/servidores/$SR | jq ".servidor.membros | length") -eq 2 ]]'
+checar "dono rebaixa o moderador" '[[ $(post /lobby/servidores/$SR/membros/$T1/papel "{\"papel\":\"membro\"}") == 200 ]]'
+checar "silenciar o servidor" '[[ $(post /lobby/silenciar "{\"alvo\":\"s$SR\",\"ligado\":true}") == 200 && $(get /lobby/estado | jq "[.silenciados[] | select(. == \"s$SR\")] | length") -eq 1 ]]'
+checar "não silencia conversa alheia" '[[ $(post /lobby/silenciar "{\"alvo\":\"d999999\",\"ligado\":true}") == 404 ]]'
+checar "reativar as notificações" '[[ $(post /lobby/silenciar "{\"alvo\":\"s$SR\",\"ligado\":false}") == 200 && $(get /lobby/estado | jq ".silenciados | length") -eq 0 ]]'
+post /lobby/diretas/$T1 > /dev/null
+DMB=$(jq -r ".chave" /tmp/resposta)
+checar "na conversa direta os dois fixam" '[[ $(post /lobby/conversas/$DMB/mensagens "{\"texto\":\"lembrete\"}") == 200 && $(post /lobby/mensagens/$(jq ".id" /tmp/resposta)/fixar) == 200 && $(get /lobby/conversas/$DMB/fixadas | jq "length") -ge 1 ]]'
+COOKIES="$T1_COOKIES"
+checar "bloquear" '[[ $(post /lobby/bloqueios/$EU) == 200 && $(get /lobby/estado | jq ".bloqueados[0].id") -eq $EU ]]'
+COOKIES="$ADMIN_COOKIES"
+checar "bloqueado não manda mensagem direta nem pede amizade" '[[ $(post /lobby/conversas/$DMB/mensagens "{\"texto\":\"oi\"}") == 403 && $(post /lobby/amigos/$T1) == 403 ]]'
+COOKIES="$T1_COOKIES"
+checar "quem bloqueou também não manda" '[[ $(post /lobby/conversas/$DMB/mensagens "{\"texto\":\"oi\"}") == 403 ]]'
+checar "desbloquear" '[[ $(post /lobby/bloqueios/$EU/remover) == 200 && $(get /lobby/estado | jq ".bloqueados | length") -eq 0 ]]'
+COOKIES="$ADMIN_COOKIES"
+checar "depois do desbloqueio a conversa volta" '[[ $(post /lobby/conversas/$DMB/mensagens "{\"texto\":\"oi de novo\"}") == 200 ]]'
+post /lobby/servidores/$SR/excluir > /dev/null
+post /logout > /dev/null
+COOKIES="$JOGADOR_COOKIES"
+post /logout > /dev/null
+
 rm -f "$COOKIES"
 echo
 if [[ $FALHAS -eq 0 ]]; then echo "Todos os testes passaram."; else echo "$FALHAS teste(s) falharam."; exit 1; fi

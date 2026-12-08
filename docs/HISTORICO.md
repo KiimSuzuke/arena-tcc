@@ -222,3 +222,25 @@ Recursos no estilo das assinaturas premium de apps de chat (nome próprio,
   administrador em `/lobby/elite`. Pagamento: configure `Elite__LinkAssinatura`
   (link do seu provedor) e, se quiser, `Elite__PrecoMensal` / `Elite__PrecoAnual`.
 - Testes: etapa 21 do `testes/ponta-a-ponta.sh`.
+
+## Lobby: mais recursos de bate-papo (8/12/2026)
+
+Migração `2026-12-08_16_lobby_recursos.sql`; testes na etapa 22 do `testes/ponta-a-ponta.sh`.
+
+- **Formatação das mensagens:** `**negrito**`, `*itálico*`, `__sublinhado__`,
+  `~~riscado~~`, `` `código` ``, blocos com três crases, `> citação` e
+  `||spoiler||` (escondido até clicar; nas prévias e notificações continua escondido).
+- **Enquetes** (botão 📊): de 2 a 10 opções, uma ou várias respostas, de 1 hora a
+  1 semana. Dá para trocar ou tirar o voto; quem criou pode encerrar antes.
+- **Mensagens fixadas** (📌): nas conversas diretas os dois fixam; nos servidores,
+  a moderação. Até 50 por conversa.
+- **Busca** (🔍): no canal, na conversa direta ou no servidor todo; o resultado
+  leva até a mensagem (carrega as mais antigas se precisar) e a destaca.
+- **Moderação:** o dono promove e rebaixa moderadores; dono e moderadores expulsam
+  e banem (com motivo) e tiram banimentos (menu do servidor → Banimentos). Quem é
+  banido não volta pelo convite. Sair, ser expulso ou banido devolve os impulsos.
+- **Bloquear** (no perfil da pessoa): desfaz a amizade, impede mensagens diretas e
+  pedidos de amizade nos dois sentidos e esconde as mensagens dela nos servidores
+  (dá para mostrar uma a uma). Lista em Amigos → Bloqueados.
+- **Silenciar** (🔔/🔕) uma conversa, um canal ou o servidor todo: sem som, sem
+  notificação e sem contador de não lidas.

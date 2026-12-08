@@ -28,12 +28,33 @@ export const lobby = {
   entrarConvite: (codigo) => post(`/convites/${encodeURIComponent(codigo)}`),
 
   mensagens: (chave, antes, signal) => get(`/conversas/${chave}/mensagens${antes ? `?antes=${antes}` : ""}`, signal),
-  enviar: (chave, texto, respondeA, anexos) => post(`/conversas/${chave}/mensagens`, { texto, respondeA, anexos }),
+  enviar: (chave, texto, respondeA, anexos, enquete) => post(`/conversas/${chave}/mensagens`, { texto, respondeA, anexos, enquete }),
   lida: (chave) => post(`/conversas/${chave}/lida`),
   digitando: (chave) => post(`/conversas/${chave}/digitando`).catch(() => null),
   editar: (id, texto) => post(`/mensagens/${id}/editar`, { texto }),
   excluir: (id) => post(`/mensagens/${id}/excluir`),
   reagir: (id, emoji) => post(`/mensagens/${id}/reacoes`, { emoji }),
+  fixar: (id) => post(`/mensagens/${id}/fixar`),
+  fixadas: (chave, signal) => get(`/conversas/${chave}/fixadas`, signal),
+  buscar: ({ q, chave, servidor, autor }, signal) => {
+    const params = new URLSearchParams({ q });
+    if (chave) params.set("chave", chave);
+    if (servidor) params.set("servidor", servidor);
+    if (autor) params.set("autor", autor);
+    return get(`/buscar?${params}`, signal);
+  },
+  votar: (id, opcoes) => post(`/mensagens/${id}/votar`, { opcoes }),
+  encerrarEnquete: (id) => post(`/mensagens/${id}/encerrar`),
+
+  // Moderação, bloqueio e notificações
+  mudarPapel: (servidorId, usuarioId, papel) => post(`/servidores/${servidorId}/membros/${usuarioId}/papel`, { papel }),
+  expulsar: (servidorId, usuarioId) => post(`/servidores/${servidorId}/membros/${usuarioId}/expulsar`),
+  banir: (servidorId, usuarioId, motivo) => post(`/servidores/${servidorId}/membros/${usuarioId}/banir`, { motivo }),
+  banidos: (servidorId, signal) => get(`/servidores/${servidorId}/banidos`, signal),
+  desbanir: (servidorId, usuarioId) => post(`/servidores/${servidorId}/banidos/${usuarioId}/remover`),
+  bloquear: (usuarioId) => post(`/bloqueios/${usuarioId}`),
+  desbloquear: (usuarioId) => post(`/bloqueios/${usuarioId}/remover`),
+  silenciar: (alvo, ligado) => post("/silenciar", { alvo, ligado }),
 
   entrarVoz: (sala) => post(`/voz/${sala}/entrar`),
   sairVoz: (sala) => post(`/voz/${sala}/sair`),

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router";
 import { mensagemErro } from "../services/api";
 import Avatar from "./Avatar";
 import { lobby } from "./LobbyService";
@@ -52,6 +53,31 @@ export function CartaoPerfil({ usuarioId, app, onFechar, onMensagem, onLigar }) 
   const p = dados?.perfil;
   const presenca = dados?.presenca ?? "offline";
   const souEu = usuarioId === eu.id;
+  const bloqueado = app.bloqueados.has(usuarioId);
+
+  // Moderação: vale para o servidor aberto na tela.
+  const { pathname } = useLocation();
+  const servidorAberto = /^\/lobby\/s\/(\d+)/.exec(pathname)?.[1];
+  const servidor = servidorAberto ? app.servidores[Number(servidorAberto)]?.servidor : null;
+  const membro = servidor?.membros.find((m) => m.id === usuarioId);
+  const meuPapel = servidor?.papel;
+  const podeModerar =
+    !souEu && membro && (meuPapel === "dono" ? membro.papel !== "dono" : meuPapel === "moderador" && membro.papel === "membro");
+  const [banindo, setBanindo] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const [feito, setFeito] = useState("");
+
+  async function acao(fn) {
+    setErro("");
+    try {
+      const r = await fn();
+      setFeito(r?.mensagem ?? "Pronto.");
+      return true;
+    } catch (error) {
+      setErro(mensagemErro(error));
+      return false;
+    }
+  }
 
   async function adicionar() {
     try {
@@ -123,13 +149,56 @@ export function CartaoPerfil({ usuarioId, app, onFechar, onMensagem, onLigar }) 
                     </>
                   )}
                   {p.amizade === "pendente" && <span className="lb-dica">Pedido de amizade pendente</span>}
-                  {!p.amizade && (
+                  {!p.amizade && !bloqueado && (
                     <button type="button" className="lb-botao" onClick={adicionar}>
                       Adicionar amigo
                     </button>
                   )}
+                  <button
+                    type="button"
+                    className={`lb-botao ${bloqueado ? "lb-botao-secundario" : "lb-perigo-suave"}`}
+                    onClick={() => acao(() => (bloqueado ? lobby.desbloquear(usuarioId) : lobby.bloquear(usuarioId)))}
+                  >
+                    {bloqueado ? "Desbloquear" : "Bloquear"}
+                  </button>
                 </div>
               )}
+              {podeModerar && (
+                <section className="lb-perfil-moderacao" aria-label={`Moderação em ${servidor.nome}`}>
+                  <h3>Moderação em {servidor.nome}</h3>
+                  <div className="lb-perfil-acoes">
+                    {meuPapel === "dono" && (
+                      <button
+                        type="button"
+                        className="lb-botao lb-botao-secundario"
+                        onClick={() => acao(() => lobby.mudarPapel(servidor.id, usuarioId, membro.papel === "moderador" ? "membro" : "moderador"))}
+                      >
+                        {membro.papel === "moderador" ? "Tirar de moderador" : "Tornar moderador"}
+                      </button>
+                    )}
+                    <button type="button" className="lb-botao lb-botao-secundario" onClick={() => acao(() => lobby.expulsar(servidor.id, usuarioId))}>
+                      Expulsar
+                    </button>
+                    <button type="button" className="lb-botao lb-perigo-suave" onClick={() => setBanindo((v) => !v)} aria-expanded={banindo}>
+                      Banir…
+                    </button>
+                  </div>
+                  {banindo && (
+                    <form
+                      className="lb-banir"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        acao(() => lobby.banir(servidor.id, usuarioId, motivo.trim())).then((ok) => ok && setBanindo(false));
+                      }}
+                    >
+                      <label htmlFor="lb-motivo-ban">Motivo (opcional, só a moderação vê)</label>
+                      <input id="lb-motivo-ban" value={motivo} maxLength={200} onChange={(e) => setMotivo(e.target.value)} />
+                      <button type="submit" className="lb-botao lb-perigo">Banir de {servidor.nome}</button>
+                    </form>
+                  )}
+                </section>
+              )}
+              {feito && <p className="lb-dica" role="status">{feito}</p>}
             </div>
           </>
         )}

@@ -3,8 +3,10 @@ import TextoComLinks from "../components/ui/TextoComLinks";
 import { mensagemErro } from "../services/api";
 import Avatar from "./Avatar";
 import { imagemAnexo, imagemEmoji, lobby } from "./LobbyService";
+import Enquete, { CriarEnquete } from "./Enquete";
+import TextoFormatado from "./Formatacao";
 import { SeloElite } from "./Perfil";
-import { EMOJIS, EMOJIS_RAPIDOS, dataHora, hora, rotuloDia } from "./utils";
+import { EMOJIS, EMOJIS_RAPIDOS, dataHora, hora, rotuloDia, textoSimples } from "./utils";
 
 const EMOJI_PROPRIO = /<:([a-z0-9_]{2,32}):(\d{1,9})>/g;
 
@@ -73,8 +75,24 @@ const AGRUPAR_MS = 7 * 60 * 1000;
 // Uma conversa (canal de texto ou mensagem direta): histórico com rolagem
 // infinita, mensagens agrupadas por autor, respostas, reações, edição,
 // "digitando" e a caixa de texto.
-export default function Conversa({ chave, titulo, icone, topico, app, podeModerar, nomes, acoesCabecalho, servidorId = null, onPerfil }) {
-  const { estado, mensagens, abrirConversa, carregarAntigas, digitando } = app;
+export default function Conversa({
+  chave,
+  titulo,
+  icone,
+  topico,
+  app,
+  podeModerar,
+  podeFixar = false,
+  nomes,
+  acoesCabecalho,
+  servidorId = null,
+  onPerfil,
+  alvoMensagem = null,
+  onAlvoAlcancado,
+  onIrPara,
+  bloqueioDireta = null,
+}) {
+  const { estado, mensagens, abrirConversa, carregarAntigas, digitando, bloqueados } = app;
   const eu = estado.eu;
   const conversa = mensagens[chave];
   const listaRef = useRef(null);
@@ -83,6 +101,10 @@ export default function Conversa({ chave, titulo, icone, topico, app, podeModera
   const [respondendo, setRespondendo] = useState(null);
   const [editando, setEditando] = useState(null);
   const [aviso, setAviso] = useState("");
+  const [painel, setPainel] = useState(null); // "busca" | "fixadas"
+  const [destaque, setDestaque] = useState(null);
+  const [revelados, setRevelados] = useState(() => new Set());
+  const silenciado = app.estaSilenciado(chave, servidorId);
 
   useEffect(() => {
     abrirConversa(chave);
@@ -100,6 +122,62 @@ export default function Conversa({ chave, titulo, icone, topico, app, podeModera
       lista.scrollTop = lista.scrollHeight;
     }
   }, [conversa?.lista]);
+
+  // Vai até uma mensagem (carrega as mais antigas até achar) e a destaca.
+  async function irPara(id) {
+    setPainel((p) => (window.innerWidth < 900 ? null : p));
+    noFimRef.current = false;
+    let achou = (mensagens[chave]?.lista ?? []).some((m) => m.id === id);
+    for (let i = 0; !achou && i < 40; i++) {
+      const antigas = await carregarAntigas(chave).catch(() => []);
+      if (!antigas.length) break;
+      achou = antigas.some((m) => m.id === id);
+    }
+    if (!achou) {
+      setAviso("Não foi possível encontrar essa mensagem (ela pode ter sido apagada).");
+      return;
+    }
+    setDestaque(id);
+    window.requestAnimationFrame(() =>
+      window.requestAnimationFrame(() => document.getElementById(`lb-msg-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }))
+    );
+  }
+
+  // O destaque some depois de alguns segundos.
+  useEffect(() => {
+    if (!destaque) return undefined;
+    const t = window.setTimeout(() => setDestaque(null), 2600);
+    return () => window.clearTimeout(t);
+  }, [destaque]);
+
+  // Chegou aqui vindo da busca do servidor: pula para a mensagem.
+  const carregada = Boolean(conversa && !conversa.erro);
+  useEffect(() => {
+    if (!alvoMensagem || alvoMensagem.chave !== chave || !carregada) return undefined;
+    const t = window.setTimeout(() => {
+      irPara(alvoMensagem.id);
+      onAlvoAlcancado?.();
+    }, 0);
+    return () => window.clearTimeout(t);
+    // irPara muda a cada render; o alvo é o que importa aqui.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alvoMensagem, chave, carregada]);
+
+  async function silenciar() {
+    try {
+      await lobby.silenciar(servidorId && silenciado && !estado.silenciados?.includes(chave) ? `s${servidorId}` : chave, !silenciado);
+    } catch (error) {
+      setAviso(mensagemErro(error));
+    }
+  }
+
+  async function fixar(mensagem) {
+    try {
+      await lobby.fixar(mensagem.id);
+    } catch (error) {
+      setAviso(mensagemErro(error));
+    }
+  }
 
   async function aoRolar() {
     const lista = listaRef.current;
@@ -151,8 +229,60 @@ export default function Conversa({ chave, titulo, icone, topico, app, podeModera
         <span className="lb-topo-icone" aria-hidden="true">{icone}</span>
         <h1>{titulo}</h1>
         {topico && <p className="lb-topo-topico">{topico}</p>}
-        <div className="lb-topo-acoes">{acoesCabecalho}</div>
+        <div className="lb-topo-acoes">
+          <button
+            type="button"
+            className="lb-icone"
+            onClick={() => setPainel((p) => (p === "fixadas" ? null : "fixadas"))}
+            aria-pressed={painel === "fixadas"}
+            title="Mensagens fixadas"
+            aria-label="Mensagens fixadas"
+          >
+            📌
+          </button>
+          <button
+            type="button"
+            className="lb-icone"
+            onClick={silenciar}
+            aria-pressed={silenciado}
+            title={silenciado ? "Ativar notificações" : "Silenciar notificações"}
+            aria-label={silenciado ? "Ativar notificações desta conversa" : "Silenciar notificações desta conversa"}
+          >
+            {silenciado ? "🔕" : "🔔"}
+          </button>
+          <button
+            type="button"
+            className="lb-icone"
+            onClick={() => setPainel((p) => (p === "busca" ? null : "busca"))}
+            aria-pressed={painel === "busca"}
+            title="Buscar mensagens"
+            aria-label="Buscar mensagens"
+          >
+            🔍
+          </button>
+          {acoesCabecalho}
+        </div>
       </header>
+
+      {painel === "fixadas" && (
+        <PainelFixadas
+          chave={chave}
+          versao={app.fixadasVersao[chave] ?? 0}
+          podeFixar={podeFixar}
+          onIr={irPara}
+          onFechar={() => setPainel(null)}
+          onAviso={setAviso}
+        />
+      )}
+      {painel === "busca" && (
+        <PainelBusca
+          chave={chave}
+          titulo={titulo}
+          servidorId={servidorId}
+          onIr={(r) => (r.chave === chave ? irPara(r.id) : onIrPara?.(r.chave, r.id))}
+          onFechar={() => setPainel(null)}
+        />
+      )}
 
       <div className="lb-mensagens" ref={listaRef} onScroll={aoRolar} role="log" aria-live="polite" aria-relevant="additions">
         {!conversa && <p className="lb-vazio" role="status">Carregando mensagens…</p>}
@@ -180,6 +310,11 @@ export default function Conversa({ chave, titulo, icone, topico, app, podeModera
               mensagem={m}
               agrupada={agrupada}
               eu={eu}
+              destaque={destaque === m.id}
+              bloqueada={bloqueados.has(m.autor.id) && !revelados.has(m.id)}
+              onRevelar={() => setRevelados((r) => new Set(r).add(m.id))}
+              podeFixar={podeFixar}
+              onFixar={() => fixar(m)}
               podeExcluir={m.autor.id === eu.id || podeModerar}
               editando={editando?.id === m.id}
               onResponder={() => {
@@ -211,6 +346,18 @@ export default function Conversa({ chave, titulo, icone, topico, app, podeModera
         )}
       </div>
 
+      {bloqueioDireta ? (
+        <div className="lb-bloqueio-aviso" role="status">
+          Você bloqueou <strong>{bloqueioDireta.nome}</strong>. Desbloqueie para voltar a conversar.
+          <button
+            type="button"
+            className="lb-botao"
+            onClick={() => lobby.desbloquear(bloqueioDireta.id).catch((error) => setAviso(mensagemErro(error)))}
+          >
+            Desbloquear
+          </button>
+        </div>
+      ) : (
       <Compositor
         app={app}
         servidorId={servidorId}
@@ -224,6 +371,7 @@ export default function Conversa({ chave, titulo, icone, topico, app, podeModera
         }}
         onAviso={setAviso}
       />
+      )}
       {aviso && (
         <p className="lb-aviso" role="alert">
           {aviso}
@@ -234,21 +382,53 @@ export default function Conversa({ chave, titulo, icone, topico, app, podeModera
   );
 }
 
-function Mensagem({ mensagem, agrupada, eu, podeExcluir, editando, onResponder, onEditar, onCancelarEdicao, onExcluir, onReagir, onAviso, onPerfil, limite }) {
+function Mensagem({
+  mensagem,
+  agrupada,
+  eu,
+  destaque,
+  bloqueada,
+  onRevelar,
+  podeFixar,
+  onFixar,
+  podeExcluir,
+  editando,
+  onResponder,
+  onEditar,
+  onCancelarEdicao,
+  onExcluir,
+  onReagir,
+  onAviso,
+  onPerfil,
+  limite,
+}) {
   const [paleta, setPaleta] = useState(false);
   const mencao = mensagem.texto.toLowerCase().includes(`@${eu.nome.toLowerCase()}`);
   const minha = mensagem.autor.id === eu.id;
 
+  if (bloqueada) {
+    return (
+      <article className="lb-mensagem lb-mensagem-bloqueada" id={`lb-msg-${mensagem.id}`} aria-label="Mensagem de alguém que você bloqueou">
+        <p>
+          <span aria-hidden="true">🚫</span> Mensagem de alguém que você bloqueou.{" "}
+          <button type="button" className="lb-link" onClick={onRevelar}>Mostrar</button>
+        </p>
+      </article>
+    );
+  }
+
   return (
     <article
       className="lb-mensagem"
+      id={`lb-msg-${mensagem.id}`}
       data-agrupada={agrupada || undefined}
       data-mencao={mencao || undefined}
-      aria-label={`${mensagem.autor.nome}, ${dataHora(mensagem.criadaEm)}`}
+      data-destaque={destaque || undefined}
+      aria-label={`${mensagem.autor.nome}, ${dataHora(mensagem.criadaEm)}${mensagem.fixada ? ", fixada" : ""}`}
     >
       {mensagem.respondeA && (
         <p className="lb-citacao">
-          <span aria-hidden="true">↪</span> <strong>@{mensagem.respondeA.autor}</strong> {mensagem.respondeA.texto}
+          <span aria-hidden="true">↪</span> <strong>@{mensagem.respondeA.autor}</strong> {textoSimples(mensagem.respondeA.texto)}
         </p>
       )}
 
@@ -270,19 +450,23 @@ function Mensagem({ mensagem, agrupada, eu, podeExcluir, editando, onResponder, 
               </button>
               {mensagem.autor.elite && <SeloElite />}
               <time dateTime={mensagem.criadaEm}>{dataHora(mensagem.criadaEm)}</time>
+              {mensagem.fixada && <span className="lb-fixada" title="Mensagem fixada">📌</span>}
             </p>
           )}
+          {agrupada && mensagem.fixada && <span className="lb-fixada lb-fixada-agrupada" title="Mensagem fixada">📌</span>}
 
           {editando ? (
             <EditarMensagem mensagem={mensagem} onFim={onCancelarEdicao} onAviso={onAviso} limite={limite} />
           ) : (
             mensagem.texto && (
-              <p className="lb-texto">
-                <TextoLobby texto={mensagem.texto} />
+              <div className="lb-texto">
+                <TextoFormatado texto={mensagem.texto} Trecho={TextoLobby} />
                 {mensagem.editadaEm && <span className="lb-editada"> (editada)</span>}
-              </p>
+              </div>
             )
           )}
+
+          {mensagem.enquete && <Enquete mensagem={mensagem} eu={eu} onAviso={onAviso} />}
 
           {mensagem.anexos?.length > 0 && (
             <div className="lb-anexos" data-quantidade={mensagem.anexos.length}>
@@ -328,6 +512,11 @@ function Mensagem({ mensagem, agrupada, eu, podeExcluir, editando, onResponder, 
         ))}
         <button type="button" onClick={() => setPaleta((v) => !v)} aria-label="Mais reações" aria-expanded={paleta}>☺</button>
         <button type="button" onClick={onResponder} aria-label="Responder">↩</button>
+        {podeFixar && (
+          <button type="button" onClick={onFixar} aria-label={mensagem.fixada ? "Desafixar" : "Fixar"} aria-pressed={mensagem.fixada}>
+            📌
+          </button>
+        )}
         {minha && mensagem.texto && <button type="button" onClick={onEditar} aria-label="Editar">✎</button>}
         {podeExcluir && <button type="button" onClick={onExcluir} aria-label="Excluir" className="lb-perigo">🗑</button>}
         {paleta && (
@@ -349,6 +538,169 @@ function Mensagem({ mensagem, agrupada, eu, podeExcluir, editando, onResponder, 
         )}
       </div>
     </article>
+  );
+}
+
+// Resumo de uma mensagem nas listas (fixadas e busca).
+function MensagemResumo({ m, local, termo }) {
+  const texto = textoSimples(m.texto) || (m.enquete ? `📊 ${m.enquete.pergunta}` : m.anexos?.length ? "🖼️ Imagem" : "");
+  return (
+    <>
+      <span className="lb-resumo-topo">
+        <Avatar usuario={m.autor} tamanho={20} />
+        <strong>{m.autor.nome}</strong>
+        {local && <span className="lb-resumo-local">#{local}</span>}
+        <time dateTime={m.criadaEm}>{dataHora(m.criadaEm)}</time>
+      </span>
+      <span className="lb-resumo-texto">{termo ? <Realce texto={texto} termo={termo} /> : texto}</span>
+    </>
+  );
+}
+
+function Realce({ texto, termo }) {
+  const i = texto.toLowerCase().indexOf(termo.toLowerCase());
+  if (i < 0) return texto;
+  return (
+    <>
+      {texto.slice(0, i)}
+      <mark>{texto.slice(i, i + termo.length)}</mark>
+      {texto.slice(i + termo.length)}
+    </>
+  );
+}
+
+function PainelFixadas({ chave, versao, podeFixar, onIr, onFechar, onAviso }) {
+  const [lista, setLista] = useState(null);
+  const [erro, setErro] = useState("");
+
+  useEffect(() => {
+    const controle = new AbortController();
+    lobby
+      .fixadas(chave, controle.signal)
+      .then((dados) => {
+        setLista(dados);
+        setErro("");
+      })
+      .catch((error) => !controle.signal.aborted && setErro(mensagemErro(error)));
+    return () => controle.abort();
+  }, [chave, versao]);
+
+  async function desafixar(id) {
+    try {
+      await lobby.fixar(id);
+    } catch (error) {
+      onAviso(mensagemErro(error));
+    }
+  }
+
+  return (
+    <aside className="lb-painel-conversa" aria-label="Mensagens fixadas">
+      <header>
+        <h2>📌 Mensagens fixadas</h2>
+        <button type="button" className="lb-icone" onClick={onFechar} aria-label="Fechar mensagens fixadas">✕</button>
+      </header>
+      {erro && <p className="lb-aviso-inline" role="alert">{erro}</p>}
+      {!lista && !erro && <p className="lb-dica" role="status">Carregando…</p>}
+      {lista?.length === 0 && (
+        <p className="lb-dica">
+          Nenhuma mensagem fixada.{" "}
+          {podeFixar ? "Passe o mouse numa mensagem e toque em 📌 para fixar." : "A moderação do servidor fixa as mensagens importantes."}
+        </p>
+      )}
+      <ul>
+        {lista?.map((m) => (
+          <li key={m.id}>
+            <button type="button" className="lb-resumo" onClick={() => onIr(m.id)}>
+              <MensagemResumo m={m} />
+            </button>
+            {podeFixar && (
+              <button type="button" className="lb-link" onClick={() => desafixar(m.id)}>
+                Desafixar
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </aside>
+  );
+}
+
+function PainelBusca({ chave, titulo, servidorId, onIr, onFechar }) {
+  const [termo, setTermo] = useState("");
+  const [onde, setOnde] = useState("aqui");
+  const [resultado, setResultado] = useState({ termo: "", lista: [], erro: "" });
+  const [buscando, setBuscando] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    const busca = termo.trim();
+    if (busca.length < 2) return undefined;
+    const controle = new AbortController();
+    const espera = window.setTimeout(() => {
+      setBuscando(true);
+      lobby
+        .buscar(onde === "servidor" ? { q: busca, servidor: servidorId } : { q: busca, chave }, controle.signal)
+        .then((lista) => setResultado({ termo: busca, lista, erro: "" }))
+        .catch((error) => !controle.signal.aborted && setResultado({ termo: busca, lista: [], erro: mensagemErro(error) }))
+        .finally(() => setBuscando(false));
+    }, 350);
+    return () => {
+      controle.abort();
+      window.clearTimeout(espera);
+    };
+  }, [termo, onde, chave, servidorId]);
+
+  const valido = termo.trim().length >= 2;
+
+  return (
+    <aside className="lb-painel-conversa" aria-label="Buscar mensagens">
+      <header>
+        <h2>🔍 Buscar</h2>
+        <button type="button" className="lb-icone" onClick={onFechar} aria-label="Fechar busca">✕</button>
+      </header>
+      <form className="lb-busca-form" role="search" onSubmit={(e) => e.preventDefault()}>
+        <label className="sr-only" htmlFor={`lb-busca-${chave}`}>Buscar mensagens</label>
+        <input
+          id={`lb-busca-${chave}`}
+          ref={ref}
+          type="search"
+          value={termo}
+          maxLength={100}
+          onChange={(e) => setTermo(e.target.value)}
+          placeholder="Palavra ou frase"
+          autoComplete="off"
+        />
+        {servidorId && (
+          <select value={onde} onChange={(e) => setOnde(e.target.value)} aria-label="Onde buscar">
+            <option value="aqui">Em #{titulo}</option>
+            <option value="servidor">No servidor todo</option>
+          </select>
+        )}
+      </form>
+      {buscando && <p className="lb-dica" role="status">Buscando…</p>}
+      {valido && resultado.erro && <p className="lb-aviso-inline" role="alert">{resultado.erro}</p>}
+      {valido && !buscando && !resultado.erro && resultado.termo === termo.trim() && (
+        <p className="lb-dica" role="status">
+          {resultado.lista.length === 0
+            ? "Nada encontrado."
+            : `${resultado.lista.length === 25 ? "25 mais recentes" : resultado.lista.length} resultado(s)`}
+        </p>
+      )}
+      <ul>
+        {valido &&
+          resultado.lista.map((m) => (
+            <li key={m.id}>
+              <button type="button" className="lb-resumo" onClick={() => onIr(m)}>
+                <MensagemResumo m={m} local={onde === "servidor" ? m.local : null} termo={resultado.termo} />
+              </button>
+            </li>
+          ))}
+      </ul>
+    </aside>
   );
 }
 
@@ -399,6 +751,7 @@ function Compositor({ app, servidorId, chave, destino, respondendo, onCancelarRe
   const [emojis, setEmojis] = useState(false);
   const [anexos, setAnexos] = useState([]); // { local, previa, id?, erro?, nome }
   const [arrastando, setArrastando] = useState(false);
+  const [criandoEnquete, setCriandoEnquete] = useState(false);
   const ultimoAviso = useRef(0);
   const campoRef = useRef(null);
   const arquivoRef = useRef(null);
@@ -485,6 +838,17 @@ function Compositor({ app, servidorId, chave, destino, respondendo, onCancelarRe
     }
   }
 
+  async function publicarEnquete(enquete) {
+    try {
+      await lobby.enviar(chave, "", null, undefined, enquete);
+      onEnviado();
+      return true;
+    } catch (error) {
+      onAviso(mensagemErro(error));
+      return false;
+    }
+  }
+
   function abrirEmojis() {
     setEmojis((v) => !v);
     if (!meusEmojis) carregarEmojis();
@@ -531,6 +895,7 @@ function Compositor({ app, servidorId, chave, destino, respondendo, onCancelarRe
           <button type="button" onClick={onCancelarResposta} aria-label="Cancelar resposta">×</button>
         </div>
       )}
+      {criandoEnquete && <CriarEnquete onCriar={publicarEnquete} onFechar={() => setCriandoEnquete(false)} />}
       {anexos.length > 0 && (
         <ul className="lb-anexos-pendentes" aria-label="Imagens para enviar">
           {anexos.map((a) => (
@@ -588,6 +953,16 @@ function Compositor({ app, servidorId, chave, destino, respondendo, onCancelarRe
             {restantes}
           </span>
         )}
+        <button
+          type="button"
+          className="lb-botao-emoji"
+          onClick={() => setCriandoEnquete((v) => !v)}
+          aria-label="Criar enquete"
+          aria-expanded={criandoEnquete}
+          title="Criar enquete"
+        >
+          📊
+        </button>
         <button type="button" className="lb-botao-emoji" onClick={abrirEmojis} aria-label="Emojis" aria-expanded={emojis}>
           😊
         </button>

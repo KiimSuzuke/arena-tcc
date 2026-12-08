@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { elite, lobby } from "./LobbyService";
 import { Chamada } from "./Chamada";
+import { textoSimples } from "./utils";
 
 // Estado do ARENA Lobby: conta, amigos, conversas, servidores, presença,
 // mensagens por conversa, "digitando", salas de voz e a chamada atual.
@@ -18,6 +19,7 @@ export default function useLobby(ativo) {
   const [eliteInfo, setEliteInfo] = useState(null); // situação do ARENA Elite
   const [meuPerfil, setMeuPerfil] = useState(null); // perfil do Lobby (tema, decoração…)
   const [meusEmojis, setMeusEmojis] = useState(null); // emojis dos meus servidores
+  const [fixadasVersao, setFixadasVersao] = useState({}); // chave -> nº (recarrega as fixadas)
 
   const abertaRef = useRef(null); // conversa aberta na tela
   const chamadaRef = useRef(null);
@@ -137,7 +139,10 @@ export default function useLobby(ativo) {
   );
 
   const avisar = useCallback((mensagem, chave) => {
-    const eu = estadoRef.current?.eu;
+    const atual = estadoRef.current;
+    if (silenciadoEm(atual, chave, mensagem.servidorId)) return;
+    if (atual?.bloqueados?.some((b) => b.id === mensagem.autor.id)) return;
+    const eu = atual?.eu;
     const mencao = eu && mensagem.texto.toLowerCase().includes(`@${eu.nome.toLowerCase()}`);
     if (!chave.startsWith("d") && !mencao) return;
     if (estadoRef.current?.status === "ocupado") return;
@@ -145,7 +150,7 @@ export default function useLobby(ativo) {
     if (document.visibilityState !== "visible" && "Notification" in window && Notification.permission === "granted") {
       const titulo = `${mensagem.autor.nome} · ARENA Lobby`;
       const opcoes = {
-        body: mensagem.texto.slice(0, 140),
+        body: (textoSimples(mensagem.texto) || (mensagem.enquete ? `📊 ${mensagem.enquete.pergunta}` : "📎 Imagem")).slice(0, 140),
         icon: "/icone-192.png",
         tag: chave,
         data: { url: chave.startsWith("d") ? `/lobby/dm/${chave.slice(1)}` : "/lobby" },
@@ -182,8 +187,25 @@ export default function useLobby(ativo) {
 
         case "amizade":
         case "diretas":
-        case "servidores":
+        case "silenciados":
           recarregar();
+          break;
+
+        case "servidores": {
+          // Expulso ou banido: sai da chamada de voz daquele servidor.
+          const removido = evento.removido && servidoresRef.current[evento.removido];
+          const atual = chamadaRef.current;
+          if (removido && atual && removido.servidor.canais.some((c) => c.chave === atual.sala)) {
+            chamadaRef.current = null;
+            setChamada(null);
+            atual.sair();
+          }
+          recarregar();
+          break;
+        }
+
+        case "fixadas":
+          setFixadasVersao((v) => ({ ...v, [evento.chave]: (v[evento.chave] ?? 0) + 1 }));
           break;
 
         case "servidor":
@@ -347,16 +369,6 @@ export default function useLobby(ativo) {
     }
   }, [recarregar]);
 
-  const carregarAntigas = useCallback(async (chave) => {
-    const conversa = mensagensRef(chave);
-    if (!conversa || conversa.fim || !conversa.lista.length) return;
-    const antigas = await lobby.mensagens(chave, conversa.lista[0].id);
-    setMensagens((atual) => ({
-      ...atual,
-      [chave]: { lista: [...antigas, ...(atual[chave]?.lista ?? [])], fim: antigas.length < 50 },
-    }));
-  }, []);
-
   const mensagensAtuais = useRef(mensagens);
   useEffect(() => {
     mensagensAtuais.current = mensagens;
@@ -364,6 +376,23 @@ export default function useLobby(ativo) {
   function mensagensRef(chave) {
     return mensagensAtuais.current[chave];
   }
+
+  // Devolve as mensagens carregadas (vazio quando já chegou ao começo).
+  const carregarAntigas = useCallback(async (chave) => {
+    const conversa = mensagensRef(chave);
+    if (!conversa || conversa.fim || !conversa.lista.length) return [];
+    const antigas = await lobby.mensagens(chave, conversa.lista[0].id);
+    mensagensAtuais.current = {
+      ...mensagensAtuais.current,
+      [chave]: { lista: [...antigas, ...conversa.lista], fim: antigas.length < 50 },
+    };
+    setMensagens((atual) => ({
+      ...atual,
+      [chave]: { lista: [...antigas, ...(atual[chave]?.lista ?? [])], fim: antigas.length < 50 },
+    }));
+    return antigas;
+  }, []);
+
 
   // Chamadas
   const entrarNaChamada = useCallback(
@@ -414,9 +443,15 @@ export default function useLobby(ativo) {
     };
   }, [estado]);
 
+  const bloqueados = useMemo(() => new Set((estado?.bloqueados ?? []).map((b) => b.id)), [estado]);
+  const estaSilenciado = useCallback((chave, servidorId) => silenciadoEm(estado, chave, servidorId), [estado]);
+
   return {
     estado,
     setEstado,
+    bloqueados,
+    estaSilenciado,
+    fixadasVersao,
     erro,
     conexao,
     recarregar,
@@ -442,6 +477,12 @@ export default function useLobby(ativo) {
     meusEmojis,
     carregarEmojis,
   };
+}
+
+// Conversa (ou o servidor dela) com as notificações silenciadas.
+function silenciadoEm(estado, chave, servidorId) {
+  const lista = estado?.silenciados ?? [];
+  return lista.includes(chave) || (servidorId != null && lista.includes(`s${servidorId}`));
 }
 
 // Sons curtos gerados no navegador (sem arquivos de áudio).

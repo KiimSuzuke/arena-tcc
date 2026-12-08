@@ -8,7 +8,8 @@ namespace Arena.Api;
 public sealed record NomeRequest(string? Nome);
 public sealed record ServidorRequest(string? Nome, string? Cor);
 public sealed record CanalRequest(string? Nome, string? Tipo, string? Topico);
-public sealed record LobbyMensagemRequest(string? Texto, long? RespondeA, long[]? Anexos = null);
+public sealed record LobbyEnqueteRequest(string? Pergunta, string[]? Opcoes, int Horas = 24, bool Multipla = false);
+public sealed record LobbyMensagemRequest(string? Texto, long? RespondeA, long[]? Anexos = null, LobbyEnqueteRequest? Enquete = null);
 public sealed record ReacaoRequest(string? Emoji);
 public sealed record StatusRequest(string? Status);
 public sealed record VozEstadoRequest(bool Mudo, bool Surdo, bool Tela, bool Camera);
@@ -26,9 +27,22 @@ public static partial class LobbyEndpoints
         jsonb_build_object(
             'id', m.id,
             'chave', CASE WHEN m.canal_id IS NOT NULL THEN 'c' || m.canal_id ELSE 'd' || m.direta_id END,
+            'servidorId', (SELECT c.servidor_id FROM public.lobby_canais c WHERE c.id = m.canal_id),
             'autor', jsonb_build_object('id', u.id, 'nome', u.nome, 'temFoto', u.foto_png IS NOT NULL,
                                         'elite', EXISTS (SELECT 1 FROM public.elite_assinaturas ea WHERE ea.usuario_id = u.id AND ea.ate > now())),
             'texto', m.texto, 'criadaEm', m.criada_em, 'editadaEm', m.editada_em,
+            'fixada', m.fixada_em IS NOT NULL,
+            'enquete', (SELECT jsonb_build_object(
+                            'pergunta', e.pergunta, 'multipla', e.multipla, 'terminaEm', e.termina_em,
+                            'encerrada', e.termina_em <= now(),
+                            'opcoes', (SELECT jsonb_agg(jsonb_build_object(
+                                           'texto', o.texto,
+                                           'votos', COALESCE((SELECT jsonb_agg(v.usuario_id ORDER BY v.usuario_id)
+                                                              FROM public.lobby_votos v
+                                                              WHERE v.mensagem_id = e.mensagem_id AND v.opcao = o.i - 1), '[]'::jsonb)
+                                       ) ORDER BY o.i)
+                                       FROM unnest(e.opcoes) WITH ORDINALITY AS o(texto, i)))
+                        FROM public.lobby_enquetes e WHERE e.mensagem_id = m.id),
             'anexos', COALESCE((
                 SELECT jsonb_agg(jsonb_build_object('id', a.id, 'nome', a.nome, 'tipo', a.tipo, 'tamanho', a.tamanho,
                                                     'largura', a.largura, 'altura', a.altura) ORDER BY a.id)
@@ -84,6 +98,8 @@ public static partial class LobbyEndpoints
         grupo.MapPost("/voz/{sala}/sair", SairVoz);
         grupo.MapPost("/voz/{sala}/estado", EstadoVoz);
         grupo.MapPost("/voz/sinal", Sinal).RequireRateLimiting("lobby-sinal");
+
+        MapearRecursos(grupo);
     }
 
     // ------------------------------------------------------------------
@@ -222,6 +238,14 @@ public static partial class LobbyEndpoints
                     ) ORDER BY lm.entrou_em)
                     FROM public.lobby_membros lm JOIN public.lobby_servidores s ON s.id = lm.servidor_id
                     WHERE lm.usuario_id = $1
+                ), '[]'::jsonb),
+                'bloqueados', COALESCE((
+                    SELECT jsonb_agg(jsonb_build_object('id', o.id, 'nome', o.nome, 'temFoto', o.foto_png IS NOT NULL) ORDER BY o.nome)
+                    FROM public.lobby_bloqueios bq JOIN public.usuarios o ON o.id = bq.bloqueado_id
+                    WHERE bq.usuario_id = $1
+                ), '[]'::jsonb),
+                'silenciados', COALESCE((
+                    SELECT jsonb_agg(si.alvo ORDER BY si.alvo) FROM public.lobby_silenciados si WHERE si.usuario_id = $1
                 ), '[]'::jsonb)
             )::text
             """, eu);
@@ -265,6 +289,8 @@ public static partial class LobbyEndpoints
             amizades = raiz.GetProperty("amizades"),
             diretas = raiz.GetProperty("diretas"),
             servidores = raiz.GetProperty("servidores"),
+            bloqueados = raiz.GetProperty("bloqueados"),
+            silenciados = raiz.GetProperty("silenciados"),
             presencas,
             voz
         });
@@ -358,6 +384,7 @@ public static partial class LobbyEndpoints
         {
             if (await existe.ExecuteScalarAsync(ct) is null) return ArenaHttp.Erro("Pessoa não encontrada.", 404);
         }
+        if (await Bloqueado(banco, eu, id, ct)) return ArenaHttp.Erro("Não foi possível enviar o pedido de amizade.", 403);
 
         var (a, b) = eu < id ? (eu, id) : (id, eu);
         await using var comando = ArenaHttp.Comando(banco,
@@ -418,6 +445,7 @@ public static partial class LobbyEndpoints
     {
         var eu = ArenaHttp.UsuarioId(context);
         if (usuarioId == eu) return ArenaHttp.Erro("Escolha outra pessoa.");
+        if (await Bloqueado(banco, eu, usuarioId, ct)) return ArenaHttp.Erro("Não é possível conversar com esta pessoa.", 403);
 
         var (a, b) = eu < usuarioId ? (eu, usuarioId) : (usuarioId, eu);
         await using (var pode = ArenaHttp.Comando(banco,
@@ -587,9 +615,7 @@ public static partial class LobbyEndpoints
         if (papel == "dono") return ArenaHttp.Erro("O dono não pode sair; exclua o servidor ou continue nele.", 409);
 
         var membros = await MembrosDoServidor(banco, id, ct);
-        await using var comando = ArenaHttp.Comando(banco,
-            "DELETE FROM public.lobby_membros WHERE servidor_id = $1 AND usuario_id = $2", id, eu);
-        await comando.ExecuteNonQueryAsync(ct);
+        await RemoverMembro(banco, id, eu, ct);
 
         canal.Enviar(eu, new { tipo = "servidores" });
         canal.Enviar(membros, new { tipo = "servidor", servidorId = id });
@@ -701,6 +727,12 @@ public static partial class LobbyEndpoints
             servidorId = s;
         }
 
+        await using (var banido = ArenaHttp.Comando(banco,
+            "SELECT 1 FROM public.lobby_banimentos WHERE servidor_id = $1 AND usuario_id = $2", servidorId, eu))
+        {
+            if (await banido.ExecuteScalarAsync(ct) is not null) return ArenaHttp.Erro("Você foi banido deste servidor.", 403);
+        }
+
         await using (var contagem = ArenaHttp.Comando(banco,
             "SELECT COUNT(*) FROM public.lobby_membros WHERE usuario_id = $1", eu))
         {
@@ -754,7 +786,9 @@ public static partial class LobbyEndpoints
         var texto = (dados.Texto ?? "").Trim();
         var anexos = (dados.Anexos ?? []).Distinct().Take(5).ToArray();
         if (anexos.Length > 4) return ArenaHttp.Erro("Envie até 4 imagens por mensagem.");
-        if (texto.Length == 0 && anexos.Length == 0) return ArenaHttp.Erro("Escreva uma mensagem.");
+        var (enquete, erroEnquete) = ValidarEnquete(dados.Enquete);
+        if (erroEnquete is not null) return ArenaHttp.Erro(erroEnquete);
+        if (texto.Length == 0 && anexos.Length == 0 && enquete is null) return ArenaHttp.Erro("Escreva uma mensagem.");
         var elite = await EliteEndpoints.EhElite(banco, eu, ct);
         var limite = elite ? EliteEndpoints.LimiteTextoElite : EliteEndpoints.LimiteTextoGratis;
         if (texto.Length > limite)
@@ -764,6 +798,8 @@ public static partial class LobbyEndpoints
 
         var destinatarios = await Participantes(banco, chave, eu, ct, exigirTexto: true);
         if (destinatarios is null) return ArenaHttp.Erro("Conversa não encontrada.", 404);
+        if (chave[0] == 'd' && destinatarios.FirstOrDefault(d => d != eu) is > 0 and var outro && await Bloqueado(banco, eu, outro, ct))
+            return ArenaHttp.Erro("Não é possível mandar mensagens para esta pessoa.", 403);
 
         var id = int.Parse(chave[1..]);
         var coluna = chave[0] == 'c' ? "canal_id" : "direta_id";
@@ -785,6 +821,16 @@ public static partial class LobbyEndpoints
             """, id, eu, texto, (object?)dados.RespondeA ?? DBNull.Value, chave))
         {
             mensagemId = (long)(await comando.ExecuteScalarAsync(ct))!;
+        }
+
+        if (enquete is { } e)
+        {
+            await using var criar = ArenaHttp.Comando(banco,
+                """
+                INSERT INTO public.lobby_enquetes (mensagem_id, pergunta, opcoes, multipla, termina_em)
+                VALUES ($1, $2, $3, $4, now() + make_interval(hours => $5))
+                """, mensagemId, e.Pergunta, e.Opcoes, e.Multipla, e.Horas);
+            await criar.ExecuteNonQueryAsync(ct);
         }
 
         // Imagens enviadas antes (POST /anexos) passam a pertencer à mensagem.

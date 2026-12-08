@@ -62,3 +62,20 @@ export const TEMAS = [
   { id: "oceano", nome: "Oceano", cores: ["#0a1a2b", "#06b6d4"] },
   { id: "brasa", nome: "Brasa", cores: ["#211208", "#f97316"] },
 ];
+
+// Texto sem a formatação (para prévias e notificações): esconde os spoilers.
+export function textoSimples(texto = "") {
+  return texto
+    .replace(/\|\|[\s\S]+?\|\|/g, "▒▒▒")
+    .replace(/\|\|[\s\S]*$/, "▒▒▒") // spoiler cortado no fim da prévia
+    .replace(/```(?:[a-zA-Z0-9+#-]{1,20}\n)?([\s\S]*?)```/g, "$1")
+    .replace(/<:([a-z0-9_]{2,32}):\d{1,9}>/g, ":$1:")
+    .replace(/\*\*([\s\S]+?)\*\*/g, "$1")
+    .replace(/__([\s\S]+?)__/g, "$1")
+    .replace(/~~([\s\S]+?)~~/g, "$1")
+    .replace(/\*([^*\n]+?)\*/g, "$1")
+    .replace(/`([^`\n]+)`/g, "$1")
+    .replace(/^> ?/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
