@@ -3,6 +3,7 @@ package gg.arena.telanativa;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.hardware.display.DisplayManager;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
@@ -73,6 +74,26 @@ public class TelaNativaPlugin extends Plugin {
     private int fps = 60;
     private int largura;
     private int altura;
+
+    // ------------------------------------------------------------------
+    // Versão instalada (para o aviso de atualização do app)
+    // ------------------------------------------------------------------
+
+    @PluginMethod
+    public void informacoes(PluginCall call) {
+        JSObject resposta = new JSObject();
+        try {
+            PackageInfo pacote = getContext().getPackageManager().getPackageInfo(getContext().getPackageName(), 0);
+            long codigo = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
+                ? pacote.getLongVersionCode()
+                : pacote.versionCode;
+            resposta.put("versao", (int) codigo);
+            resposta.put("nome", pacote.versionName);
+        } catch (Exception erro) {
+            resposta.put("versao", 0);
+        }
+        call.resolve(resposta);
+    }
 
     // ------------------------------------------------------------------
     // Início e fim da captura

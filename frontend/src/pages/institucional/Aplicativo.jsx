@@ -38,7 +38,7 @@ export default function Aplicativo() {
       id: "windows",
       titulo: "Windows",
       icone: "🖥️",
-      texto: "Aplicativo para computador com ícone na área de trabalho, notificações e transmissão de tela no Lobby.",
+      texto: "Aplicativo para computador: transmissão de tela em até 1920×1080 a 60 fps (com o som do computador, se quiser), notificações e atualização automática.",
       acao: (
         <a className="ap-botao" href={WINDOWS} rel="noopener">
           Baixar para Windows <small>(.exe)</small>
@@ -50,7 +50,7 @@ export default function Aplicativo() {
       id: "android",
       titulo: "Android",
       icone: "📱",
-      texto: "Aplicativo para celular com chat, chamadas de voz e câmera no Lobby.",
+      texto: "Aplicativo para celular com chat, voz, câmera e transmissão da tela do celular no Lobby. Avisa quando há versão nova e atualiza por cima.",
       acao: (
         <a className="ap-botao" href={ANDROID} rel="noopener">
           Baixar para Android <small>(.apk)</small>
@@ -131,12 +131,12 @@ export default function Aplicativo() {
         <ul>
           <li>Abre direto, em janela própria, sem abas nem barra de endereço.</li>
           <li>Notificações de mensagens e chamadas do Lobby.</li>
-          <li>Atualiza sozinho: toda melhoria do site já chega no aplicativo.</li>
+          <li>Atualiza sozinho: toda melhoria do site já chega no aplicativo, e versões novas do app instalam por cima, sem desinstalar.</li>
           <li>Sem internet, abre a última versão vista em vez de uma tela de erro.</li>
         </ul>
         <p className="ap-dica">
-          A transmissão de tela funciona no computador (Windows, Mac, Linux). No celular, o Lobby tem chat,
-          voz e câmera e permite assistir às transmissões dos amigos.
+          A transmissão de tela funciona no app do computador, no navegador do computador e no app do Android.
+          No iPhone, o sistema não permite transmitir a tela; dá para conversar, falar e assistir.
         </p>
       </section>
     </main>

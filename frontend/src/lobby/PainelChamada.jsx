@@ -47,6 +47,7 @@ export default function PainelChamada({
       },
       video,
       audio: ehEu ? null : par?.audio,
+      audioTela: ehEu ? null : par?.audioTela,
       // Transmitindo pelo app Android: a própria tela não aparece aqui.
       telaNativa: ehEu && chamada?.telaNativa,
       conectando: !ehEu && chamada && !chamada.conectado(p.usuarioId),
@@ -68,6 +69,16 @@ export default function PainelChamada({
           <Midia
             key={`a-${p.usuarioId}`}
             stream={p.audio}
+            tipo="audio"
+            mudo={chamada?.surdo}
+          />
+        ) : null,
+      )}
+      {pessoas.map((p) =>
+        p.audioTela ? (
+          <Midia
+            key={`s-${p.usuarioId}`}
+            stream={p.audioTela}
             tipo="audio"
             mudo={chamada?.surdo}
           />
@@ -189,8 +200,12 @@ export function ControlesChamada({ chamada, onSair, onAviso }) {
       if (chamada.tipoVideo === "tela") chamada.pararVideo();
       else await chamada.compartilharTela();
     } catch (erro) {
-      if (erro?.code === "CANCELADA" || erro?.name === "NotAllowedError")
-        return; // a pessoa cancelou
+      // A pessoa cancelou no seletor (navegador, app do PC ou Android).
+      const cancelou =
+        erro?.code === "CANCELADA" ||
+        erro?.name === "NotAllowedError" ||
+        erro?.name === "AbortError";
+      if (cancelou) return;
       onAviso?.("Não foi possível transmitir a tela. Tente de novo.");
     }
   }

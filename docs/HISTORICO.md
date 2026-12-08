@@ -175,3 +175,18 @@ e, se o site não estiver em `http://localhost:5173`, `Arena:FrontendUrl`.
     a sinalização; voz e vídeo vão direto entre as pessoas.
   - Backend: `Endpoints/LobbyEndpoints.cs`, `Servicos/CanalLobby.cs`,
     migração 14. Teste: etapa 20 de `testes/ponta-a-ponta.sh`.
+
+## Transmissão em todos os aplicativos e atualização por cima (8/12/2026)
+
+- **App do PC (Windows/Linux):** seletor de tela próprio (telas e janelas com
+  miniatura) e opção de transmitir o som do computador (Windows). Corrigido o
+  erro em que cancelar a escolha travava o pedido de transmissão. Testado com o
+  app real: quem assiste recebe 1920×1080 a 60 fps.
+- **Som da transmissão:** o som do computador vai junto do vídeo, separado do
+  microfone (quem assiste ouve os dois).
+- **App Android:** transmissão da tela do celular por um módulo nativo
+  (`apps/mobile/plugins/tela-nativa`: MediaProjection + WebRTC nativo).
+- **Atualização por cima:** o app do PC se atualiza sozinho (electron-updater);
+  o app Android tem número de versão crescente, assinatura fixa (segredos
+  `ANDROID_*` no GitHub) e mostra "Atualizar" quando há versão nova
+  (`GET /api/aplicativo/android`).

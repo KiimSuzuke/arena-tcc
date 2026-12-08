@@ -418,6 +418,7 @@ app.MapearSeguranca();
 app.MapearBanco();
 app.MapearSuporte();
 app.MapearLobby();
+app.MapearAplicativo();
 app.MapearDiagnostico();
 app.MapearLolDados();
 app.MapearTft();

@@ -1,8 +1,17 @@
 // ARENA para computador (Windows e Linux): janela própria do site, com o
 // ARENA Lobby funcionando por completo (notificações, voz, câmera e
 // transmissão de tela) e ícone na bandeja para continuar recebendo mensagens.
-const { app, BrowserWindow, Menu, Tray, desktopCapturer, dialog, nativeImage, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, Tray, desktopCapturer, dialog, ipcMain, nativeImage, session, shell } = require("electron");
 const path = require("node:path");
+
+// Atualização automática (Windows e Linux): baixa a versão nova publicada no
+// GitHub e instala ao reiniciar, sem desinstalar nada.
+let autoUpdater = null;
+try {
+  ({ autoUpdater } = require("electron-updater"));
+} catch {
+  autoUpdater = null;
+}
 
 const SITE = new URL(process.env.ARENA_URL || "https://arena-tcc.onrender.com");
 
@@ -136,32 +145,115 @@ function configurarSessao() {
   });
   s.setPermissionCheckHandler((_wc, permissao, origem) => doSite(origem) && PERMITIDAS.has(permissao));
 
-  // Transmissão de tela do Lobby: a pessoa escolhe a tela ou a janela.
-  s.setDisplayMediaRequestHandler(async (pedido, responder) => {
-    if (!doSite(pedido.frame?.url || pedido.securityOrigin || "")) return responder({});
-    try {
-      const fontes = await desktopCapturer.getSources({ types: ["screen", "window"], thumbnailSize: { width: 0, height: 0 } });
-      const telas = fontes.filter((f) => f.id.startsWith("screen:"));
-      const janelas = fontes.filter((f) => f.id.startsWith("window:") && f.name && f.name !== "ARENA").slice(0, 8);
-      const opcoes = [
-        ...telas.map((f, i) => ({ fonte: f, nome: telas.length > 1 ? `Tela inteira ${i + 1}` : "Tela inteira" })),
-        ...janelas.map((f) => ({ fonte: f, nome: `Janela: ${f.name.slice(0, 60)}` })),
-      ];
-      if (opcoes.length === 0) return responder({});
-
-      const { response } = await dialog.showMessageBox(janela, {
-        type: "question",
-        title: "Transmitir no ARENA Lobby",
-        message: "O que você quer transmitir?",
-        buttons: [...opcoes.map((o) => o.nome), "Cancelar"],
-        cancelId: opcoes.length,
-        defaultId: 0,
-        noLink: true,
-      });
-      responder(response < opcoes.length ? { video: opcoes[response].fonte } : {});
-    } catch {
-      responder({});
+  // Transmissão de tela do Lobby: seletor próprio (telas e janelas com
+  // miniatura e, no Windows, a opção de enviar o som do computador).
+  s.setDisplayMediaRequestHandler((pedido, responder) => {
+    // O Electron aceita uma única resposta: null recusa, { video } transmite.
+    let respondido = false;
+    const responder1 = (streams) => {
+      if (respondido) return;
+      respondido = true;
+      try {
+        responder(streams);
+      } catch (erro) {
+        console.error("Transmissão de tela:", erro);
+      }
+    };
+    const origem = pedido.frame?.url || pedido.securityOrigin || "";
+    if (!doSite(origem)) {
+      responder1(null);
+      return;
     }
+    escolherFonte(Boolean(pedido.audioRequested))
+      .then((escolha) => {
+        if (!escolha) return responder1(null);
+        const streams = { video: escolha.fonte };
+        if (escolha.som && process.platform === "win32") streams.audio = "loopback";
+        responder1(streams);
+      })
+      .catch(() => responder1(null));
+  });
+}
+
+// Abre o seletor de tela e espera a escolha (null = cancelou).
+let seletorAberto = null;
+function escolherFonte(somPedido) {
+  if (seletorAberto) {
+    seletorAberto.focus();
+    return Promise.resolve(null);
+  }
+  return new Promise((resolver) => {
+    let fontes = [];
+    let terminou = false;
+    const janelaSeletor = new BrowserWindow({
+      parent: janela ?? undefined,
+      modal: Boolean(janela),
+      width: 780,
+      height: 560,
+      minWidth: 520,
+      minHeight: 420,
+      title: "Transmitir no ARENA Lobby",
+      icon: ICONE,
+      backgroundColor: "#14121d",
+      autoHideMenuBar: true,
+      show: false,
+      webPreferences: {
+        preload: path.join(__dirname, "preload-seletor.js"),
+        contextIsolation: true,
+        sandbox: true,
+        nodeIntegration: false,
+      },
+    });
+    seletorAberto = janelaSeletor;
+    janelaSeletor.setMenu(null);
+
+    const concluir = (valor) => {
+      if (terminou) return;
+      terminou = true;
+      ipcMain.removeHandler("seletor:fontes");
+      ipcMain.removeAllListeners("seletor:escolher");
+      ipcMain.removeAllListeners("seletor:cancelar");
+      seletorAberto = null;
+      if (!janelaSeletor.isDestroyed()) janelaSeletor.close();
+      resolver(valor);
+    };
+
+    ipcMain.removeHandler("seletor:fontes");
+    ipcMain.handle("seletor:fontes", async (evento) => {
+      if (evento.sender !== janelaSeletor.webContents) return { fontes: [], somDisponivel: false };
+      fontes = await desktopCapturer.getSources({
+        types: ["screen", "window"],
+        thumbnailSize: { width: 384, height: 216 },
+      });
+      const telas = fontes.filter((f) => f.id.startsWith("screen:"));
+      return {
+        somDisponivel: process.platform === "win32" && somPedido,
+        fontes: fontes
+          .filter((f) => f.id.startsWith("screen:") || (f.name && f.name !== "ARENA" && f.name !== "Transmitir no ARENA Lobby"))
+          .map((f) => ({
+            id: f.id,
+            tipo: f.id.startsWith("screen:") ? "screen" : "window",
+            nome: f.id.startsWith("screen:")
+              ? telas.length > 1
+                ? `Tela ${telas.indexOf(f) + 1}`
+                : "Tela inteira"
+              : f.name.slice(0, 80),
+            miniatura: f.thumbnail && !f.thumbnail.isEmpty() ? f.thumbnail.toDataURL() : "",
+          })),
+      };
+    });
+    ipcMain.on("seletor:escolher", (evento, escolha) => {
+      if (evento.sender !== janelaSeletor.webContents) return;
+      const fonte = fontes.find((f) => f.id === escolha?.id);
+      concluir(fonte ? { fonte, som: Boolean(escolha.som) } : null);
+    });
+    ipcMain.on("seletor:cancelar", (evento) => {
+      if (evento.sender === janelaSeletor.webContents) concluir(null);
+    });
+
+    janelaSeletor.on("closed", () => concluir(null));
+    janelaSeletor.once("ready-to-show", () => janelaSeletor.show());
+    janelaSeletor.loadFile(path.join(__dirname, "seletor.html"));
   });
 }
 
@@ -222,6 +314,32 @@ function criarMenus() {
   }
 }
 
+function verificarAtualizacoes() {
+  if (!app.isPackaged || !autoUpdater) return;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on("error", () => null);
+  autoUpdater.on("update-downloaded", async (info) => {
+    const { response } = await dialog.showMessageBox(janela && !janela.isDestroyed() ? janela : undefined, {
+      type: "info",
+      title: "Atualização do ARENA",
+      message: `A versão ${info.version} do ARENA está pronta.`,
+      detail: "Reinicie para usar agora. Se preferir, ela é instalada sozinha quando você fechar o ARENA.",
+      buttons: ["Reiniciar agora", "Depois"],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (response === 0) {
+      saindo = true;
+      autoUpdater.quitAndInstall(true, true);
+    }
+  });
+  const procurar = () => autoUpdater.checkForUpdates().catch(() => null);
+  procurar();
+  setInterval(procurar, 4 * 60 * 60 * 1000);
+}
+
 function sair() {
   saindo = true;
   app.quit();
@@ -243,6 +361,7 @@ if (!app.requestSingleInstanceLock()) {
     configurarSessao();
     criarMenus();
     criarJanela();
+    verificarAtualizacoes();
   });
 
   app.on("before-quit", () => {

@@ -61,6 +61,8 @@ class Par {
     this.audio = null;
     this.video = null;
     this.remetenteVideo = null;
+    this.remetenteAudioTela = null;
+    this.audioTela = null;
     // Transmissão nativa (app Android) recebida desta pessoa.
     this.telaRecebida = null;
     this.videoTela = null;
@@ -71,20 +73,27 @@ class Par {
 
     pc.ontrack = ({ track, streams }) => {
       const stream = streams[0] ?? new MediaStream([track]);
+      // A transmissão traz vídeo e, às vezes, o som do computador no mesmo
+      // stream: cada um é limpo quando a sua faixa sai.
+      const aoSair = () => {
+        if (track.kind === "video" && this.video === stream && stream.getVideoTracks().length === 0) this.video = null;
+        if (track.kind === "audio" && this.audioTela === stream && stream.getAudioTracks().length === 0) this.audioTela = null;
+        chamada.notificar();
+      };
+      stream.addEventListener("removetrack", aoSair);
+      track.addEventListener("ended", () => {
+        if (track.kind === "video" && this.video === stream) this.video = null;
+        if (track.kind === "audio" && this.audioTela === stream) this.audioTela = null;
+        chamada.notificar();
+      });
       if (track.kind === "audio") {
-        this.audio = stream;
+        // O primeiro áudio é o microfone; um áudio a mais é o som da tela.
+        if (this.audio && this.audio.id !== stream.id) this.audioTela = stream;
+        else this.audio = stream;
       } else {
         this.video = stream;
-        stream.onremovetrack = () => {
-          if (stream.getVideoTracks().length === 0) this.video = null;
-          chamada.notificar();
-        };
-        track.onended = () => {
-          this.video = null;
-          chamada.notificar();
-        };
       }
-      chamada.monitorarFala(outroId, this.audio);
+      if (track.kind === "audio" && this.audio === stream) chamada.monitorarFala(outroId, stream);
       chamada.notificar();
     };
 
@@ -134,8 +143,11 @@ class Par {
   adicionarVideo(stream) {
     const faixa = stream.getVideoTracks()[0];
     if (!faixa) return;
-    if (this.remetenteVideo) this.pc.removeTrack(this.remetenteVideo);
+    this.removerVideo();
     this.remetenteVideo = this.pc.addTrack(faixa, stream);
+    // Som do computador junto da transmissão (quando a pessoa escolheu).
+    const som = stream.getAudioTracks()[0];
+    if (som) this.remetenteAudioTela = this.pc.addTrack(som, stream);
     this.ajustarQualidade();
   }
 
@@ -163,13 +175,16 @@ class Par {
   }
 
   removerVideo() {
-    if (!this.remetenteVideo) return;
-    try {
-      this.pc.removeTrack(this.remetenteVideo);
-    } catch {
-      // conexão já fechada
+    for (const remetente of [this.remetenteVideo, this.remetenteAudioTela]) {
+      if (!remetente) continue;
+      try {
+        this.pc.removeTrack(remetente);
+      } catch {
+        // conexão já fechada
+      }
     }
     this.remetenteVideo = null;
+    this.remetenteAudioTela = null;
   }
 
   async receber({ tipo, sdp, candidato }) {
@@ -403,7 +418,15 @@ export class Chamada {
         height: { ideal: 1080, max: 1080 },
         frameRate: { ideal: 60, max: 60 },
       },
-      audio: false,
+      // Som do computador/aba (opcional, a pessoa escolhe). Sem processamento
+      // de voz, para música e jogo saírem como são; sem o som do próprio ARENA.
+      audio: {
+        echoCancellation: false,
+        noiseSuppression: false,
+        autoGainControl: false,
+        restrictOwnAudio: true,
+      },
+      systemAudio: "include",
     });
     const faixa = stream.getVideoTracks()[0];
     // Jogo: prioriza a fluidez (60 fps) em vez da nitidez de texto parado.

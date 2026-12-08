@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'self'">
+<title>Transmitir no ARENA Lobby</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; padding: 20px 22px; font: 14px/1.4 "Segoe UI", Arial, sans-serif; color: #f1eefc; background: #14121d; }
+  h1 { margin: 0 0 4px; font-size: 18px; }
+  p { margin: 0 0 14px; color: #b3adc8; }
+  .abas { display: flex; gap: 6px; margin-bottom: 12px; }
+  .abas button { padding: 6px 14px; color: #b3adc8; font: inherit; background: #24212f; border: 0; border-radius: 8px; cursor: pointer; }
+  .abas button[aria-selected="true"] { color: #fff; background: #6b4ef0; }
+  .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); align-content: start; align-items: start; gap: 12px; height: 320px; overflow-y: auto; padding: 2px; }
+  .fonte { display: flex; flex-direction: column; gap: 6px; padding: 8px; color: inherit; font: inherit; text-align: left; background: #1b1926; border: 2px solid transparent; border-radius: 10px; cursor: pointer; }
+  .fonte:hover { background: #24212f; }
+  .fonte[aria-pressed="true"] { border-color: #8f78ff; background: #24212f; }
+  .fonte img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #000; border-radius: 6px; }
+  .fonte span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .vazio { grid-column: 1 / -1; align-self: center; text-align: center; color: #b3adc8; }
+  .opcoes { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; flex-wrap: wrap; }
+  label { display: flex; align-items: center; gap: 8px; color: #d9d4ec; }
+  label small { color: #9a94b0; }
+  .acoes { display: flex; gap: 8px; }
+  .botao { min-height: 38px; padding: 8px 18px; color: #fff; font: inherit; font-weight: 700; background: #6b4ef0; border: 0; border-radius: 8px; cursor: pointer; }
+  .botao:disabled { opacity: .5; cursor: not-allowed; }
+  .secundario { background: #3a3550; }
+  :focus-visible { outline: 2px solid #b8a5ff; outline-offset: 2px; }
+</style>
+</head>
+<body>
+  <h1>Transmitir no ARENA Lobby</h1>
+  <p>Escolha a tela inteira ou uma janela (um jogo, por exemplo). Envia em até 1920×1080 a 60 fps.</p>
+  <div class="abas" role="tablist">
+    <button type="button" role="tab" aria-selected="true" data-tipo="screen">Telas</button>
+    <button type="button" role="tab" aria-selected="false" data-tipo="window">Janelas</button>
+  </div>
+  <div class="grade" id="grade" role="listbox" aria-label="O que transmitir"></div>
+  <div class="opcoes">
+    <label id="opcao-som" hidden>
+      <input type="checkbox" id="som">
+      Transmitir também o som do computador <small>(use fone de ouvido para não dar eco)</small>
+    </label>
+    <span></span>
+    <div class="acoes">
+      <button type="button" class="botao secundario" id="cancelar">Cancelar</button>
+      <button type="button" class="botao" id="transmitir" disabled>Transmitir</button>
+    </div>
+  </div>
+  <script src="seletor.js"></script>
+</body>
+</html>

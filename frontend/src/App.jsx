@@ -1,4 +1,5 @@
 import { Suspense, lazy } from "react";
+import AvisoAtualizacaoApp from "./components/app/AvisoAtualizacaoApp";
 import {
   BrowserRouter,
   Route,
@@ -236,6 +237,7 @@ export default function App() {
           <RodapeArena />
           <ChatSuporte />
         </ForaDoLobby>
+        <AvisoAtualizacaoApp />
       </ContaProvider>
     </BrowserRouter>
   );

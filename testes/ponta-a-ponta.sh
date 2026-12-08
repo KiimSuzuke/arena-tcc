@@ -409,6 +409,7 @@ checar "desfazer amizade" '[[ $(post /lobby/amigos/$T1/remover) == 200 ]]'
 checar "Lobby exige login" '[[ $(curl -s -o /dev/null -w "%{http_code}" "$API/lobby/estado") == 401 ]]'
 checar "página do Lobby" '[[ $(curl -s -o /dev/null -w "%{http_code}" "${API%/api}/lobby") == 200 ]]'
 checar "Lobby pode usar microfone, câmera e tela" 'curl -s -D - -o /dev/null "${API%/api}/lobby" | grep -i "^permissions-policy:" | grep -q "microphone=(self)"'
+checar "Versão do app Android para o aviso de atualização" 'curl -sf "$API/aplicativo/android" | grep -q "ARENA.apk"'
 post /logout > /dev/null
 
 rm -f "$COOKIES"

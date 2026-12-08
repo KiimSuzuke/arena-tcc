@@ -27,3 +27,13 @@ if (!app.includes("abiFilters")) {
   writeFileSync(gradle, app);
   console.log("APK só com arm64-v8a e armeabi-v7a");
 }
+
+// Versão do app (o GitHub Actions passa o número da execução): cada APK novo
+// tem um número maior e instala por cima do anterior.
+const versao = Number.parseInt(process.env.ARENA_VERSAO ?? "", 10);
+if (Number.isInteger(versao) && versao > 0) {
+  let app2 = readFileSync(gradle, "utf8");
+  app2 = app2.replace(/versionCode\s+\d+/, `versionCode ${versao}`).replace(/versionName\s+"[^"]*"/, `versionName "1.0.${versao}"`);
+  writeFileSync(gradle, app2);
+  console.log(`Versão do app: 1.0.${versao} (código ${versao})`);
+}

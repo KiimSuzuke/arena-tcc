@@ -26,6 +26,9 @@
     },
     "files": [
       "main.js",
+      "preload-seletor.js",
+      "seletor.html",
+      "seletor.js",
       "build/icon.png"
     ],
     "win": {
@@ -47,10 +50,18 @@
       "category": "Game",
       "artifactName": "ARENA.${ext}"
     },
-    "publish": null
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/KiimSuzuke/arena-tcc/releases/download/aplicativos"
+      }
+    ]
   },
   "repository": {
     "type": "git",
     "url": "https://github.com/KiimSuzuke/arena-tcc.git"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   }
 }

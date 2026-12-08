@@ -20,6 +20,11 @@ on:
 permissions:
   contents: read
 
+# Número da versão: cresce a cada execução, então cada instalador novo
+# atualiza por cima do anterior (Windows, Linux e Android).
+env:
+  ARENA_VERSAO: ${{ github.run_number }}
+
 concurrency:
   group: aplicativos
   cancel-in-progress: true
@@ -36,11 +41,15 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --no-audit --no-fund
+      - run: npm pkg set version=1.0.${{ env.ARENA_VERSAO }}
       - run: npx electron-builder --win nsis --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: apps/desktop/dist/ARENA-Setup.exe
+          path: |
+            apps/desktop/dist/ARENA-Setup.exe
+            apps/desktop/dist/ARENA-Setup.exe.blockmap
+            apps/desktop/dist/latest.yml
           if-no-files-found: error
 
   linux:
@@ -54,11 +63,14 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --no-audit --no-fund
+      - run: npm pkg set version=1.0.${{ env.ARENA_VERSAO }}
       - run: npx electron-builder --linux AppImage --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: linux
-          path: apps/desktop/dist/ARENA.AppImage
+          path: |
+            apps/desktop/dist/ARENA.AppImage
+            apps/desktop/dist/latest-linux.yml
           if-no-files-found: error
 
   android:
@@ -109,10 +121,13 @@ jobs:
             cp app/build/outputs/apk/debug/app-debug.apk ../ARENA.apk
           fi
           ls -l ../ARENA.apk
+          echo "{\"versao\": $ARENA_VERSAO}" > ../versao-android.json
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: apps/mobile/ARENA.apk
+          path: |
+            apps/mobile/ARENA.apk
+            apps/mobile/versao-android.json
           if-no-files-found: error
 
   publicar:
@@ -135,4 +150,7 @@ jobs:
             gh release create aplicativos --title "Aplicativos do ARENA" --target "$GITHUB_SHA" \
               --notes "Instaladores do ARENA para Windows, Linux e Android. Baixe em https://arena-tcc.onrender.com/aplicativo"
           fi
-          gh release upload aplicativos arquivos/ARENA-Setup.exe arquivos/ARENA.AppImage arquivos/ARENA.apk --clobber
+          gh release upload aplicativos \
+            arquivos/ARENA-Setup.exe arquivos/ARENA-Setup.exe.blockmap arquivos/latest.yml \
+            arquivos/ARENA.AppImage arquivos/latest-linux.yml \
+            arquivos/ARENA.apk arquivos/versao-android.json --clobber
