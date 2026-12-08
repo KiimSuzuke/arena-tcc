@@ -443,7 +443,8 @@ public static partial class LobbyEndpoints
     [GeneratedRegex("^#[0-9a-fA-F]{6}$")]
     private static partial Regex CorValida();
 
-    private static readonly string[] Cores = { "#7c5cff", "#3b8ff0", "#1bc189", "#f2a93b", "#e5484d", "#c35cf0", "#0ea5a4" };
+    // Tons escuros: as iniciais em branco ficam legíveis (contraste ≥ 4,5:1).
+    private static readonly string[] Cores = { "#6b4ef0", "#2a6fc9", "#13805c", "#a35f10", "#c53030", "#9440c0", "#0b7675", "#c0306f" };
 
     private static async Task<IResult> CriarServidor(
         ServidorRequest dados, NpgsqlDataSource banco, CanalLobby canal, HttpContext context, CancellationToken ct)
@@ -471,17 +472,24 @@ public static partial class LobbyEndpoints
             id = (int)(await comando.ExecuteScalarAsync(ct))!;
         }
 
-        await using (var comando = ArenaHttp.Comando(conexao, transacao,
+        // Um comando por instrução: com parâmetros posicionais ($1) o
+        // PostgreSQL não aceita várias instruções no mesmo envio.
+        await using (var dono = ArenaHttp.Comando(conexao, transacao,
+            "INSERT INTO public.lobby_membros (servidor_id, usuario_id, papel) VALUES ($1, $2, 'dono')", id, eu))
+        {
+            await dono.ExecuteNonQueryAsync(ct);
+        }
+
+        await using (var canais = ArenaHttp.Comando(conexao, transacao,
             """
-            INSERT INTO public.lobby_membros (servidor_id, usuario_id, papel) VALUES ($1, $2, 'dono');
             INSERT INTO public.lobby_canais (servidor_id, nome, tipo, posicao, topico) VALUES
                 ($1, 'geral', 'texto', 0, 'Bem-vindos ao servidor!'),
                 ($1, 'jogadas', 'texto', 1, 'Prints, clipes e lances'),
                 ($1, 'Sala de voz', 'voz', 2, NULL),
-                ($1, 'Transmissões', 'voz', 3, 'Compartilhe a sua tela');
-            """, id, eu))
+                ($1, 'Transmissões', 'voz', 3, 'Compartilhe a sua tela')
+            """, id))
         {
-            await comando.ExecuteNonQueryAsync(ct);
+            await canais.ExecuteNonQueryAsync(ct);
         }
 
         await transacao.CommitAsync(ct);
