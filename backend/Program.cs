@@ -94,6 +94,7 @@ builder.Services.AddSingleton<CatalogoCampeoes>();
 
 // Sincroniza o catálogo de campeões do Data Dragon com o PostgreSQL.
 builder.Services.AddSingleton<SincronizadorCampeoes>();
+builder.Services.AddSingleton<ConjuntoTft>();
 
 // Envio de e-mails (Brevo/Resend por HTTPS ou SMTP). Ver EnviadorEmail.cs.
 builder.Services.AddSingleton<EnviadorEmail>();
@@ -154,13 +155,16 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
+    // Tentativas de login por minuto e por IP (10; os testes usam mais).
+    var limiteLogin = Math.Max(1, builder.Configuration.GetValue("Arena:LimiteLoginPorMinuto", 10));
+
     options.AddPolicy("login", context =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey:
                 context.Connection.RemoteIpAddress?.ToString() ?? "local",
             factory: _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 10,
+                PermitLimit = limiteLogin,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
                 AutoReplenishment = true
@@ -389,6 +393,21 @@ app.MapearBanco();
 app.MapearSuporte();
 app.MapearDiagnostico();
 app.MapearLolDados();
+app.MapearTft();
+
+// Baixa o conjunto do TFT logo depois de subir (a primeira visita não espera).
+app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+{
+    try
+    {
+        await Task.Delay(TimeSpan.FromSeconds(20), app.Lifetime.ApplicationStopping);
+        await app.Services.GetRequiredService<ConjuntoTft>().Obter(app.Lifetime.ApplicationStopping);
+    }
+    catch (OperationCanceledException)
+    {
+        // Aplicação encerrando.
+    }
+}));
 
 if (servirSite)
 {

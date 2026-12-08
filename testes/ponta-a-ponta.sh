@@ -286,6 +286,66 @@ checar "página inicial passa pela prévia" '[[ $(curl -s "$SITE/") == *"og:url"
 checar "página fixa (rankings) com título próprio" '[[ $(curl -s "$SITE/rankings") == *"<title>Rankings · ARENA</title>"* ]]'
 checar "rota /api inexistente continua 404" '[[ $(curl -s -o /dev/null -w "%{http_code}" "$API/nao-existe") == 404 ]]'
 
+echo "19. Teamfight Tactics"
+TFTD=$(get /tft/conjunto)
+checar "conjunto atual do TFT com campeões, traços e itens" '[[ $(echo "$TFTD" | jq ".campeoes | length") -ge 40 && $(echo "$TFTD" | jq ".tracos | length") -ge 10 && $(echo "$TFTD" | jq ".itens.completos | length") -ge 20 ]]'
+checar "componentes básicos (8 a 10)" '[[ $(echo "$TFTD" | jq ".itens.componentes | length") -ge 8 ]]'
+checar "custos de 1 a 5 e imagens da CommunityDragon" '[[ $(echo "$TFTD" | jq "[.campeoes[] | select(.custo < 1 or .custo > 5)] | length") -eq 0 && $(echo "$TFTD" | jq -r ".campeoes[0].imagem") == https://raw.communitydragon.org/* ]]'
+checar "todo traço tem campeões e níveis" '[[ $(echo "$TFTD" | jq "[.tracos[] | select((.campeoes | length) == 0 or (.niveis | length) == 0)] | length") -eq 0 ]]'
+echo "  conjunto: $(echo "$TFTD" | jq -r ".conjunto.nome") — $(echo "$TFTD" | jq ".campeoes | length") campeões, $(echo "$TFTD" | jq ".tracos | length") traços"
+checar "login do administrador" '[[ $(post /login "{\"email\":\"admin.ci@arena.test\",\"senha\":\"$SENHA\"}") == 200 ]]'
+checar "limite inválido para TFT recusado" '[[ $(post /campeonatos "{\"nome\":\"TFT ruim\",\"limiteEquipes\":12,\"jogo\":\"tft\"}") == 400 ]]'
+checar "criar torneio de TFT" '[[ $(post /campeonatos "{\"nome\":\"Copa TFT CI\",\"limiteEquipes\":16,\"jogo\":\"tft\"}") == 201 ]]'
+TORNEIO=$(jq ".id" /tmp/resposta)
+checar "torneio aparece na lista de TFT" '[[ $(get /tft/torneios | jq "[.[] | select(.id == $TORNEIO)] | length") -eq 1 && $(get /tft/torneios/$TORNEIO | jq -r ".jogo") == "Teamfight Tactics" ]]'
+checar "inscrição de equipe recusada no TFT" '[[ $(post /campeonatos/$TORNEIO/inscricoes "{\"equipeId\":$EQ_ID}") == 409 ]]'
+checar "Riot ID inválido recusado" '[[ $(post /tft/torneios/$TORNEIO/inscricao "{\"riotId\":\"semtag\"}") == 400 ]]'
+checar "administrador se inscreve" '[[ $(post /tft/torneios/$TORNEIO/inscricao "{\"riotId\":\"Admin CI#BR1\"}") == 200 ]]'
+checar "inscrição repetida recusada" '[[ $(post /tft/torneios/$TORNEIO/inscricao "{\"riotId\":\"Admin CI#BR1\"}") == 409 ]]'
+ADMIN_COOKIES="$COOKIES"
+INSCRITOS=0
+for i in $(seq 1 9); do
+  COOKIES="$(mktemp)"
+  post /usuarios "{\"nome\":\"TFT $i\",\"email\":\"tft$i.ci@arena.test\",\"senha\":\"$SENHA\"}" > /dev/null
+  post /login "{\"email\":\"tft$i.ci@arena.test\",\"senha\":\"$SENHA\"}" > /dev/null
+  [[ $(post /tft/torneios/$TORNEIO/inscricao "{\"riotId\":\"Jogador $i#BR1\"}") == 200 ]] && INSCRITOS=$((INSCRITOS + 1))
+done
+JOGADOR_COOKIES="$COOKIES"
+checar "nove jogadores inscritos" '[[ $INSCRITOS -eq 9 && $(get /tft/torneios/$TORNEIO | jq ".classificacao | length") -eq 10 ]]'
+checar "jogador comum não gera rodada" '[[ $(post /tft/torneios/$TORNEIO/rodadas) == 403 ]]'
+checar "jogador cancela e refaz a inscrição" '[[ $(post /tft/torneios/$TORNEIO/inscricao/cancelar) == 200 && $(post /tft/torneios/$TORNEIO/inscricao "{\"riotId\":\"Jogador 9#BR1\"}") == 200 ]]'
+COOKIES="$ADMIN_COOKIES"
+checar "rodada 1: dois lobbies de 5" '[[ $(post /tft/torneios/$TORNEIO/rodadas) == 200 && $(get /tft/torneios/$TORNEIO | jq -c "[.rodadas[0].lobbies[].jogadores | length]") == "[5,5]" ]]'
+checar "torneio em andamento" '[[ $(get /tft/torneios/$TORNEIO | jq -r ".status") == "Em andamento" ]]'
+checar "rodada 2 bloqueada sem resultados" '[[ $(post /tft/torneios/$TORNEIO/rodadas) == 409 ]]'
+T=$(get /tft/torneios/$TORNEIO)
+L1=$(echo "$T" | jq ".rodadas[0].lobbies[0].id"); O1=$(echo "$T" | jq -c "[.rodadas[0].lobbies[0].jogadores[].usuarioId]")
+L2=$(echo "$T" | jq ".rodadas[0].lobbies[1].id"); O2=$(echo "$T" | jq -c "[.rodadas[0].lobbies[1].jogadores[].usuarioId]")
+checar "colocação incompleta recusada" '[[ $(post /tft/lobbies/$L1/resultado "{\"ordem\":$(echo "$O1" | jq -c ".[0:4]")}") == 400 ]]'
+checar "resultado dos dois lobbies" '[[ $(post /tft/lobbies/$L1/resultado "{\"ordem\":$O1}") == 200 && $(post /tft/lobbies/$L2/resultado "{\"ordem\":$O2}") == 200 ]]'
+T=$(get /tft/torneios/$TORNEIO)
+checar "pontos 8 a 4 em cada lobby (total 60)" '[[ $(echo "$T" | jq ".classificacao[0].pontos") -eq 8 && $(echo "$T" | jq "[.classificacao[].pontos] | add") -eq 60 ]]'
+checar "vitórias e top 4 contados" '[[ $(echo "$T" | jq "[.classificacao[].vitorias] | add") -eq 2 && $(echo "$T" | jq "[.classificacao[].top4] | add") -eq 8 ]]'
+P1=$(echo "$T" | jq ".classificacao[0].usuarioId"); P2=$(echo "$T" | jq ".classificacao[1].usuarioId")
+checar "rodada 2 em serpentina (1º e 2º em lobbies diferentes)" '[[ $(post /tft/torneios/$TORNEIO/rodadas) == 200 && $(get /tft/torneios/$TORNEIO | jq "[.rodadas[1].lobbies[0].jogadores[].usuarioId] | (index($P1) != null) and (index($P2) == null)") == true ]]'
+checar "só a última rodada pode ser excluída" '[[ $(post /tft/torneios/$TORNEIO/rodadas/1/excluir) == 409 && $(post /tft/torneios/$TORNEIO/rodadas/2/excluir) == 200 ]]'
+checar "jogador com partidas não é removido" '[[ $(post /tft/torneios/$TORNEIO/jogadores/$P1/remover) == 409 ]]'
+checar "ranking geral de TFT" '[[ $(get /tft/ranking | jq "length") -eq 10 && $(get /tft/ranking | jq ".[0].pontos") -eq 8 ]]'
+checar "torneio com rodadas não é excluído" '[[ $(post /campeonatos/$TORNEIO/gestao/excluir "{\"confirmacao\":\"Copa TFT CI\"}") == 409 ]]'
+checar "editar torneio de TFT com 32 vagas" '[[ $(post /campeonatos/$TORNEIO/gestao/editar "{\"nome\":\"Copa TFT CI\",\"limiteEquipes\":32,\"status\":\"Em andamento\"}") == 200 ]]'
+C1=$(echo "$TFTD" | jq -r ".campeoes[0].id"); C2=$(echo "$TFTD" | jq -r ".campeoes[1].id"); IT=$(echo "$TFTD" | jq -r ".itens.completos[0].id")
+COMP="{\"nome\":\"Comp CI\",\"publica\":true,\"observacoes\":\"Teste\",\"unidades\":[{\"id\":\"$C1\",\"linha\":0,\"coluna\":0,\"estrelas\":2,\"itens\":[\"$IT\"]},{\"id\":\"$C2\",\"linha\":3,\"coluna\":6,\"estrelas\":1,\"itens\":[]}]}"
+checar "salvar composição no Montador" '[[ $(post /tft/composicoes "$COMP") == 200 ]]'
+COMP_ID=$(jq ".id" /tmp/resposta)
+checar "duas unidades na mesma casa recusadas" '[[ $(post /tft/composicoes "{\"nome\":\"Ruim\",\"publica\":true,\"unidades\":[{\"id\":\"$C1\",\"linha\":0,\"coluna\":0,\"estrelas\":1},{\"id\":\"$C2\",\"linha\":0,\"coluna\":0,\"estrelas\":1}]}") == 400 ]]'
+checar "composição pública e nas minhas" '[[ $(get /tft/composicoes/$COMP_ID | jq -r ".unidades[0].itens[0]") == "$IT" && $(get /tft/composicoes/minhas | jq "length") -eq 1 && $(get /tft/composicoes | jq "length") -ge 1 ]]'
+COOKIES="$JOGADOR_COOKIES"
+checar "outro jogador não edita a composição" '[[ $(post /tft/composicoes/$COMP_ID "$COMP") == 404 && $(post /tft/composicoes/$COMP_ID/excluir) == 404 ]]'
+COOKIES="$ADMIN_COOKIES"
+checar "excluir composição" '[[ $(post /tft/composicoes/$COMP_ID/excluir) == 200 ]]'
+checar "prévia do link do torneio de TFT" '[[ $(curl -s "$SITE/campeonatos/$TORNEIO") == *"<title>Copa TFT CI · ARENA</title>"* ]]'
+post /logout > /dev/null
+
 rm -f "$COOKIES"
 echo
 if [[ $FALHAS -eq 0 ]]; then echo "Todos os testes passaram."; else echo "$FALHAS teste(s) falharam."; exit 1; fi

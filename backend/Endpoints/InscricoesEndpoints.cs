@@ -106,6 +106,11 @@ public static class InscricoesEndpoints
             limite = leitor.GetInt32(4);
         }
 
+        if (jogo == TftEndpoints.Jogo)
+        {
+            return ArenaHttp.Erro("No TFT a inscrição é individual: use a inscrição de TFT em Torneios.", 409);
+        }
+
         string nomeEquipe;
         int capitaoId;
 

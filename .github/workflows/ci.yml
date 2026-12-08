@@ -63,6 +63,8 @@ jobs:
           Arena__DadosDemonstracao: "true"
           Arena__ChavesNoBanco: "true"
           Arena__AdministradorEmail: admin.ci@arena.test
+          # A etapa de TFT entra com 10 contas seguidas (o padrão é 10 por minuto).
+          Arena__LimiteLoginPorMinuto: "40"
           Arena__Origens: http://localhost:5050
           # IA falsa no formato do Google Gemini; o 1º modelo responde 429
           # para testar a troca automática pelo modelo reserva.

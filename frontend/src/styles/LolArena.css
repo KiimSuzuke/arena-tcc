@@ -16,7 +16,11 @@
   --lol-azul-fundo: #142238;
   --lol-vermelho: #ff6b7d;
   --lol-vermelho-fundo: #36161e;
+}
 
+/* Layout só da página (não pode ir no :root, senão o site inteiro fica
+   preso em 1280px). */
+.lol-pagina {
   width: min(1280px, 94%);
   margin: 32px auto 64px;
   color: var(--lol-texto);

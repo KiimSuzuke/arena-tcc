@@ -150,8 +150,21 @@ public static class GestaoCampeonatosEndpoints
         if (nome.Length is < 3 or > 50)
             erros["nome"] = new[] { "O nome deve ter entre 3 e 50 caracteres." };
 
-        if (dados.LimiteEquipes is not (4 or 8 or 12 or 16 or 20))
+        string? jogo;
+        await using (var ler = ArenaHttp.Comando(banco, "SELECT jogo FROM public.campeonatos WHERE id = $1", id))
+        {
+            jogo = await ler.ExecuteScalarAsync(ct) as string;
+        }
+
+        if (jogo == TftEndpoints.Jogo)
+        {
+            if (dados.LimiteEquipes is not (8 or 16 or 24 or 32 or 48 or 64))
+                erros["limiteEquipes"] = new[] { "O torneio de TFT deve ter 8, 16, 24, 32, 48 ou 64 vagas." };
+        }
+        else if (dados.LimiteEquipes is not (4 or 8 or 12 or 16 or 20))
+        {
             erros["limiteEquipes"] = new[] { "O campeonato deve ter 4, 8, 12, 16 ou 20 equipes." };
+        }
 
         var status = dados.Status?.Trim() ?? "";
 
@@ -233,7 +246,10 @@ public static class GestaoCampeonatosEndpoints
 
         await using (var partidas = ArenaHttp.Comando(
             conexao, transacao,
-            "SELECT EXISTS (SELECT 1 FROM public.campeonato_partidas WHERE campeonato_id = $1)",
+            """
+            SELECT EXISTS (SELECT 1 FROM public.campeonato_partidas WHERE campeonato_id = $1)
+                OR EXISTS (SELECT 1 FROM public.tft_rodadas WHERE campeonato_id = $1)
+            """,
             id))
         {
             if (await partidas.ExecuteScalarAsync(ct) is true)
@@ -397,6 +413,12 @@ public static class GestaoCampeonatosEndpoints
         NpgsqlDataSource banco, CancellationToken ct)
     {
         if (await Permissao(id, context, banco, ct) is IResult negado) return negado;
+
+        await using (var ler = ArenaHttp.Comando(banco, "SELECT jogo FROM public.campeonatos WHERE id = $1", id))
+        {
+            if (await ler.ExecuteScalarAsync(ct) as string == TftEndpoints.Jogo)
+                return ArenaHttp.Erro("No TFT as partidas são em lobbies: use \"Gerar rodada\" na página do torneio.", 409);
+        }
 
         var formato = dados.FormatoSerie?.Trim().ToUpperInvariant() ?? "MD1";
 

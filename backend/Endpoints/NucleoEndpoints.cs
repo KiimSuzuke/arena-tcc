@@ -105,7 +105,19 @@ public static class NucleoEndpoints
                 };
             }
 
-            if (dados.LimiteEquipes is not (4 or 8 or 12 or 16 or 20))
+            var ehTft = string.Equals(dados.Jogo?.Trim(), "tft", StringComparison.OrdinalIgnoreCase);
+
+            if (ehTft)
+            {
+                if (dados.LimiteEquipes is not (8 or 16 or 24 or 32 or 48 or 64))
+                {
+                    erros["limiteEquipes"] = new[]
+                    {
+                        "O torneio de TFT deve ter 8, 16, 24, 32, 48 ou 64 vagas."
+                    };
+                }
+            }
+            else if (dados.LimiteEquipes is not (4 or 8 or 12 or 16 or 20))
             {
                 erros["limiteEquipes"] = new[]
                 {
@@ -118,7 +130,7 @@ public static class NucleoEndpoints
                 return Results.ValidationProblem(erros);
             }
 
-            const string jogo = "League of Legends";
+            var jogo = ehTft ? TftEndpoints.Jogo : "League of Legends";
             const string status = "Inscrições abertas";
 
             const string sql = """
