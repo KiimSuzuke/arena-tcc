@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { elite, lobby } from "./LobbyService";
 import { Chamada } from "./Chamada";
+import { lerPreferenciasLobby } from "./preferenciasLobby";
 import { textoSimples } from "./utils";
 
 // Estado do ARENA Lobby: conta, amigos, conversas, servidores, presença,
@@ -143,11 +144,20 @@ export default function useLobby(ativo) {
     if (silenciadoEm(atual, chave, mensagem.servidorId)) return;
     if (atual?.bloqueados?.some((b) => b.id === mensagem.autor.id)) return;
     const eu = atual?.eu;
+    const preferencias = lerPreferenciasLobby();
     const mencao = eu && mensagem.texto.toLowerCase().includes(`@${eu.nome.toLowerCase()}`);
-    if (!chave.startsWith("d") && !mencao) return;
+    if (!chave.startsWith("d")) {
+      if (preferencias.servidores === "nada") return;
+      if (preferencias.servidores === "mencoes" && !mencao) return;
+    }
     if (estadoRef.current?.status === "ocupado") return;
-    tocarSom(false);
-    if (document.visibilityState !== "visible" && "Notification" in window && Notification.permission === "granted") {
+    if (preferencias.somMensagem) tocarSom(false);
+    if (
+      preferencias.notificacoesDesktop &&
+      document.visibilityState !== "visible" &&
+      "Notification" in window &&
+      Notification.permission === "granted"
+    ) {
       const titulo = `${mensagem.autor.nome} · ARENA Lobby`;
       const opcoes = {
         body: (textoSimples(mensagem.texto) || (mensagem.enquete ? `📊 ${mensagem.enquete.pergunta}` : "📎 Imagem")).slice(0, 140),
@@ -296,7 +306,7 @@ export default function useLobby(ativo) {
         case "chamada":
           if (chamadaRef.current?.sala !== evento.sala) {
             setTocando({ sala: evento.sala, de: evento.de });
-            tocarSom(true);
+            if (lerPreferenciasLobby().somChamada) tocarSom(true);
           }
           break;
 

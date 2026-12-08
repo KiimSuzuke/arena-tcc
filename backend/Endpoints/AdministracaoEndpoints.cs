@@ -135,6 +135,19 @@ public static class AdministracaoEndpoints
             return ArenaHttp.Erro("Conta não encontrada.", 404);
         }
 
+        // Equipe tem Elite vitalício; quem sai da equipe perde o vitalício dado por isso.
+        if (dados.Administrador)
+        {
+            await MigradorBanco.EliteDaEquipe(banco);
+        }
+        else
+        {
+            await using var retirar = ArenaHttp.Comando(banco,
+                "UPDATE public.elite_assinaturas SET ate = now(), atualizado_em = now() WHERE usuario_id = $1 AND origem = 'admin' AND ate >= $2",
+                usuarioId, EliteEndpoints.Vitalicio);
+            await retirar.ExecuteNonQueryAsync(ct);
+        }
+
         return Results.Ok(new
         {
             mensagem = dados.Administrador ? "Administrador adicionado." : "Acesso de administrador removido."

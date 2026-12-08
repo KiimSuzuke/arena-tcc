@@ -16,6 +16,8 @@ const VANTAGENS = [
 ];
 
 const data = (v) => (v ? new Date(v).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" }) : "");
+// Elite sem prazo (equipe do ARENA ou concessão vitalícia) vem com data no ano 9999.
+const vitalicio = (v) => Boolean(v) && new Date(v).getUTCFullYear() >= 9000;
 
 // Página do ARENA Elite (o plano premium do Lobby, como o Nitro do Discord).
 export default function Elite({ app }) {
@@ -53,7 +55,16 @@ export default function Elite({ app }) {
         <p>Mais qualidade nas transmissões, emojis em qualquer conversa, perfil personalizado e impulsos para os seus servidores.</p>
         {info?.elite ? (
           <p className="lb-elite-ativo" role="status">
-            <SeloElite /> Você é Elite até <strong>{data(info.ate)}</strong>.
+            <SeloElite />{" "}
+            {vitalicio(info.ate) ? (
+              <>
+                Seu ARENA Elite é <strong>vitalício</strong>: todas as vantagens, sem prazo.
+              </>
+            ) : (
+              <>
+                Você é Elite até <strong>{data(info.ate)}</strong>.
+              </>
+            )}
           </p>
         ) : (
           <div className="lb-elite-planos">
@@ -159,6 +170,7 @@ function PainelAdmin() {
   const [novos, setNovos] = useState([]);
   const [usuarioId, setUsuarioId] = useState("");
   const [diasUsuario, setDiasUsuario] = useState(30);
+  const [semPrazo, setSemPrazo] = useState(false);
   const [aviso, setAviso] = useState("");
   const [versao, setVersao] = useState(0);
 
@@ -187,8 +199,8 @@ function PainelAdmin() {
     e.preventDefault();
     setAviso("");
     try {
-      const r = await apiElite.conceder(Number(usuarioId), Number(diasUsuario));
-      setAviso(r.ate ? `${r.mensagem} Válido até ${data(r.ate)}.` : r.mensagem);
+      const r = await apiElite.conceder(Number(usuarioId), Number(diasUsuario), semPrazo);
+      setAviso(r.ate && !vitalicio(r.ate) ? `${r.mensagem} Válido até ${data(r.ate)}.` : r.mensagem);
     } catch (error) {
       setAviso(mensagemErro(error));
     }
@@ -224,7 +236,18 @@ function PainelAdmin() {
           <label htmlFor="lb-usuario-elite">ID da pessoa (o número depois do # no Lobby)</label>
           <input id="lb-usuario-elite" type="number" min={1} value={usuarioId} onChange={(e) => setUsuarioId(e.target.value)} required />
           <label htmlFor="lb-dias-usuario">Dias (negativo para retirar)</label>
-          <input id="lb-dias-usuario" type="number" min={-3650} max={3650} value={diasUsuario} onChange={(e) => setDiasUsuario(e.target.value)} />
+          <input
+            id="lb-dias-usuario"
+            type="number"
+            min={-3650}
+            max={3650}
+            value={diasUsuario}
+            disabled={semPrazo}
+            onChange={(e) => setDiasUsuario(e.target.value)}
+          />
+          <label className="lb-checagem">
+            <input type="checkbox" checked={semPrazo} onChange={(e) => setSemPrazo(e.target.checked)} /> Vitalício (sem prazo)
+          </label>
           <button type="submit" className="lb-botao lb-botao-elite">
             Aplicar
           </button>

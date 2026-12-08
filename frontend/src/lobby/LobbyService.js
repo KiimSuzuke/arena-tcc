@@ -55,6 +55,9 @@ export const lobby = {
   bloquear: (usuarioId) => post(`/bloqueios/${usuarioId}`),
   desbloquear: (usuarioId) => post(`/bloqueios/${usuarioId}/remover`),
   silenciar: (alvo, ligado) => post("/silenciar", { alvo, ligado }),
+  salvarNota: (usuarioId, texto) => post(`/notas/${usuarioId}`, { texto }),
+  privacidade: (signal) => get("/privacidade", signal),
+  salvarPrivacidade: (dados) => post("/privacidade", dados),
 
   entrarVoz: (sala) => post(`/voz/${sala}/entrar`),
   sairVoz: (sala) => post(`/voz/${sala}/sair`),
@@ -87,7 +90,8 @@ export const elite = {
   criarPresentes: (dias, quantidade, observacao) =>
     requisitar("/elite/admin/presentes", { metodo: "POST", corpo: { dias, quantidade, observacao } }),
   excluirPresente: (codigo) => requisitar(`/elite/admin/presentes/${encodeURIComponent(codigo)}/excluir`, { metodo: "POST", corpo: {} }),
-  conceder: (usuarioId, dias) => requisitar("/elite/admin/conceder", { metodo: "POST", corpo: { usuarioId, dias } }),
+  conceder: (usuarioId, dias, vitalicio = false) =>
+    requisitar("/elite/admin/conceder", { metodo: "POST", corpo: { usuarioId, dias, vitalicio } }),
 };
 
 // Envia um arquivo (imagem) como corpo da requisição.
@@ -110,4 +114,9 @@ async function enviarArquivo(caminho, arquivo) {
 export const imagemEmoji = (id) => `${API_URL}/lobby/emojis/${id}/imagem`;
 export const imagemAnexo = (id) => `${API_URL}/lobby/anexos/${id}`;
 
-export const avatarDe = (usuario) => (usuario?.temFoto ? `${API_URL}/lobby/avatar/${usuario.id}` : null);
+// Muda quando a pessoa troca a própria foto (o navegador busca a imagem nova).
+let versaoFoto = "";
+export function novaVersaoFoto() {
+  versaoFoto = `?v=${Date.now()}`;
+}
+export const avatarDe = (usuario) => (usuario?.temFoto ? `${API_URL}/lobby/avatar/${usuario.id}${versaoFoto}` : null);

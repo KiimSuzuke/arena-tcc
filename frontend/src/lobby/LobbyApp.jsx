@@ -7,7 +7,9 @@ import { abrirNoArena, useAppLobby } from "./appLobby";
 import Avatar from "./Avatar";
 import Conversa from "./Conversa";
 import Elite from "./Elite";
-import { CartaoPerfil, EditarPerfil, SeloElite } from "./Perfil";
+import Configuracoes from "./Configuracoes";
+import { CartaoPerfil, NomeEstilizado, SeloElite } from "./Perfil";
+import { usePreferenciasLobby } from "./preferenciasLobby";
 import { imagemEmoji, lobby } from "./LobbyService";
 import PainelChamada, { ControlesChamada } from "./PainelChamada";
 import useLobby from "./useLobby";
@@ -81,7 +83,8 @@ function Lobby() {
   const [modal, setModal] = useState(null);
   const [aviso, setAviso] = useState("");
   const [perfilAberto, setPerfilAberto] = useState(null);
-  const [editandoPerfil, setEditandoPerfil] = useState(false);
+  const [configuracoes, setConfiguracoes] = useState(null); // seção aberta nas configurações
+  const preferencias = usePreferenciasLobby();
   const [alvo, setAlvo] = useState(null); // { chave, id }: pular para uma mensagem (busca)
   const location = useLocation();
   const navigate = useNavigate();
@@ -167,7 +170,13 @@ function Lobby() {
   }
 
   return (
-    <div className="lb-raiz" data-menu={menuAberto || undefined} data-tema={tema}>
+    <div
+      className="lb-raiz"
+      data-menu={menuAberto || undefined}
+      data-tema={tema}
+      data-densidade={preferencias.densidade}
+      style={{ "--lb-fonte-chat": `${preferencias.fonteChat}px` }}
+    >
       <a className="lb-pular" href="#lb-principal">Pular para a conversa</a>
 
       <Trilho app={app} onAdicionar={() => setModal({ tipo: "servidor" })} />
@@ -177,7 +186,7 @@ function Lobby() {
           <Route path="s/:servidorId/*" element={<LateralServidor app={app} onModal={setModal} onLigar={ligar} usuarios={usuarios} />} />
           <Route path="*" element={<LateralInicio app={app} />} />
         </Routes>
-        <PainelUsuario app={app} onSair={sairDaChamada} onAviso={setAviso} onEditarPerfil={() => setEditandoPerfil(true)} />
+        <PainelUsuario app={app} onSair={sairDaChamada} onAviso={setAviso} onConfiguracoes={setConfiguracoes} />
       </aside>
 
       <main className="lb-principal" id="lb-principal">
@@ -219,16 +228,7 @@ function Lobby() {
         />
       )}
 
-      {editandoPerfil && (
-        <EditarPerfil
-          app={app}
-          onFechar={() => setEditandoPerfil(false)}
-          onAbrirElite={() => {
-            setEditandoPerfil(false);
-            navigate("/lobby/elite");
-          }}
-        />
-      )}
+      {configuracoes && <Configuracoes app={app} secaoInicial={configuracoes} onFechar={() => setConfiguracoes(null)} />}
 
       {tocando && (
         <div className="lb-tocando" role="alertdialog" aria-labelledby="lb-tocando-titulo">
@@ -503,7 +503,7 @@ function LateralServidor({ app, onModal, onLigar, usuarios }) {
   );
 }
 
-function PainelUsuario({ app, onSair, onAviso, onEditarPerfil }) {
+function PainelUsuario({ app, onSair, onAviso, onConfiguracoes }) {
   const { estado, setEstado, chamada, servidores } = app;
   const [menu, setMenu] = useState(false);
   const eu = estado.eu;
@@ -562,9 +562,9 @@ function PainelUsuario({ app, onSair, onAviso, onEditarPerfil }) {
             </small>
           </span>
         </button>
-        <Link to="/perfil" className="lb-icone" title="Perfil no ARENA" aria-label="Perfil no ARENA" onClick={(e) => abrirNoArena("/perfil") && e.preventDefault()}>
+        <button type="button" className="lb-icone" title="Configurações de usuário" aria-label="Configurações de usuário" onClick={() => onConfiguracoes("conta")}>
           ⚙️
-        </Link>
+        </button>
       </div>
       {menu && (
         <div className="lb-menu-status" role="menu">
@@ -573,7 +573,7 @@ function PainelUsuario({ app, onSair, onAviso, onEditarPerfil }) {
             role="menuitem"
             onClick={() => {
               setMenu(false);
-              onEditarPerfil();
+              onConfiguracoes("perfis");
             }}
           >
             ✏️ Editar perfil e status
@@ -741,7 +741,9 @@ function ListaMembros({ dados, onPerfil }) {
                 onClick={() => onPerfil?.(m.id)}
               >
                 <Avatar usuario={m} tamanho={32} presenca={presenca(m.id)} />
-                <span className="lb-membro-nome">{m.nome}</span>
+                <span className="lb-membro-nome">
+                  <NomeEstilizado nome={m.nome} estilo={m.estiloNome} />
+                </span>
                 {m.elite && <SeloElite />}
                 {m.impulsiona && <span title="Impulsiona o servidor" aria-label="impulsiona o servidor">🚀</span>}
                 {m.papel === "dono" && <span title="Dono do servidor" aria-label="dono">👑</span>}

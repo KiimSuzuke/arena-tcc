@@ -79,3 +79,31 @@ export function textoSimples(texto = "") {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+// Estilos do nome exibido e efeitos do perfil (ARENA Elite).
+export const ESTILOS_NOME = [
+  { id: "padrao", nome: "Padrão" },
+  { id: "neon", nome: "Neon" },
+  { id: "gradiente", nome: "Gradiente" },
+  { id: "fogo", nome: "Fogo" },
+  { id: "gelo", nome: "Gelo" },
+  { id: "ouro", nome: "Ouro" },
+  { id: "pixel", nome: "Pixel" },
+];
+
+export const EFEITOS = [
+  { id: "nenhum", nome: "Nenhum" },
+  { id: "estrelas", nome: "Estrelas" },
+  { id: "neve", nome: "Neve" },
+  { id: "confete", nome: "Confete" },
+  { id: "chamas", nome: "Chamas" },
+  { id: "coracoes", nome: "Corações" },
+];
+
+// Fundo do banner do perfil (gradiente do Elite ou a cor de destaque).
+export function fundoBanner(perfil) {
+  if (perfil?.bannerDe || perfil?.bannerAte) {
+    return `linear-gradient(135deg, ${perfil.bannerDe ?? perfil.bannerAte}, ${perfil.bannerAte ?? perfil.bannerDe})`;
+  }
+  return perfil?.corDestaque ?? "#3a3550";
+}

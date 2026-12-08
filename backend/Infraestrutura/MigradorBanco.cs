@@ -167,5 +167,31 @@ public static class MigradorBanco
         {
             logger?.LogInformation("Administrador definido pela configuração.");
         }
+
+        await EliteDaEquipe(banco, logger);
+    }
+
+    // A equipe do ARENA (administradores) tem ARENA Elite vitalício.
+    public static async Task EliteDaEquipe(NpgsqlDataSource banco, ILogger? logger = null)
+    {
+        try
+        {
+            await using var comando = ArenaHttp.Comando(
+                banco,
+                """
+                INSERT INTO public.elite_assinaturas (usuario_id, ate, origem)
+                SELECT id, $1, 'admin' FROM public.usuarios WHERE administrador AND desativado = FALSE
+                ON CONFLICT (usuario_id) DO UPDATE SET ate = EXCLUDED.ate, origem = 'admin', atualizado_em = now()
+                WHERE public.elite_assinaturas.ate < $1
+                """,
+                EliteEndpoints.Vitalicio
+            );
+            var novos = await comando.ExecuteNonQueryAsync();
+            if (novos > 0) logger?.LogInformation("ARENA Elite vitalício ativado para {Quantidade} conta(s) da equipe.", novos);
+        }
+        catch (PostgresException erro) when (erro.SqlState == "42P01")
+        {
+            // Banco sem as tabelas do Elite (migrações desligadas).
+        }
     }
 }

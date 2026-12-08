@@ -3,7 +3,7 @@ import { useLocation } from "react-router";
 import { mensagemErro } from "../services/api";
 import Avatar from "./Avatar";
 import { lobby } from "./LobbyService";
-import { DECORACOES, NOME_STATUS, TEMAS } from "./utils";
+import { NOME_STATUS, fundoBanner } from "./utils";
 
 export function SeloElite({ titulo = "ARENA Elite" }) {
   return (
@@ -13,12 +13,30 @@ export function SeloElite({ titulo = "ARENA Elite" }) {
   );
 }
 
-function fundoBanner(perfil) {
-  if (perfil?.bannerDe || perfil?.bannerAte) {
-    return `linear-gradient(135deg, ${perfil.bannerDe ?? perfil.bannerAte}, ${perfil.bannerAte ?? perfil.bannerDe})`;
-  }
-  return perfil?.corDestaque ?? "#3a3550";
+export function SeloEquipe() {
+  return (
+    <span className="lb-selo-equipe" title="Equipe ARENA" aria-label="Equipe ARENA" role="img">
+      ⚡
+    </span>
+  );
 }
+
+// Nome com o estilo escolhido no Elite (neon, gradiente…).
+export function NomeEstilizado({ nome, estilo }) {
+  if (!estilo || estilo === "padrao") return nome;
+  return (
+    <span className="lb-nome-estilo" data-estilo={estilo}>
+      {nome}
+    </span>
+  );
+}
+
+// Efeito animado sobre o cartão do perfil (só enfeite).
+export function EfeitoPerfil({ efeito }) {
+  if (!efeito || efeito === "nenhum") return null;
+  return <div className="lb-efeito-perfil" data-efeito={efeito} aria-hidden="true" />;
+}
+
 
 const dataCurta = (valor) =>
   valor ? new Date(valor).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" }) : "";
@@ -66,6 +84,19 @@ export function CartaoPerfil({ usuarioId, app, onFechar, onMensagem, onLigar }) 
   const [banindo, setBanindo] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [feito, setFeito] = useState("");
+  const [nota, setNota] = useState(null); // null = ainda não mexeu
+  const notaSalva = useRef(null);
+
+  async function salvarNota() {
+    const texto = (nota ?? "").trim();
+    if (nota === null || texto === (notaSalva.current ?? dados?.perfil?.nota ?? "")) return;
+    try {
+      await lobby.salvarNota(usuarioId, texto);
+      notaSalva.current = texto;
+    } catch (error) {
+      setErro(mensagemErro(error));
+    }
+  }
 
   async function acao(fn) {
     setErro("");
@@ -100,6 +131,7 @@ export function CartaoPerfil({ usuarioId, app, onFechar, onMensagem, onLigar }) 
         style={{ "--lb-destaque-perfil": p?.corDestaque ?? "#6b4ef0" }}
       >
         <div className="lb-perfil-banner" style={{ background: fundoBanner(p) }} />
+        {p?.elite && <EfeitoPerfil efeito={p.efeito} />}
         <button type="button" className="lb-icone lb-perfil-fechar" onClick={onFechar} aria-label="Fechar">
           ✕
         </button>
@@ -112,10 +144,13 @@ export function CartaoPerfil({ usuarioId, app, onFechar, onMensagem, onLigar }) 
             </div>
             <div className="lb-perfil-corpo">
               <h2>
-                {p.nome} {p.elite && <SeloElite titulo={`ARENA Elite desde ${dataCurta(p.eliteDesde)}`} />}
+                <NomeEstilizado nome={p.nome} estilo={p.elite ? p.estiloNome : null} />{" "}
+                {p.equipe && <SeloEquipe />}
+                {p.elite && <SeloElite titulo={`ARENA Elite desde ${dataCurta(p.eliteDesde)}`} />}
               </h2>
               <p className="lb-perfil-tag">
-                {p.nome}#{p.id} · {NOME_STATUS[presenca] ?? "Offline"}
+                {p.nome}#{p.id}
+                {p.pronomes && ` · ${p.pronomes}`} · {NOME_STATUS[presenca] ?? "Offline"}
               </p>
               {(p.statusEmoji || p.statusTexto) && (
                 <p className="lb-perfil-status">
@@ -134,6 +169,23 @@ export function CartaoPerfil({ usuarioId, app, onFechar, onMensagem, onLigar }) 
                 <>
                   <h3>Servidores em comum ({p.servidoresEmComum.length})</h3>
                   <p>{p.servidoresEmComum.map((s) => s.nome).join(", ")}</p>
+                </>
+              )}
+              {!souEu && (
+                <>
+                  <h3>
+                    <label htmlFor="lb-nota-perfil">Nota (visível apenas para você)</label>
+                  </h3>
+                  <textarea
+                    id="lb-nota-perfil"
+                    className="lb-nota"
+                    rows={2}
+                    maxLength={256}
+                    placeholder="Clique para adicionar uma nota"
+                    value={nota ?? p.nota ?? ""}
+                    onChange={(e) => setNota(e.target.value)}
+                    onBlur={salvarNota}
+                  />
                 </>
               )}
               {!souEu && (
@@ -208,201 +260,3 @@ export function CartaoPerfil({ usuarioId, app, onFechar, onMensagem, onLigar }) 
 }
 
 // Editar o próprio perfil do Lobby (bio e status para todos; o resto é Elite).
-export function EditarPerfil({ app, onFechar, onAbrirElite }) {
-  const atual = app.meuPerfil ?? {};
-  const elite = app.ehElite;
-  const [bio, setBio] = useState(atual.bio ?? "");
-  const [statusEmoji, setStatusEmoji] = useState(atual.statusEmoji ?? "");
-  const [statusTexto, setStatusTexto] = useState(atual.statusTexto ?? "");
-  const [corDestaque, setCorDestaque] = useState(atual.corDestaque ?? "#6b4ef0");
-  const [bannerDe, setBannerDe] = useState(atual.bannerDe ?? "#6b4ef0");
-  const [bannerAte, setBannerAte] = useState(atual.bannerAte ?? "#22c55e");
-  const [decoracao, setDecoracao] = useState(atual.decoracao ?? "nenhuma");
-  const [tema, setTema] = useState(atual.tema ?? "padrao");
-  const [personalizar, setPersonalizar] = useState(Boolean(atual.bannerDe || atual.corDestaque));
-  const [erro, setErro] = useState("");
-  const [ocupado, setOcupado] = useState(false);
-  const primeiro = useRef(null);
-
-  useEffect(() => {
-    primeiro.current?.focus();
-    const tecla = (e) => e.key === "Escape" && onFechar();
-    document.addEventListener("keydown", tecla);
-    return () => document.removeEventListener("keydown", tecla);
-  }, [onFechar]);
-
-  const previa = {
-    ...app.estado.eu,
-    bio,
-    statusEmoji,
-    statusTexto,
-    elite,
-    corDestaque: elite && personalizar ? corDestaque : null,
-    bannerDe: elite && personalizar ? bannerDe : null,
-    bannerAte: elite && personalizar ? bannerAte : null,
-  };
-
-  async function salvar(e) {
-    e.preventDefault();
-    setErro("");
-    setOcupado(true);
-    const perfil = {
-      bio,
-      statusTexto,
-      statusEmoji,
-      ...(elite
-        ? {
-            corDestaque: personalizar ? corDestaque : null,
-            bannerDe: personalizar ? bannerDe : null,
-            bannerAte: personalizar ? bannerAte : null,
-            decoracao,
-            tema,
-          }
-        : {}),
-    };
-    try {
-      await lobby.salvarPerfil(perfil);
-      await app.recarregarPerfil(app.estado.eu.id);
-      onFechar();
-    } catch (error) {
-      setErro(mensagemErro(error));
-    } finally {
-      setOcupado(false);
-    }
-  }
-
-  return (
-    <div className="lb-modal-fundo" onPointerDown={(e) => e.target === e.currentTarget && onFechar()}>
-      <form className="lb-modal lb-modal-largo" role="dialog" aria-modal="true" aria-labelledby="lb-perfil-titulo" onSubmit={salvar}>
-        <header>
-          <h2 id="lb-perfil-titulo">Meu perfil no Lobby</h2>
-          <button type="button" className="lb-icone" onClick={onFechar} aria-label="Fechar">
-            ✕
-          </button>
-        </header>
-
-        <div className="lb-perfil-edicao">
-          <div className="lb-perfil-campos">
-            <label htmlFor="lb-bio">Sobre mim</label>
-            <textarea id="lb-bio" ref={primeiro} value={bio} maxLength={190} rows={3} onChange={(e) => setBio(e.target.value)} />
-            <small className="lb-dica">{190 - bio.length} caracteres restantes</small>
-
-            <label htmlFor="lb-status-texto">Status personalizado</label>
-            <div className="lb-status-linha">
-              <input
-                aria-label="Emoji do status"
-                className="lb-status-emoji"
-                value={statusEmoji}
-                maxLength={4}
-                placeholder="🎮"
-                onChange={(e) => setStatusEmoji(e.target.value)}
-              />
-              <input
-                id="lb-status-texto"
-                value={statusTexto}
-                maxLength={60}
-                placeholder="Ranqueando no TFT"
-                onChange={(e) => setStatusTexto(e.target.value)}
-              />
-            </div>
-
-            <fieldset className="lb-elite-campos" disabled={!elite}>
-              <legend>
-                <SeloElite /> Personalização Elite
-              </legend>
-              {!elite && (
-                <p className="lb-dica">
-                  Banner, cor de destaque, decoração do avatar e temas do app são do ARENA Elite.{" "}
-                  <button type="button" className="lb-link" onClick={onAbrirElite}>
-                    Conhecer o Elite
-                  </button>
-                </p>
-              )}
-              <label className="lb-checagem">
-                <input type="checkbox" checked={personalizar} onChange={(e) => setPersonalizar(e.target.checked)} /> Banner e
-                cor de destaque
-              </label>
-              {personalizar && (
-                <div className="lb-cores">
-                  <label>
-                    Banner (início) <input type="color" value={bannerDe} onChange={(e) => setBannerDe(e.target.value)} />
-                  </label>
-                  <label>
-                    Banner (fim) <input type="color" value={bannerAte} onChange={(e) => setBannerAte(e.target.value)} />
-                  </label>
-                  <label>
-                    Destaque <input type="color" value={corDestaque} onChange={(e) => setCorDestaque(e.target.value)} />
-                  </label>
-                </div>
-              )}
-
-              <span className="lb-rotulo">Decoração do avatar</span>
-              <div className="lb-opcoes" role="radiogroup" aria-label="Decoração do avatar">
-                {DECORACOES.map((d) => (
-                  <button
-                    key={d.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={decoracao === d.id}
-                    className="lb-opcao"
-                    onClick={() => setDecoracao(d.id)}
-                  >
-                    <Avatar usuario={app.estado.eu} tamanho={36} decoracao={d.id} />
-                    {d.nome}
-                  </button>
-                ))}
-              </div>
-
-              <span className="lb-rotulo">Tema do app</span>
-              <div className="lb-opcoes" role="radiogroup" aria-label="Tema do app">
-                {TEMAS.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={tema === t.id}
-                    className="lb-opcao"
-                    onClick={() => setTema(t.id)}
-                  >
-                    <span className="lb-amostra-tema" style={{ background: `linear-gradient(135deg, ${t.cores[0]} 55%, ${t.cores[1]})` }} />
-                    {t.nome}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-          </div>
-
-          <div className="lb-perfil-previa" aria-label="Prévia do perfil">
-            <div className="lb-cartao-perfil lb-cartao-previa" style={{ "--lb-destaque-perfil": previa.corDestaque ?? "#6b4ef0" }}>
-              <div className="lb-perfil-banner" style={{ background: fundoBanner(previa) }} />
-              <div className="lb-perfil-avatar">
-                <Avatar usuario={previa} tamanho={72} presenca={app.estado.status === "invisivel" ? "offline" : app.estado.status} decoracao={elite ? decoracao : "nenhuma"} />
-              </div>
-              <div className="lb-perfil-corpo">
-                <h2>
-                  {previa.nome} {elite && <SeloElite />}
-                </h2>
-                {(statusEmoji || statusTexto) && (
-                  <p className="lb-perfil-status">
-                    {statusEmoji} {statusTexto}
-                  </p>
-                )}
-                {bio && <p className="lb-perfil-bio">{bio}</p>}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {erro && <p className="lb-aviso-inline" role="alert">{erro}</p>}
-        <div className="lb-entrar-acoes lb-modal-rodape">
-          <button type="button" className="lb-botao lb-botao-secundario" onClick={onFechar}>
-            Cancelar
-          </button>
-          <button type="submit" className="lb-botao" disabled={ocupado}>
-            Salvar
-          </button>
-        </div>
-      </form>
-    </div>
-  );
-}

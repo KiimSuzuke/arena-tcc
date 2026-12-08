@@ -244,3 +244,23 @@ Migração `2026-12-08_16_lobby_recursos.sql`; testes na etapa 22 do `testes/pon
   (dá para mostrar uma a uma). Lista em Amigos → Bloqueados.
 - **Silenciar** (🔔/🔕) uma conversa, um canal ou o servidor todo: sem som, sem
   notificação e sem contador de não lidas.
+
+## Lobby: Configurações no estilo do Discord e Elite vitalício (8/12/2026)
+
+Migração `2026-12-08_17_lobby_configuracoes.sql`; testes na etapa 23 do `testes/ponta-a-ponta.sh`.
+
+- **Configurações de usuário** (⚙️ no painel do usuário): tela cheia com menu de
+  seções, busca, fechar com Esc e aviso de alterações não salvas.
+  - Minha conta: nome, e-mail (mascarado), foto, senha, status da conta, baixar dados, excluir conta.
+  - Perfis: pronomes, sobre mim, status e, no Elite, cor da faixa, decoração do
+    avatar, **efeito do perfil** (estrelas, neve, confete, chamas, corações),
+    **estilo do nome** (neon, gradiente, fogo, gelo, ouro, pixel) e tema, com prévia ao vivo.
+  - Privacidade e segurança: mensagens diretas de membros dos servidores e quem pode
+    mandar pedido de amizade (todos, membros dos meus servidores, ninguém); bloqueados.
+  - Conexões (Google e Riot), ARENA Elite, impulsos de servidor e presentes.
+  - Aparência (densidade compacta e tamanho da fonte do chat), Acessibilidade,
+    Voz e vídeo (microfone, saída, câmera, teste com medidor de volume, supressão
+    de ruído, cancelamento de eco, ganho automático), Notificações e Atalhos.
+- **Nota pessoal** no perfil de outra pessoa (só quem escreveu vê).
+- **Equipe ARENA:** administradores ganham ARENA Elite vitalício e o selo ⚡ no perfil.
+  O painel do Elite também concede Elite vitalício a qualquer conta.

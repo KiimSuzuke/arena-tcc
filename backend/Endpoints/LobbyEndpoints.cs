@@ -29,7 +29,9 @@ public static partial class LobbyEndpoints
             'chave', CASE WHEN m.canal_id IS NOT NULL THEN 'c' || m.canal_id ELSE 'd' || m.direta_id END,
             'servidorId', (SELECT c.servidor_id FROM public.lobby_canais c WHERE c.id = m.canal_id),
             'autor', jsonb_build_object('id', u.id, 'nome', u.nome, 'temFoto', u.foto_png IS NOT NULL,
-                                        'elite', EXISTS (SELECT 1 FROM public.elite_assinaturas ea WHERE ea.usuario_id = u.id AND ea.ate > now())),
+                                        'elite', EXISTS (SELECT 1 FROM public.elite_assinaturas ea WHERE ea.usuario_id = u.id AND ea.ate > now()),
+                                        'estiloNome', (SELECT p.estilo_nome FROM public.lobby_perfis p WHERE p.usuario_id = u.id AND p.estilo_nome <> 'padrao'
+                                                         AND EXISTS (SELECT 1 FROM public.elite_assinaturas ea WHERE ea.usuario_id = u.id AND ea.ate > now()))),
             'texto', m.texto, 'criadaEm', m.criada_em, 'editadaEm', m.editada_em,
             'fixada', m.fixada_em IS NOT NULL,
             'enquete', (SELECT jsonb_build_object(
@@ -387,6 +389,26 @@ public static partial class LobbyEndpoints
         if (await Bloqueado(banco, eu, id, ct)) return ArenaHttp.Erro("Não foi possível enviar o pedido de amizade.", 403);
 
         var (a, b) = eu < id ? (eu, id) : (id, eu);
+
+        // Privacidade de quem recebe (não vale para aceitar um pedido que ela mesma mandou).
+        await using (var regra = ArenaHttp.Comando(banco,
+            """
+            SELECT p.pedidos_de,
+                   EXISTS (SELECT 1 FROM public.amizades WHERE usuario_a = $3 AND usuario_b = $4),
+                   EXISTS (SELECT 1 FROM public.lobby_membros x JOIN public.lobby_membros y ON y.servidor_id = x.servidor_id
+                           WHERE x.usuario_id = $1 AND y.usuario_id = $2)
+            FROM public.lobby_privacidade p WHERE p.usuario_id = $2
+            """, eu, id, a, b))
+        await using (var leitor = await regra.ExecuteReaderAsync(ct))
+        {
+            if (await leitor.ReadAsync(ct) && !leitor.GetBoolean(1))
+            {
+                var pedidosDe = leitor.GetString(0);
+                if (pedidosDe == "ninguem") return ArenaHttp.Erro("Esta pessoa não está aceitando pedidos de amizade.", 403);
+                if (pedidosDe == "servidores" && !leitor.GetBoolean(2))
+                    return ArenaHttp.Erro("Esta pessoa só aceita pedidos de quem está num servidor em comum.", 403);
+            }
+        }
         await using var comando = ArenaHttp.Comando(banco,
             """
             INSERT INTO public.amizades (usuario_a, usuario_b, solicitante) VALUES ($1, $2, $3)
@@ -451,10 +473,11 @@ public static partial class LobbyEndpoints
         await using (var pode = ArenaHttp.Comando(banco,
             """
             SELECT EXISTS (SELECT 1 FROM public.amizades WHERE usuario_a = $1 AND usuario_b = $2 AND status = 'aceita')
-                OR EXISTS (SELECT 1 FROM public.lobby_membros x JOIN public.lobby_membros y ON y.servidor_id = x.servidor_id
-                           WHERE x.usuario_id = $1 AND y.usuario_id = $2)
+                OR (EXISTS (SELECT 1 FROM public.lobby_membros x JOIN public.lobby_membros y ON y.servidor_id = x.servidor_id
+                            WHERE x.usuario_id = $1 AND y.usuario_id = $2)
+                    AND COALESCE((SELECT dm_servidores FROM public.lobby_privacidade WHERE usuario_id = $3), TRUE))
                 OR EXISTS (SELECT 1 FROM public.lobby_diretas WHERE usuario_a = $1 AND usuario_b = $2)
-            """, a, b))
+            """, a, b, usuarioId))
         {
             if (!(bool)(await pode.ExecuteScalarAsync(ct))!)
                 return ArenaHttp.Erro("Adicione a pessoa como amiga para conversar.", 403);
@@ -566,7 +589,9 @@ public static partial class LobbyEndpoints
                     SELECT jsonb_agg(jsonb_build_object(
                         'id', u.id, 'nome', u.nome, 'temFoto', u.foto_png IS NOT NULL, 'papel', lm.papel,
                         'elite', EXISTS (SELECT 1 FROM public.elite_assinaturas ea WHERE ea.usuario_id = u.id AND ea.ate > now()),
-                        'impulsiona', EXISTS (SELECT 1 FROM public.lobby_impulsos i WHERE i.servidor_id = s.id AND i.usuario_id = u.id)
+                        'impulsiona', EXISTS (SELECT 1 FROM public.lobby_impulsos i WHERE i.servidor_id = s.id AND i.usuario_id = u.id),
+                        'estiloNome', (SELECT p.estilo_nome FROM public.lobby_perfis p WHERE p.usuario_id = u.id AND p.estilo_nome <> 'padrao'
+                                         AND EXISTS (SELECT 1 FROM public.elite_assinaturas ea WHERE ea.usuario_id = u.id AND ea.ate > now()))
                     ) ORDER BY CASE lm.papel WHEN 'dono' THEN 0 WHEN 'moderador' THEN 1 ELSE 2 END, u.nome)
                     FROM public.lobby_membros lm JOIN public.usuarios u ON u.id = lm.usuario_id
                     WHERE lm.servidor_id = s.id AND u.desativado = FALSE

@@ -552,6 +552,52 @@ post /logout > /dev/null
 COOKIES="$JOGADOR_COOKIES"
 post /logout > /dev/null
 
+echo "23. Lobby: configurações (perfil, nota, privacidade e Elite vitalício)"
+COOKIES="$ADMIN_COOKIES"
+post /login "{\"email\":\"admin.ci@arena.test\",\"senha\":\"$SENHA\"}" > /dev/null
+checar "equipe do ARENA tem Elite vitalício" '[[ $(get /elite | jq ".elite") == true && $(get /elite | jq -r ".ate") == 9999-* ]]'
+checar "perfil da equipe mostra o selo" '[[ $(get /lobby/perfis/$EU | jq ".perfil.equipe") == true ]]'
+COOKIES="$T1_COOKIES"
+checar "sem Elite: pronomes liberados" '[[ $(post /lobby/perfil "{\"bio\":\"TFT\",\"pronomes\":\"ele/dele\"}") == 200 && $(get /lobby/perfis/$T1 | jq -r ".perfil.pronomes") == "ele/dele" ]]'
+checar "sem Elite: estilo do nome e efeito bloqueados" '[[ $(post /lobby/perfil "{\"estiloNome\":\"neon\"}") == 403 && $(post /lobby/perfil "{\"efeito\":\"neve\"}") == 403 ]]'
+checar "pronomes longos recusados" '[[ $(post /lobby/perfil "{\"pronomes\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}") == 400 ]]'
+checar "nota pessoal sobre alguém" '[[ $(post /lobby/notas/$EU "{\"texto\":\"capitão do time\"}") == 200 && $(get /lobby/perfis/$EU | jq -r ".perfil.nota") == "capitão do time" ]]'
+checar "nota sobre si mesmo recusada" '[[ $(post /lobby/notas/$T1 "{\"texto\":\"oi\"}") == 400 ]]'
+COOKIES="$ADMIN_COOKIES"
+checar "a pessoa da nota não vê a nota" '[[ $(get /lobby/perfis/$EU | jq ".perfil.nota") == null ]]'
+COOKIES="$T1_COOKIES"
+checar "apagar a nota" '[[ $(post /lobby/notas/$EU "{\"texto\":\"\"}") == 200 && $(get /lobby/perfis/$EU | jq ".perfil.nota") == null ]]'
+checar "privacidade padrão" '[[ $(get /lobby/privacidade | jq -r ".pedidosDe") == "todos" && $(get /lobby/privacidade | jq ".dmServidores") == true ]]'
+checar "não aceitar pedidos nem conversas de servidores" '[[ $(post /lobby/privacidade "{\"dmServidores\":false,\"pedidosDe\":\"ninguem\"}") == 200 && $(post /lobby/privacidade "{\"dmServidores\":false,\"pedidosDe\":\"talvez\"}") == 400 ]]'
+post /lobby/servidores "{\"nome\":\"Privacidade CI\"}" > /dev/null
+SP=$(jq ".id" /tmp/resposta)
+CP=$(get /lobby/servidores/$SP | jq -r ".servidor.convite")
+COOKIES="$JOGADOR_COOKIES"
+post /login "{\"email\":\"jogador.ci@arena.test\",\"senha\":\"$SENHA\"}" > /dev/null
+checar "pedido recusado quando a pessoa não aceita ninguém" '[[ $(post /lobby/amigos/$T1) == 403 ]]'
+post /lobby/convites/$CP > /dev/null
+checar "conversa de membro do servidor recusada pela privacidade" '[[ $(post /lobby/diretas/$T1) == 403 ]]'
+COOKIES="$T1_COOKIES"
+post /lobby/privacidade "{\"dmServidores\":true,\"pedidosDe\":\"servidores\"}" > /dev/null
+COOKIES="$JOGADOR_COOKIES"
+checar "com a permissão, membro do servidor abre conversa e pede amizade" '[[ $(post /lobby/diretas/$T1) == 200 && $(post /lobby/amigos/$T1) == 200 && $(jq -r ".status" /tmp/resposta) == "pendente" ]]'
+post /lobby/amigos/$T1/remover > /dev/null
+post /logout > /dev/null
+COOKIES="$T1_COOKIES"
+post /lobby/servidores/$SP/excluir > /dev/null
+post /lobby/privacidade "{\"dmServidores\":true,\"pedidosDe\":\"todos\"}" > /dev/null
+COOKIES="$ADMIN_COOKIES"
+checar "admin concede Elite vitalício" '[[ $(post /elite/admin/conceder "{\"usuarioId\":$T1,\"dias\":1,\"vitalicio\":true}") == 200 && $(jq -r ".ate" /tmp/resposta) == 9999-* ]]'
+COOKIES="$T1_COOKIES"
+checar "com Elite: estilo do nome e efeito no perfil" '[[ $(post /lobby/perfil "{\"pronomes\":\"ele/dele\",\"estiloNome\":\"neon\",\"efeito\":\"neve\"}") == 200 && $(get /lobby/perfis/$T1 | jq -r ".perfil.efeito") == "neve" ]]'
+checar "estilo do nome aparece nas mensagens" '[[ $(post /lobby/conversas/$DM2/mensagens "{\"texto\":\"oi\"}") == 200 && $(jq -r ".autor.estiloNome" /tmp/resposta) == "neon" ]]'
+COOKIES="$ADMIN_COOKIES"
+checar "admin tira o Elite vitalício" '[[ $(post /elite/admin/conceder "{\"usuarioId\":$T1,\"dias\":-1}") == 200 ]]'
+COOKIES="$T1_COOKIES"
+checar "sem o vitalício volta ao plano grátis (e o estilo some)" '[[ $(get /elite | jq ".elite") == false && $(post /lobby/conversas/$DM2/mensagens "{\"texto\":\"oi\"}") == 200 && $(jq ".autor.estiloNome" /tmp/resposta) == null ]]'
+COOKIES="$ADMIN_COOKIES"
+post /logout > /dev/null
+
 rm -f "$COOKIES"
 echo
 if [[ $FALHAS -eq 0 ]]; then echo "Todos os testes passaram."; else echo "$FALHAS teste(s) falharam."; exit 1; fi

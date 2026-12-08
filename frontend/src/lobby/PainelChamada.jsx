@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import Avatar from "./Avatar";
 import { podeTransmitirTela } from "./Chamada";
+import { usePreferenciasLobby } from "./preferenciasLobby";
 
 function Midia({ stream, tipo = "video", mudo = false, className, rotulo }) {
   const ref = useRef(null);
+  const { saida } = usePreferenciasLobby();
   useEffect(() => {
     if (ref.current && ref.current.srcObject !== stream)
       ref.current.srcObject = stream ?? null;
   }, [stream]);
+  // Alto-falante escolhido nas configurações (onde o navegador permite).
+  useEffect(() => {
+    if (tipo === "audio" && ref.current?.setSinkId) ref.current.setSinkId(saida || "").catch(() => null);
+  }, [saida, tipo]);
   if (tipo === "audio") return <audio ref={ref} autoPlay muted={mudo} />;
   return (
     <video

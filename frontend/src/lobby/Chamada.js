@@ -1,4 +1,5 @@
 import { lobby } from "./LobbyService";
+import { audioDoMicrofone, lerPreferenciasLobby } from "./preferenciasLobby";
 
 // Chamada de voz com transmissão de tela e câmera (WebRTC em malha: cada
 // pessoa conecta direto com as outras; até 10 por sala). O servidor do
@@ -334,14 +335,14 @@ export class Chamada {
 
   async entrar() {
     try {
-      this.local = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-        video: false,
-      });
+      // Microfone escolhido nas configurações; se ele sumiu, usa o padrão.
+      this.local = await navigator.mediaDevices
+        .getUserMedia({ audio: audioDoMicrofone(), video: false })
+        .catch((erro) =>
+          lerPreferenciasLobby().microfone && erro?.name === "OverconstrainedError"
+            ? navigator.mediaDevices.getUserMedia({ audio: audioDoMicrofone({ ...lerPreferenciasLobby(), microfone: "" }), video: false })
+            : Promise.reject(erro)
+        );
       this.monitorarFala(this.eu, this.local);
     } catch {
       // Sem microfone (ou permissão negada): entra só para ouvir/assistir.
@@ -513,8 +514,10 @@ export class Chamada {
 
   async ligarCamera() {
     if (this.telaNativa) this.pararVideo();
+    const { camera } = lerPreferenciasLobby();
     const stream = await navigator.mediaDevices.getUserMedia({
       video: {
+        ...(camera ? { deviceId: { ideal: camera } } : {}),
         width: { ideal: this.qualidade.largura },
         height: { ideal: this.qualidade.altura },
         frameRate: { ideal: this.qualidade.fps, max: this.qualidade.fps },

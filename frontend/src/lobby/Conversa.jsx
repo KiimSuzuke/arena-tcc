@@ -5,7 +5,7 @@ import Avatar from "./Avatar";
 import { imagemAnexo, imagemEmoji, lobby } from "./LobbyService";
 import Enquete, { CriarEnquete } from "./Enquete";
 import TextoFormatado from "./Formatacao";
-import { SeloElite } from "./Perfil";
+import { NomeEstilizado, SeloElite } from "./Perfil";
 import { EMOJIS, EMOJIS_RAPIDOS, dataHora, hora, rotuloDia, textoSimples } from "./utils";
 
 const EMOJI_PROPRIO = /<:([a-z0-9_]{2,32}):(\d{1,9})>/g;
@@ -446,7 +446,7 @@ function Mensagem({
           {!agrupada && (
             <p className="lb-mensagem-cabecalho">
               <button type="button" className="lb-nome-autor" onClick={() => onPerfil?.(mensagem.autor.id)}>
-                {mensagem.autor.nome}
+                <NomeEstilizado nome={mensagem.autor.nome} estilo={mensagem.autor.estiloNome} />
               </button>
               {mensagem.autor.elite && <SeloElite />}
               <time dateTime={mensagem.criadaEm}>{dataHora(mensagem.criadaEm)}</time>

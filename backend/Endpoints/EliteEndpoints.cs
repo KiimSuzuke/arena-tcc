@@ -7,10 +7,13 @@ namespace Arena.Api;
 
 public sealed record ResgatarPresenteRequest(string? Codigo);
 public sealed record CriarPresentesRequest(int Dias, int Quantidade, string? Observacao);
-public sealed record ConcederEliteRequest(int UsuarioId, int Dias);
+public sealed record ConcederEliteRequest(int UsuarioId, int Dias, bool Vitalicio = false);
 public sealed record PerfilLobbyRequest(
     string? Bio, string? StatusTexto, string? StatusEmoji,
-    string? CorDestaque, string? BannerDe, string? BannerAte, string? Decoracao, string? Tema);
+    string? CorDestaque, string? BannerDe, string? BannerAte, string? Decoracao, string? Tema,
+    string? Pronomes = null, string? EstiloNome = null, string? Efeito = null);
+public sealed record NotaRequest(string? Texto);
+public sealed record PrivacidadeRequest(bool DmServidores, string? PedidosDe);
 
 // ARENA Elite: o plano premium do Lobby (no estilo do Nitro). Ativação por
 // código de presente ou pela administração; o pagamento online entra quando
@@ -34,6 +37,11 @@ public static partial class EliteEndpoints
 
     private static readonly HashSet<string> Decoracoes = new() { "nenhuma", "neon", "fogo", "galaxia", "cristal", "aurora" };
     private static readonly HashSet<string> Temas = new() { "padrao", "meia-noite", "aurora", "sakura", "oceano", "brasa" };
+    private static readonly HashSet<string> EstilosNome = new() { "padrao", "neon", "gradiente", "fogo", "gelo", "ouro", "pixel" };
+    private static readonly HashSet<string> Efeitos = new() { "nenhum", "estrelas", "neve", "confete", "chamas", "coracoes" };
+
+    /// <summary>Data usada para o Elite vitalício (equipe ou concessão sem prazo).</summary>
+    public static readonly DateTime Vitalicio = new(9999, 12, 31, 0, 0, 0, DateTimeKind.Utc);
 
     /// <summary>SQL: a pessoa (coluna informada) é Elite agora.</summary>
     public static string SqlElite(string coluna) =>
@@ -60,6 +68,9 @@ public static partial class EliteEndpoints
         var lobby = app.MapGroup("/api/lobby").RequireAuthorization().ComProtecaoDeEscrita();
         lobby.MapGet("/perfis/{id:int}", Perfil);
         lobby.MapPost("/perfil", SalvarPerfil);
+        lobby.MapPost("/notas/{id:int}", SalvarNota);
+        lobby.MapGet("/privacidade", Privacidade);
+        lobby.MapPost("/privacidade", SalvarPrivacidade);
 
         lobby.MapGet("/emojis", MeusEmojis);
         lobby.MapGet("/emojis/{id:int}/imagem", ImagemEmoji);
@@ -232,6 +243,20 @@ public static partial class EliteEndpoints
     private static async Task<IResult> Conceder(
         ConcederEliteRequest dados, NpgsqlDataSource banco, CanalLobby canal, CancellationToken ct)
     {
+        if (dados.Vitalicio)
+        {
+            await using var v = ArenaHttp.Comando(banco,
+                """
+                INSERT INTO public.elite_assinaturas (usuario_id, ate, origem)
+                SELECT u.id, $2, 'admin' FROM public.usuarios u WHERE u.id = $1
+                ON CONFLICT (usuario_id) DO UPDATE SET ate = EXCLUDED.ate, origem = 'admin', atualizado_em = now(),
+                    desde = CASE WHEN public.elite_assinaturas.ate < now() THEN now() ELSE public.elite_assinaturas.desde END
+                RETURNING ate
+                """, dados.UsuarioId, Vitalicio);
+            if (await v.ExecuteScalarAsync(ct) is null) return ArenaHttp.Erro("Usuário não encontrado.", 404);
+            canal.Enviar(dados.UsuarioId, new { tipo = "elite" });
+            return Results.Ok(new { mensagem = "ARENA Elite vitalício ativado.", ate = Vitalicio });
+        }
         if (dados.Dias is < -3650 or > 3650 || dados.Dias == 0) return ArenaHttp.Erro("Informe de 1 a 3650 dias (negativo para tirar).");
         // Dar dias: soma ao que já tem (ou começa agora). Tirar: só diminui.
         var sql = dados.Dias > 0
@@ -245,7 +270,9 @@ public static partial class EliteEndpoints
               RETURNING ate
               """
             : """
-              UPDATE public.elite_assinaturas SET ate = ate + make_interval(days => $2), atualizado_em = now()
+              UPDATE public.elite_assinaturas
+              SET ate = CASE WHEN ate >= '9999-01-01' THEN now() ELSE ate + make_interval(days => $2) END,
+                  atualizado_em = now()
               WHERE usuario_id = $1
               RETURNING ate
               """;
@@ -278,6 +305,11 @@ public static partial class EliteEndpoints
                 'statusEmoji', COALESCE(p.status_emoji, ''),
                 'corDestaque', p.cor_destaque, 'bannerDe', p.banner_de, 'bannerAte', p.banner_ate,
                 'decoracao', COALESCE(p.decoracao, 'nenhuma'), 'tema', COALESCE(p.tema, 'padrao'),
+                'pronomes', COALESCE(p.pronomes, ''),
+                'estiloNome', COALESCE(p.estilo_nome, 'padrao'),
+                'efeito', COALESCE(p.efeito, 'nenhum'),
+                'equipe', u.administrador,
+                'nota', (SELECT n.texto FROM public.lobby_notas n WHERE n.usuario_id = $2 AND n.alvo_id = $1),
                 'amizade', (SELECT a.status FROM public.amizades a
                             WHERE a.usuario_a = LEAST($1::int, $2::int) AND a.usuario_b = GREATEST($1::int, $2::int)),
                 'servidoresEmComum', COALESCE((
@@ -317,26 +349,75 @@ public static partial class EliteEndpoints
         var bannerAte = Valida(dados.BannerAte);
         var decoracao = Decoracoes.Contains(dados.Decoracao ?? "") ? dados.Decoracao! : "nenhuma";
         var tema = Temas.Contains(dados.Tema ?? "") ? dados.Tema! : "padrao";
+        var pronomes = (dados.Pronomes ?? "").Trim();
+        if (pronomes.Length > 40) return ArenaHttp.Erro("Os pronomes podem ter até 40 caracteres.");
+        var estiloNome = EstilosNome.Contains(dados.EstiloNome ?? "") ? dados.EstiloNome! : "padrao";
+        var efeito = Efeitos.Contains(dados.Efeito ?? "") ? dados.Efeito! : "nenhum";
 
         var personalizou = corDestaque is not null || bannerDe is not null || bannerAte is not null
-                           || decoracao != "nenhuma" || tema != "padrao";
+                           || decoracao != "nenhuma" || tema != "padrao" || estiloNome != "padrao" || efeito != "nenhum";
         if (personalizou && !await EhElite(banco, eu, ct))
-            return ArenaHttp.Erro("Banner, cor, decoração do avatar e temas são do ARENA Elite.", 403);
+            return ArenaHttp.Erro("Banner, cor, decoração, estilo do nome, efeito do perfil e temas são do ARENA Elite.", 403);
 
         await using var c = ArenaHttp.Comando(banco,
             """
-            INSERT INTO public.lobby_perfis (usuario_id, bio, status_texto, status_emoji, cor_destaque, banner_de, banner_ate, decoracao, tema)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            INSERT INTO public.lobby_perfis (usuario_id, bio, status_texto, status_emoji, cor_destaque, banner_de, banner_ate, decoracao, tema,
+                                             pronomes, estilo_nome, efeito)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
             ON CONFLICT (usuario_id) DO UPDATE SET
                 bio = EXCLUDED.bio, status_texto = EXCLUDED.status_texto, status_emoji = EXCLUDED.status_emoji,
                 cor_destaque = EXCLUDED.cor_destaque, banner_de = EXCLUDED.banner_de, banner_ate = EXCLUDED.banner_ate,
-                decoracao = EXCLUDED.decoracao, tema = EXCLUDED.tema, atualizado_em = now()
+                decoracao = EXCLUDED.decoracao, tema = EXCLUDED.tema, pronomes = EXCLUDED.pronomes,
+                estilo_nome = EXCLUDED.estilo_nome, efeito = EXCLUDED.efeito, atualizado_em = now()
             """, eu, bio, statusTexto, statusEmoji,
             (object?)corDestaque ?? DBNull.Value, (object?)bannerDe ?? DBNull.Value, (object?)bannerAte ?? DBNull.Value,
-            decoracao, tema);
+            decoracao, tema, pronomes, estiloNome, efeito);
         for (var i = 4; i <= 6; i++) c.Parameters[i].NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Varchar;
         await c.ExecuteNonQueryAsync(ct);
         return Results.Ok(new { mensagem = "Perfil salvo." });
+    }
+
+    // Nota pessoal sobre alguém (só quem escreveu vê). Texto vazio apaga.
+    private static async Task<IResult> SalvarNota(int id, NotaRequest dados, NpgsqlDataSource banco, HttpContext context, CancellationToken ct)
+    {
+        var eu = ArenaHttp.UsuarioId(context);
+        if (id == eu) return ArenaHttp.Erro("A nota é sobre outra pessoa.");
+        var texto = (dados.Texto ?? "").Trim();
+        if (texto.Length > 256) return ArenaHttp.Erro("A nota pode ter até 256 caracteres.");
+        await using var c = ArenaHttp.Comando(banco,
+            texto.Length == 0
+                ? "DELETE FROM public.lobby_notas WHERE usuario_id = $1 AND alvo_id = $2 AND $3::text IS NOT NULL"
+                : """
+                  INSERT INTO public.lobby_notas (usuario_id, alvo_id, texto)
+                  SELECT $1, u.id, $3 FROM public.usuarios u WHERE u.id = $2
+                  ON CONFLICT (usuario_id, alvo_id) DO UPDATE SET texto = EXCLUDED.texto, atualizado_em = now()
+                  """, eu, id, texto);
+        await c.ExecuteNonQueryAsync(ct);
+        return Results.Ok(new { mensagem = texto.Length == 0 ? "Nota apagada." : "Nota salva." });
+    }
+
+    private static async Task<IResult> Privacidade(NpgsqlDataSource banco, HttpContext context, CancellationToken ct)
+    {
+        var eu = ArenaHttp.UsuarioId(context);
+        await using var c = ArenaHttp.Comando(banco,
+            "SELECT dm_servidores, pedidos_de FROM public.lobby_privacidade WHERE usuario_id = $1", eu);
+        await using var l = await c.ExecuteReaderAsync(ct);
+        return await l.ReadAsync(ct)
+            ? Results.Ok(new { dmServidores = l.GetBoolean(0), pedidosDe = l.GetString(1) })
+            : Results.Ok(new { dmServidores = true, pedidosDe = "todos" });
+    }
+
+    private static async Task<IResult> SalvarPrivacidade(PrivacidadeRequest dados, NpgsqlDataSource banco, HttpContext context, CancellationToken ct)
+    {
+        var eu = ArenaHttp.UsuarioId(context);
+        if (dados.PedidosDe is not ("todos" or "servidores" or "ninguem")) return ArenaHttp.Erro("Escolha quem pode mandar pedidos de amizade.");
+        await using var c = ArenaHttp.Comando(banco,
+            """
+            INSERT INTO public.lobby_privacidade (usuario_id, dm_servidores, pedidos_de) VALUES ($1, $2, $3)
+            ON CONFLICT (usuario_id) DO UPDATE SET dm_servidores = EXCLUDED.dm_servidores, pedidos_de = EXCLUDED.pedidos_de, atualizado_em = now()
+            """, eu, dados.DmServidores, dados.PedidosDe);
+        await c.ExecuteNonQueryAsync(ct);
+        return Results.Ok(new { mensagem = "Privacidade salva." });
     }
 
     // ------------------------------------------------------------------
