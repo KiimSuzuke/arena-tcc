@@ -85,6 +85,7 @@ jobs:
   android:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         include:
           - variante: arena
@@ -107,6 +108,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      # Guarda as dependências do Gradle entre as execuções: menos downloads do
+      # Maven Central (que às vezes responde 429 "Too Many Requests").
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('apps/mobile/package-lock.json') }}
+          restore-keys: gradle-
       - run: npm ci --no-audit --no-fund
       - run: node variante.mjs
       - run: npm run preparar
@@ -129,16 +139,25 @@ jobs:
         working-directory: apps/mobile/android
         run: |
           chmod +x gradlew
+          # Até 3 tentativas: falhas de rede/limite do repositório são passageiras.
+          gradle() {
+            for tentativa in 1 2 3; do
+              ./gradlew "$@" && return 0
+              echo "Tentativa $tentativa falhou; nova tentativa em $((tentativa * 45))s"
+              sleep $((tentativa * 45))
+            done
+            return 1
+          }
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/arena.jks"
-            ./gradlew assembleRelease --no-daemon \
+            gradle assembleRelease --no-daemon \
               -Pandroid.injected.signing.store.file="$RUNNER_TEMP/arena.jks" \
               -Pandroid.injected.signing.store.password="$KEYSTORE_SENHA" \
               -Pandroid.injected.signing.key.alias="$CHAVE_ALIAS" \
               -Pandroid.injected.signing.key.password="$CHAVE_SENHA"
             cp app/build/outputs/apk/release/app-release.apk "../${{ matrix.apk }}"
           else
-            ./gradlew assembleDebug --no-daemon
+            gradle assembleDebug --no-daemon
             cp app/build/outputs/apk/debug/app-debug.apk "../${{ matrix.apk }}"
           fi
           ls -l "../${{ matrix.apk }}"
