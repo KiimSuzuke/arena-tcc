@@ -141,6 +141,7 @@ public static class BancoEndpoints
         {
             "/", "/campeonatos", "/equipes", "/torneios", "/rankings", "/blog", "/coach",
             "/transmissoes", "/academia", "/draft", "/campeoes", "/servicos", "/contato",
+            "/tft", "/tft/montador", "/torneios/tft/classificacao",
             "/termos", "/privacidade"
         })
         {

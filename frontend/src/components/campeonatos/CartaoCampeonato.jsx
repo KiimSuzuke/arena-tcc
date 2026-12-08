@@ -10,7 +10,7 @@ export default function CartaoCampeonato({ campeonato }) {
             <p className="status">{campeonato.status}</p>
 
             <div className="vagas">
-                <span>Equipes inscritas</span>
+                <span>{campeonato.jogo === "Teamfight Tactics" ? "Jogadores inscritos" : "Equipes inscritas"}</span>
 
                 <strong>
                     {campeonato.equipesInscritas}/{campeonato.limiteEquipes}

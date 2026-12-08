@@ -30,7 +30,9 @@ function paraCampoData(valor) {
 }
 
 // Painel exibido somente para organizadores do campeonato (ou administradores).
-export default function GestaoCampeonato({ campeonatoId, onAlterado }) {
+export default function GestaoCampeonato({ campeonatoId, onAlterado, jogo = "lol" }) {
+  // No TFT, inscrições e rodadas ficam no painel do torneio.
+  const abas = jogo === "tft" ? ABAS.filter((a) => a.id === "informacoes" || a.id === "organizadores") : ABAS;
   const [dados, setDados] = useState(null);
   const [aba, setAba] = useState("informacoes");
   const [erro, setErro] = useState("");
@@ -77,7 +79,7 @@ export default function GestaoCampeonato({ campeonatoId, onAlterado }) {
       <p>Você é organizador deste campeonato.</p>
 
       <div className="gs-abas" role="tablist">
-        {ABAS.map((item) => (
+        {abas.map((item) => (
           <button
             key={item.id}
             type="button"
@@ -201,13 +203,15 @@ function Informacoes({ dados, campeonatoId, onSalvo }) {
         </div>
 
         <div className="gs-campo">
-          <label htmlFor="gs-limite">Limite de equipes</label>
+          <label htmlFor="gs-limite">{c.jogo === "Teamfight Tactics" ? "Vagas (jogadores)" : "Limite de equipes"}</label>
           <select id="gs-limite" name="limiteEquipes" value={campos.limiteEquipes} onChange={mudar}>
-            {[4, 8, 12, 16, 20].map((n) => (
+            {(c.jogo === "Teamfight Tactics" ? [8, 16, 24, 32, 48, 64] : [4, 8, 12, 16, 20]).map((n) => (
               <option key={n} value={n} disabled={n < c.equipesInscritas}>{n}</option>
             ))}
           </select>
-          <small>{c.equipesInscritas} equipe(s) inscrita(s).</small>
+          <small>
+            {c.equipesInscritas} {c.jogo === "Teamfight Tactics" ? "jogador(es) inscrito(s)" : "equipe(s) inscrita(s)"}.
+          </small>
         </div>
 
         <div className="gs-campo">

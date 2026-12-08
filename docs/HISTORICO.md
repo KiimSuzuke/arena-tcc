@@ -141,3 +141,14 @@ e, se o site não estiver em `http://localhost:5173`, `Arena:FrontendUrl`.
   `/api/saude` a cada 10 minutos. Para desligar: Actions → "Manter o site
   acordado" → Disable workflow.
 - Título da aba da página inicial corrigido ("ARENA — plataforma de e-sports").
+
+## Teamfight Tactics (7/12/2026, noite)
+
+- **Correção do cabeçalho:** a regra `:root, .lol-pagina` aplicava a largura da
+  página do LoL (1280 px) ao site inteiro; o cabeçalho ficava preso e os ícones
+  se sobrepunham. Agora só as variáveis ficam no `:root`, e o teste do navegador
+  confere a largura do cabeçalho em todas as páginas.
+- **TFT completo**, nos moldes do LoL: biblioteca do set atual (CommunityDragon),
+  Montador de composições, torneios individuais com lobbies de 8 e pontuação 8→1,
+  ranking geral, prévia dos links e página do torneio com gestão das rodadas.
+  Backend: `Servicos/ConjuntoTft.cs`, `Endpoints/TftEndpoints.cs`, migração 12.

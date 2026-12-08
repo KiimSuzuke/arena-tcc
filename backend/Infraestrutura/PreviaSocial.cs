@@ -27,7 +27,11 @@ public static partial class PreviaSocial
         ["/campeoes"] = new("Campeões", "Todos os campeões de League of Legends com funções e builds."),
         ["/academia"] = new("Academia", "Cursos e aulas para evoluir no competitivo."),
         ["/contato"] = new("Contato", "Fale com o ARENA: suporte, parcerias e patrocínio."),
-        ["/servicos"] = new("Serviços", "Serviços do ARENA para jogadores, times e organizadores.")
+        ["/servicos"] = new("Serviços", "Serviços do ARENA para jogadores, times e organizadores."),
+        ["/tft"] = new("Biblioteca do TFT", "Unidades, traços e itens do set atual de Teamfight Tactics, com a tabela de receitas."),
+        ["/tft/montador"] = new("Montador de composições de TFT", "Monte o tabuleiro, veja os traços ativos e compartilhe a composição."),
+        ["/torneios/tft/classificacao"] = new("Torneios de TFT", "Classificação por pontos, lobbies de cada rodada e o ranking geral de TFT."),
+        ["/torneios/tft/inscricao"] = new("Inscrição no TFT", "Inscreva-se nos torneios de Teamfight Tactics do ARENA com o seu Riot ID.")
     };
 
     private static string? modelo;
@@ -67,6 +71,22 @@ public static partial class PreviaSocial
     private static async Task<Previa?> DoBanco(string caminho, NpgsqlDataSource banco, CancellationToken ct)
     {
         var partes = caminho.Split('/', StringSplitOptions.RemoveEmptyEntries);
+
+        // /tft/composicoes/{id}
+        if (partes.Length == 3 && partes[0] == "tft" && partes[1] == "composicoes" && int.TryParse(partes[2], out var comp))
+        {
+            await using var c = ArenaHttp.Comando(banco,
+                """
+                SELECT c.nome, u.nome FROM public.tft_composicoes c
+                JOIN public.usuarios u ON u.id = c.usuario_id
+                WHERE c.id = $1 AND c.publica
+                """, comp);
+            await using var l = await c.ExecuteReaderAsync(ct);
+            return await l.ReadAsync(ct)
+                ? new Previa($"{l.GetString(0)} (TFT)", $"Composição de Teamfight Tactics montada por {l.GetString(1)} no ARENA.")
+                : null;
+        }
+
         if (partes.Length != 2) return null;
 
         string? sql = null;

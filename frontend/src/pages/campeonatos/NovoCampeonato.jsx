@@ -1,12 +1,21 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { criarCampeonato } from "../../services/CampeonatosService";
 
 export default function NovoCampeonato() {
   const navigate = useNavigate();
+  const [parametros] = useSearchParams();
 
+  const [jogo, setJogo] = useState(parametros.get("jogo") === "tft" ? "tft" : "lol");
   const [nome, setNome] = useState("");
-  const [limiteEquipes, setLimiteEquipes] = useState("8");
+  const [limiteEquipes, setLimiteEquipes] = useState(parametros.get("jogo") === "tft" ? "16" : "8");
+  const ehTft = jogo === "tft";
+  const opcoesLimite = ehTft ? [8, 16, 24, 32, 48, 64] : [4, 8, 12, 16, 20];
+
+  function trocarJogo(valor) {
+    setJogo(valor);
+    setLimiteEquipes(valor === "tft" ? "16" : "8");
+  }
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState("");
 
@@ -32,6 +41,7 @@ export default function NovoCampeonato() {
       criado = await criarCampeonato({
         nome: nomeLimpo,
         limiteEquipes: Number(limiteEquipes),
+        jogo,
       });
     } catch (error) {
       setErro(
@@ -53,7 +63,7 @@ export default function NovoCampeonato() {
       <div className="titulo-pagina">
         <p className="categoria">ORGANIZAÇÃO</p>
         <h1>Novo campeonato</h1>
-        <p>Cadastre uma competição de League of Legends.</p>
+        <p>Cadastre uma competição de League of Legends ou de Teamfight Tactics.</p>
       </div>
 
       <form
@@ -61,6 +71,20 @@ export default function NovoCampeonato() {
         onSubmit={salvarCampeonato}
         aria-busy={salvando}
       >
+        <div className="campo-formulario">
+          <label htmlFor="jogo">Jogo</label>
+          <select
+            id="jogo"
+            name="jogo"
+            value={jogo}
+            onChange={(evento) => trocarJogo(evento.target.value)}
+            disabled={salvando}
+          >
+            <option value="lol">League of Legends (times de 5)</option>
+            <option value="tft">Teamfight Tactics (individual, lobbies de 8)</option>
+          </select>
+        </div>
+
         <div className="campo-formulario">
           <label htmlFor="nome">Nome do campeonato</label>
 
@@ -79,7 +103,7 @@ export default function NovoCampeonato() {
         </div>
 
         <div className="campo-formulario">
-          <label htmlFor="limiteEquipes">Quantidade de equipes</label>
+          <label htmlFor="limiteEquipes">{ehTft ? "Vagas (jogadores)" : "Quantidade de equipes"}</label>
 
           <select
             id="limiteEquipes"
@@ -90,17 +114,17 @@ export default function NovoCampeonato() {
             }
             disabled={salvando}
           >
-            <option value="4">4 equipes</option>
-            <option value="8">8 equipes</option>
-            <option value="12">12 equipes</option>
-            <option value="16">16 equipes</option>
-            <option value="20">20 equipes</option>
+            {opcoesLimite.map((n) => (
+              <option key={n} value={n}>
+                {n} {ehTft ? `jogadores (${n / 8} lobby${n > 8 ? "s" : ""})` : "equipes"}
+              </option>
+            ))}
           </select>
         </div>
 
         <p className="ajuda-formulario">
           O campeonato será criado com inscrições abertas e nenhuma
-          equipe inscrita.
+          {ehTft ? " inscrição" : " equipe inscrita"}.
         </p>
 
         {erro && (

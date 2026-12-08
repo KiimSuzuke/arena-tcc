@@ -35,6 +35,8 @@ ROTAS_FIXAS = [
     "/drafts", "/campeoes", "/servicos", "/contato", "/termos", "/privacidade",
     "/login", "/cadastro", "/esqueci-senha", "/time", "/perfil", "/admin",
     "/admin?aba=suporte", "/admin?aba=seguranca", "/admin?aba=banco",
+    "/tft", "/tft?aba=tracos", "/tft?aba=itens", "/tft/montador",
+    "/torneios/tft/classificacao", "/torneios/tft/inscricao", "/campeonatos/novo?jogo=tft",
 ]
 ROTAS_LOGADO = {"/time", "/perfil", "/admin", "/campeonatos/novo", "/equipes/nova"}
 IGNORAR_CONSOLE = re.compile(
@@ -42,7 +44,7 @@ IGNORAR_CONSOLE = re.compile(
     # Aviso dos players incorporados (YouTube/Twitch), fora do nosso controle.
     r"|Permissions policy violation: unload"
 )
-LIMITE_PAGINAS = 90
+LIMITE_PAGINAS = 110
 
 falhas = []
 avisos = []
@@ -87,6 +89,18 @@ async def visitar(pagina, contexto, rota, problemas, celular=False, axe=False, l
         falhar(contexto, rota, "caiu na página 404")
     if await pagina.locator("main").count() == 0:
         falhar(contexto, rota, "página sem <main>")
+
+    # O cabeçalho ocupa a largura toda da tela (não pode ficar preso numa
+    # largura fixa nem sobrepor os botões da direita).
+    topo = await pagina.evaluate(
+        """(() => { const t = document.querySelector('.ar-topo'); if (!t) return null;
+            const r = t.getBoundingClientRect();
+            const a = document.querySelector('.ar-avisos')?.getBoundingClientRect();
+            const c = document.querySelector('.ar-conta')?.getBoundingClientRect();
+            return {largura: Math.round(r.width), tela: document.documentElement.clientWidth,
+                    sobreposto: !!(a && c && a.width && c.width && a.right > c.left + 1)}; })()""")
+    if topo and (abs(topo["largura"] - topo["tela"]) > 2 or topo["sobreposto"]):
+        falhar(contexto, rota, f"cabeçalho com problema: {topo}")
 
     if celular:
         largura = await pagina.evaluate(
@@ -242,6 +256,7 @@ async def fluxos(navegador):
     await etapa("ranking", fluxo_ranking(pagina))
     await etapa("acessibilidade", fluxo_acessibilidade(pagina))
     await etapa("chat", fluxo_chat(pagina))
+    await etapa("tft", fluxo_tft(pagina))
     await etapa("login", fluxo_login(pagina))
 
     for p in problemas:
@@ -328,6 +343,31 @@ async def fluxo_chat(pagina):
     await pagina.wait_for_timeout(800)
     if await pagina.get_by_text("Começar nova conversa").count() == 0:
         falhar("fluxos", "chat", "encerrar a conversa não funcionou")
+
+
+async def fluxo_tft(pagina):
+    await pagina.goto(BASE + "/tft/montador")
+    await pagina.wait_for_selector(".tft-caixa .tft-cartao", timeout=30000)
+    cartoes = pagina.locator(".tft-caixa .tft-cartao")
+    for i in range(3):
+        await cartoes.nth(i).click()
+    colocadas = await pagina.locator(".tft-hex[data-custo]").count()
+    if colocadas != 3:
+        falhar("fluxos", "/tft/montador", f"esperava 3 unidades no tabuleiro, há {colocadas}")
+    if await pagina.locator(".tft-ativo").count() == 0:
+        falhar("fluxos", "/tft/montador", "os traços não apareceram")
+    await pagina.locator(".tft-hex[data-custo]").first.click()
+    if await pagina.locator("#tft-titulo-selecionada").count() == 0:
+        falhar("fluxos", "/tft/montador", "a unidade selecionada não abriu o painel")
+    await pagina.locator(".tft-escolha-itens button").first.click()
+    if await pagina.locator(".tft-hex-itens img").count() == 0:
+        falhar("fluxos", "/tft/montador", "o item não apareceu na unidade")
+    await pagina.goto(BASE + "/tft?aba=itens")
+    await pagina.wait_for_selector(".tft-tabela-receitas td button", timeout=15000)
+    receitas = await pagina.locator(".tft-tabela-receitas td button").count()
+    if receitas < 30:
+        falhar("fluxos", "/tft?aba=itens", f"tabela de receitas com poucos itens ({receitas})")
+    print(f"  tft: 3 unidades no tabuleiro, {receitas} receitas na tabela")
 
 
 async def fluxo_login(pagina):

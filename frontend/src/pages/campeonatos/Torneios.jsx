@@ -26,7 +26,7 @@ const jogos = [
     sigla: "TFT",
     descricao:
       "Monte sua composição e encontre a estratégia para chegar ao topo.",
-    ativo: false,
+    ativo: true,
   },
   {
     id: "overwatch",
@@ -38,7 +38,7 @@ const jogos = [
   },
 ];
 
-const acessos = [
+const acessosLol = [
   {
     id: "classificacao",
     titulo: "Classificação",
@@ -100,7 +100,83 @@ const acessos = [
   },
 ];
 
+// Mesmas seções do LoL, adaptadas ao TFT: inscrição individual, lobbies de
+// 8, Montador de composições no lugar do Draft e biblioteca do set atual.
+const acessosTft = [
+  {
+    id: "classificacao",
+    titulo: "Classificação",
+    icone: "trofeu",
+    texto: "Pontos por colocação em cada lobby, rodadas e a tabela de cada torneio de TFT.",
+    acao: "Ver classificação",
+    cor: "dourado",
+    destino: "/torneios/tft/classificacao",
+  },
+  {
+    id: "inscricao",
+    titulo: "Formulário de Inscrição",
+    icone: "escudo",
+    texto: "No TFT a inscrição é individual: escolha o torneio e informe o seu Riot ID.",
+    acao: "Acessar formulário",
+    cor: "verde",
+    destino: "/torneios/tft/inscricao",
+  },
+  {
+    id: "regras-tft",
+    titulo: "Regras Oficiais",
+    icone: "academia",
+    texto: "Pontuação, desempate e como os lobbies são montados.",
+    acao: "Ver regulamento",
+    cor: "dourado",
+  },
+  {
+    id: "rankings",
+    titulo: "Rankings & Stats",
+    icone: "grafico",
+    texto: "Ranking geral de quem já jogou: pontos, top 4, vitórias e média de colocação.",
+    acao: "Ver rankings",
+    cor: "lilas",
+    destino: "/torneios/tft/classificacao#ranking",
+  },
+  {
+    id: "montador",
+    titulo: "Montador de Composições",
+    icone: "controle",
+    texto: "Monte o tabuleiro, veja os traços ativos e compartilhe a composição com o seu time.",
+    acao: "Abrir Montador",
+    cor: "verde",
+    destino: "/tft/montador",
+  },
+  {
+    id: "biblioteca",
+    titulo: "Biblioteca do TFT",
+    icone: "escudo",
+    texto: "Unidades, traços e itens do set atual, com a tabela de receitas dos itens.",
+    acao: "Ver biblioteca",
+    cor: "dourado",
+    destino: "/tft",
+  },
+];
+
+const DETALHES = {
+  lol: {
+    titulo: "League of Legends",
+    texto: "Seu ponto de encontro com o competitivo do ARENA.",
+    acessos: acessosLol,
+  },
+  tft: {
+    titulo: "Teamfight Tactics",
+    texto: "Lobbies de 8, pontos por colocação e as ferramentas para montar a sua composição.",
+    acessos: acessosTft,
+  },
+};
+
 const estados = {
+  "regras-tft": {
+    titulo: "Regras Oficiais — TFT",
+    texto:
+      "Pontos por colocação: 1º = 8, 2º = 7, 3º = 6, 4º = 5, 5º = 4, 6º = 3, 7º = 2 e 8º = 1. Desempate: mais vezes no top 4, depois mais vitórias e, por fim, a melhor colocação na última partida. A 1ª rodada sorteia os lobbies; as seguintes montam os lobbies pela classificação (serpentina). O regulamento específico de cada torneio aparece na página dele.",
+  },
   regras: {
     titulo: "Regras Oficiais",
     texto:
@@ -115,9 +191,16 @@ const estados = {
 export default function Torneios() {
   const location = useLocation();
 
-  const [detalhesAbertos, setDetalhesAbertos] = useState(
-    () => location.state?.reabrirDetalhes === true
+  const [jogoAberto, setJogoAberto] = useState(() =>
+    location.state?.reabrirDetalhes === true
+      ? "lol"
+      : location.state?.reabrirDetalhes === "tft"
+        ? "tft"
+        : null
   );
+  const [jogoExibido, setJogoExibido] = useState(jogoAberto ?? "lol");
+  const detalhesAbertos = jogoAberto !== null;
+  const detalhes = DETALHES[jogoExibido];
   const [painel, setPainel] = useState(null);
 
   const detalhesRef = useRef(null);
@@ -131,8 +214,10 @@ export default function Torneios() {
     });
   }, []);
 
-  function alternarDetalhes() {
-    setDetalhesAbertos((atual) => !atual);
+  function alternarDetalhes(jogo) {
+    setPainel(null);
+    setJogoAberto((atual) => (atual === jogo ? null : jogo));
+    setJogoExibido(jogo);
   }
 
   function terminouAnimacao(evento) {
@@ -195,25 +280,25 @@ export default function Torneios() {
                 }
                 disabled={!jogo.ativo}
                 aria-expanded={
-                  jogo.ativo ? detalhesAbertos : undefined
+                  jogo.ativo ? jogoAberto === jogo.id : undefined
                 }
                 aria-controls={
-                  jogo.ativo ? "detalhes-lol" : undefined
+                  jogo.ativo ? "detalhes-jogo" : undefined
                 }
                 onClick={
-                  jogo.ativo ? alternarDetalhes : undefined
+                  jogo.ativo ? () => alternarDetalhes(jogo.id) : undefined
                 }
               >
                 {jogo.ativo ? (
                   <>
                     <span
                       className="tr-seta"
-                      data-aberta={detalhesAbertos}
+                      data-aberta={jogoAberto === jogo.id}
                     >
                       <IconeServico nome="seta" />
                     </span>
 
-                    {detalhesAbertos
+                    {jogoAberto === jogo.id
                       ? "Ocultar detalhes"
                       : "Ver detalhes"}
                   </>
@@ -227,7 +312,7 @@ export default function Torneios() {
       </div>
 
       <div
-        id="detalhes-lol"
+        id="detalhes-jogo"
         className="tr-expansao"
         data-aberta={detalhesAbertos}
         aria-hidden={!detalhesAbertos}
@@ -238,17 +323,15 @@ export default function Torneios() {
           <section
             className="tr-detalhes"
             ref={detalhesRef}
-            aria-labelledby="titulo-lol"
+            aria-labelledby="titulo-jogo"
           >
             <header className="tr-titulo">
-              <h2 id="titulo-lol">League of Legends</h2>
-              <p>
-                Seu ponto de encontro com o competitivo do ARENA.
-              </p>
+              <h2 id="titulo-jogo">{detalhes.titulo}</h2>
+              <p>{detalhes.texto}</p>
             </header>
 
             <div className="tr-acessos">
-              {acessos.map((acesso) => (
+              {detalhes.acessos.map((acesso) => (
                 <article
                   key={acesso.id}
                   className={`tr-acesso tr-${acesso.cor}`}

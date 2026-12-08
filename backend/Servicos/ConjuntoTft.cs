@@ -268,6 +268,7 @@ public sealed partial class ConjuntoTft : IDisposable
         }
 
         // Traços usados pelos campeões jogáveis.
+        var nomesDosTracos = tracosUsados.Keys.ToHashSet(StringComparer.Ordinal);
         var tracosJson = new JsonArray();
         foreach (var t in set.GetProperty("traits").EnumerateArray())
         {
@@ -341,25 +342,44 @@ public sealed partial class ConjuntoTft : IDisposable
             });
         }
 
-        // Itens: componentes, itens completos (dois componentes) e emblemas do set.
-        var componentes = new JsonArray();
-        var completos = new JsonArray();
-        var vistos = new HashSet<string>(StringComparer.Ordinal);
-        var prefixoSet = $"TFT{numero}_";
+        // Itens do set (lista "items" do próprio set). Alguns sets usam uma
+        // família própria de componentes (ex.: DA_Component_BFSword); a
+        // família segue o prefixo dos campeões.
+        var itensDoSet = set.TryGetProperty("items", out var listaItens) && listaItens.ValueKind == JsonValueKind.Array
+            ? listaItens.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x.Length > 0).ToHashSet(StringComparer.Ordinal)
+            : null;
+        var familiaPropria = campeoes.Any(c => (c?["id"]?.GetValue<string>() ?? "").StartsWith("DA_", StringComparison.Ordinal));
+        var todos = raiz.GetProperty("items").EnumerateArray().ToList();
 
-        foreach (var item in raiz.GetProperty("items").EnumerateArray())
+        bool NoSet(string id) => itensDoSet is null || itensDoSet.Contains(id);
+
+        var idsComponentes = todos
+            .Select(i => Texto(i, "apiName"))
+            .Where(id => NoSet(id) && Componente().IsMatch(id)
+                && (familiaPropria ? id.StartsWith("DA_", StringComparison.Ordinal) : id.StartsWith("TFT_Item_", StringComparison.Ordinal)))
+            .ToHashSet(StringComparer.Ordinal);
+        if (idsComponentes.Count == 0)
+        {
+            idsComponentes = Componentes.ToHashSet(StringComparer.Ordinal);
+        }
+
+        var componentes = new JsonArray();
+        var porReceita = new Dictionary<string, (string Id, JsonObject Item)>(StringComparer.Ordinal);
+        var vistos = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var item in todos)
         {
             var id = Texto(item, "apiName");
             var nome = Texto(item, "name");
-            if (id.Length == 0 || nome.Length == 0 || !vistos.Add(id)) continue;
+            if (id.Length == 0 || nome.Length == 0 || !vistos.Add(id) || !NoSet(id)) continue;
+            if (id.Contains("Corrupted", StringComparison.OrdinalIgnoreCase)) continue;
 
             var receita = item.TryGetProperty("composition", out var comp) && comp.ValueKind == JsonValueKind.Array
                 ? comp.EnumerateArray().Select(x => x.GetString() ?? "").ToList()
                 : new List<string>();
 
-            var ehComponente = Array.IndexOf(Componentes, id) >= 0;
-            var ehCompleto = receita.Count == 2 && receita.All(r => Array.IndexOf(Componentes, r) >= 0)
-                && (id.StartsWith("TFT_Item_", StringComparison.Ordinal) || id.StartsWith(prefixoSet, StringComparison.Ordinal));
+            var ehComponente = idsComponentes.Contains(id);
+            var ehCompleto = receita.Count == 2 && receita.All(idsComponentes.Contains);
             if (!ehComponente && !ehCompleto) continue;
 
             var efeitos = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
@@ -371,26 +391,48 @@ public sealed partial class ConjuntoTft : IDisposable
                 }
             }
 
+            var emblema = id.Contains("Emblem", StringComparison.OrdinalIgnoreCase);
+            var tracoDoEmblema = emblema ? NomeDoEmblema().Match(nome) : null;
             var objeto = new JsonObject
             {
                 ["id"] = id,
                 ["nome"] = nome,
                 ["descricao"] = Formatar(Texto(item, "desc"), new Dictionary<string, string>(), efeitos),
                 ["imagem"] = Arquivo(Texto(item, "icon")),
-                ["emblema"] = id.Contains("Emblem", StringComparison.OrdinalIgnoreCase)
+                ["emblema"] = emblema,
+                // Traço que o emblema concede (pelo nome: "Emblema de Caçador").
+                ["traco"] = tracoDoEmblema is { Success: true } && nomesDosTracos.Contains(tracoDoEmblema.Groups[1].Value.Trim())
+                    ? tracoDoEmblema.Groups[1].Value.Trim()
+                    : null
             };
 
             if (ehComponente)
             {
                 componentes.Add(objeto);
+                continue;
             }
-            else
+
+            if (objeto["descricao"]?.GetValue<string>() is { Length: 0 } && emblema && objeto["traco"] is not null)
             {
-                objeto["receita"] = new JsonArray(receita.Select(r => (JsonNode?)JsonValue.Create(r)).ToArray());
-                objeto["unico"] = item.TryGetProperty("unique", out var u) && u.ValueKind == JsonValueKind.True;
-                completos.Add(objeto);
+                objeto["descricao"] = $"O portador ganha o traço {objeto["traco"]!.GetValue<string>()}.";
+            }
+
+            objeto["receita"] = new JsonArray(receita.Select(r => (JsonNode?)JsonValue.Create(r)).ToArray());
+            objeto["unico"] = item.TryGetProperty("unique", out var u) && u.ValueKind == JsonValueKind.True;
+
+            // Um item por combinação de componentes (o de nome de API mais curto).
+            var chave = string.Join("+", receita.OrderBy(r => r, StringComparer.Ordinal));
+            if (!porReceita.TryGetValue(chave, out var atual) || id.Length < atual.Id.Length)
+            {
+                porReceita[chave] = (id, objeto);
             }
         }
+
+        var completos = new JsonArray(porReceita.Values
+            .OrderBy(v => v.Item["emblema"]!.GetValue<bool>())
+            .ThenBy(v => v.Item["nome"]!.GetValue<string>(), StringComparer.Create(Br, true))
+            .Select(v => (JsonNode?)v.Item)
+            .ToArray());
 
         var resultado = new JsonObject
         {
@@ -470,6 +512,12 @@ public sealed partial class ConjuntoTft : IDisposable
         var juntas = string.Join("\n", linhas);
         return VariasLinhas().Replace(juntas, "\n\n").Trim();
     }
+
+    [GeneratedRegex(@"^(?:TFT_Item_|DA_Component_)(BFSword|RecurveBow|NeedlesslyLargeRod|TearOfTheGoddess|ChainVest|NegatronCloak|GiantsBelt|SparringGloves|Spatula|FryingPan)$")]
+    private static partial Regex Componente();
+
+    [GeneratedRegex(@"^Emblema d[eoa]s? (.+)$")]
+    private static partial Regex NomeDoEmblema();
 
     [GeneratedRegex(@"^TFTSet(\d+)$")]
     private static partial Regex MutadorPadrao();

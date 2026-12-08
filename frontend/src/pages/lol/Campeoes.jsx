@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import GradeCampeoes from "../../components/lol/GradeCampeoes";
 import { useConta } from "../../context/ContaContext";
 import { mensagemErro } from "../../services/api";
@@ -92,6 +92,9 @@ export default function Campeoes() {
         <p>
           Todos os campeões oficiais, com imagens e dados do Riot Data Dragon
           {dados?.versao ? ` (versão ${dados.versao})` : ""}.
+        </p>
+        <p>
+          Procurando Teamfight Tactics? <Link to="/tft">Veja as unidades, traços e itens do TFT</Link>.
         </p>
       </div>
 

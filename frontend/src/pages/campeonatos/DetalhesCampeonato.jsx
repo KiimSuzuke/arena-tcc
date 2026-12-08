@@ -4,6 +4,7 @@ import { buscarCampeonato } from "../../services/CampeonatosService";
 import GestaoCampeonato from "../../components/campeonatos/GestaoCampeonato";
 import Chaveamento from "../../components/campeonatos/Chaveamento";
 import Compartilhar from "../../components/ui/Compartilhar";
+import { TorneioTft } from "../tft/TorneiosTft";
 
 export default function DetalhesCampeonato() {
     const { id } = useParams();
@@ -64,7 +65,32 @@ return (
                 {erro}
             </p>
         )}
-        {!carregando && !erro && campeonato &&(
+        {!carregando && !erro && campeonato && campeonato.jogo === "Teamfight Tactics" && (
+        <>
+          <div className="titulo-pagina">
+            <p className="categoria">{campeonato.jogo}</p>
+            <h1>{campeonato.nome}</h1>
+            <p>{campeonato.status}</p>
+            <Compartilhar titulo={campeonato.nome} texto={`${campeonato.nome} — torneio de TFT no ARENA`} />
+          </div>
+
+          <div className="gs-acoes" style={{ marginBottom: 20 }}>
+            <Link to={`/torneios/tft/classificacao?torneio=${campeonato.id}`} className="botao-secundario">
+              Torneios e ranking de TFT
+            </Link>
+            <Link to="/tft/montador" className="botao-secundario">Montador de composições</Link>
+          </div>
+
+          <TorneioTft campeonatoId={campeonato.id} versao={versao} />
+
+          <GestaoCampeonato
+            campeonatoId={campeonato.id}
+            jogo="tft"
+            onAlterado={() => setVersao((valor) => valor + 1)}
+          />
+        </>
+      )}
+        {!carregando && !erro && campeonato && campeonato.jogo !== "Teamfight Tactics" && (
         <>
           <div className="titulo-pagina">
             <p className="categoria">{campeonato.jogo}</p>

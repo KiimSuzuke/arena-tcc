@@ -54,6 +54,10 @@ const Analise = lazy(() => import("./pages/competitivo/Analise"));
 const VerificarEmail = lazy(() => import("./pages/conta/VerificarEmail"));
 const DraftRapido = lazy(() => import("./pages/draft/DraftRapido"));
 const SalaDraft = lazy(() => import("./pages/draft/DraftRapido").then((m) => ({ default: m.SalaDraft })));
+const BibliotecaTft = lazy(() => import("./pages/tft/BibliotecaTft"));
+const MontadorTft = lazy(() => import("./pages/tft/MontadorTft"));
+const ClassificacaoTft = lazy(() => import("./pages/tft/TorneiosTft"));
+const InscricaoTft = lazy(() => import("./pages/tft/TorneiosTft").then((m) => ({ default: m.InscricaoTft })));
 
 import "./styles/App.css";
 import "./styles/VisualArena.css";
@@ -181,6 +185,11 @@ export default function App() {
           />
 
           <Route path="/campeoes" element={<Campeoes />} />
+          <Route path="/tft" element={<BibliotecaTft />} />
+          <Route path="/tft/montador" element={<MontadorTft />} />
+          <Route path="/tft/composicoes/:id" element={<MontadorTft />} />
+          <Route path="/torneios/tft/classificacao" element={<ClassificacaoTft />} />
+          <Route path="/torneios/tft/inscricao" element={<InscricaoTft />} />
 
           <Route path="/drafts" element={<HistoricoDrafts />} />
 

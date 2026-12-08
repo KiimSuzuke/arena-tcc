@@ -92,6 +92,20 @@ ponta a ponta (`testes/ponta-a-ponta.sh`) a cada envio.
 | `Email__ChaveApi`, `Email__Remetente` | Envio de e-mails (Brevo) |
 | `Suporte__ChaveIA` | Chave da IA do chat de suporte (opcional; sem ela usa o assistente interno) |
 | `Suporte__HoraInicio`, `Suporte__HoraFim`, `Suporte__Dias` | Horário do atendimento humano (padrão seg–sex, 10h–15h) |
+| `Tft__Mutador` | Fixa o set do TFT (ex.: `TFTSet18`); sem ela, usa o set padrão mais recente da CommunityDragon |
+| `Arena__LimiteLoginPorMinuto` | Tentativas de login por minuto e por IP (padrão 10) |
+
+## Teamfight Tactics
+
+O TFT segue as mesmas seções do LoL em **Torneios**:
+
+- **Biblioteca** (`/tft`): unidades, traços e itens do set atual, com a tabela de receitas.
+  Os dados vêm da CommunityDragon e ficam salvos no banco (`tft_conjunto`), atualizados a cada 12 h.
+- **Montador** (`/tft/montador`): tabuleiro 4×7 com traços ativos, estrelas e itens; composições
+  salvas e públicas (`/tft/composicoes/:id`). Faz o papel do Draft.
+- **Torneios** (`/torneios/tft/inscricao`, `/torneios/tft/classificacao`): inscrição individual com
+  Riot ID, lobbies de até 8 (1ª rodada sorteada, as seguintes em serpentina pela classificação),
+  pontos 8→1 por colocação e desempate por top 4, vitórias e última partida. Ranking geral de TFT.
 
 Detalhes em [`docs/DEPLOY.md`](docs/DEPLOY.md) e [`database/README.md`](database/README.md).
 
@@ -99,4 +113,4 @@ Detalhes em [`docs/DEPLOY.md`](docs/DEPLOY.md) e [`database/README.md`](database
 
 ARENA não é endossado pela Riot Games e não reflete as opiniões da Riot Games
 nem de ninguém oficialmente envolvido na produção ou no gerenciamento de suas
-propriedades. Riot Games e League of Legends são marcas registradas da Riot Games, Inc.
+propriedades. Riot Games, League of Legends e Teamfight Tactics são marcas registradas da Riot Games, Inc.
