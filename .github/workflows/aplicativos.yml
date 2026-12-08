@@ -75,13 +75,18 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - run: npm ci --no-audit --no-fund
+      - run: npm run preparar
       - name: SDK do Android
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null || true
-          "$SDKMANAGER" "platforms;android-37" "platform-tools" > /dev/null
-      - run: npm ci --no-audit --no-fund
-      - run: npm run preparar
+          # A plataforma que o Capacitor pede (compileSdk), com o nome que o
+          # sdkmanager usa ("platforms;android-37" ou "platforms;android-37.0").
+          NIVEL=$(grep -oE "compileSdkVersion *= *[0-9]+" android/variables.gradle 2>/dev/null | grep -oE "[0-9]+$" || echo 37)
+          PACOTE=$("$SDKMANAGER" --list 2>/dev/null | grep -oE "platforms;android-${NIVEL}(\.[0-9]+)?\b" | head -1)
+          echo "Plataforma: ${PACOTE:-nenhuma encontrada; o Gradle baixa sozinho}"
+          if [ -n "$PACOTE" ]; then "$SDKMANAGER" "$PACOTE" "platform-tools" > /dev/null; fi
       - name: Gerar o APK
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
