@@ -105,6 +105,7 @@ builder.Services.AddHostedService(servicos => servicos.GetRequiredService<Verifi
 
 // Chat de suporte: canal em tempo real e assistente (ver SuporteEndpoints.cs).
 builder.Services.AddSingleton<SuporteCanal>();
+builder.Services.AddSingleton<CanalLobby>();
 builder.Services.AddSingleton<AssistenteSuporte>();
 
 // Limpeza diária de dados temporários vencidos (ver BancoEndpoints.cs).
@@ -210,6 +211,31 @@ builder.Services.Configure<RateLimiterOptions>(options =>
             factory: _ => new FixedWindowRateLimiterOptions
             {
                 PermitLimit = 15,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    // ARENA Lobby: mensagens por pessoa (ou IP) e sinalização das chamadas.
+    options.AddPolicy("lobby", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                ?? context.Connection.RemoteIpAddress?.ToString() ?? "local",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromSeconds(10),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    options.AddPolicy("lobby-sinal", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                ?? context.Connection.RemoteIpAddress?.ToString() ?? "local",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 600,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0,
                 AutoReplenishment = true
@@ -391,6 +417,7 @@ app.MapearScore();
 app.MapearSeguranca();
 app.MapearBanco();
 app.MapearSuporte();
+app.MapearLobby();
 app.MapearDiagnostico();
 app.MapearLolDados();
 app.MapearTft();

@@ -1,0 +1,867 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate, useParams } from "react-router";
+import { useConta } from "../context/ContaContext";
+import { mensagemErro } from "../services/api";
+import Amigos from "./Amigos";
+import Avatar from "./Avatar";
+import Conversa from "./Conversa";
+import { lobby } from "./LobbyService";
+import PainelChamada, { ControlesChamada } from "./PainelChamada";
+import useLobby from "./useLobby";
+import { NOME_STATUS, iniciais } from "./utils";
+import "./Lobby.css";
+
+// ARENA Lobby: bate-papo entre amigos inspirado no Discord, separado do
+// site (layout próprio). O ícone do ARENA no topo da barra leva de volta ao
+// ARENA.
+export default function LobbyApp() {
+  const { usuario, carregando } = useConta();
+
+  useEffect(() => {
+    const anterior = document.title;
+    document.title = "ARENA Lobby";
+    document.documentElement.classList.add("lb-html");
+    return () => {
+      document.title = anterior;
+      document.documentElement.classList.remove("lb-html");
+    };
+  }, []);
+
+  if (carregando) {
+    return (
+      <div className="lb-raiz lb-centro" role="status">
+        <img src="/icone-192.png" alt="" width="72" height="72" className="lb-pulso" />
+        <p>Abrindo o Lobby…</p>
+      </div>
+    );
+  }
+
+  if (!usuario) return <TelaEntrar />;
+  return <Lobby />;
+}
+
+function TelaEntrar() {
+  const { pathname } = useLocation();
+  return (
+    <main className="lb-raiz lb-centro lb-entrar">
+      <img src="/icone-192.png" alt="" width="96" height="96" />
+      <h1>ARENA Lobby</h1>
+      <p>Converse com os amigos, crie servidores para o seu time e transmita a sua tela nas partidas.</p>
+      <div className="lb-entrar-acoes">
+        <Link className="lb-botao" to={`/login?voltar=${encodeURIComponent(pathname)}`}>Entrar</Link>
+        <Link className="lb-botao lb-botao-secundario" to="/cadastro">Criar conta</Link>
+      </div>
+      <Link to="/" className="lb-voltar-arena">← Voltar ao ARENA</Link>
+    </main>
+  );
+}
+
+function Lobby() {
+  const app = useLobby(true);
+  const { estado, erro, conexao, chamada, tocando, setTocando, entrarNaChamada, sairDaChamada } = app;
+  const [menuAberto, setMenuAberto] = useState(false);
+  const [modal, setModal] = useState(null);
+  const [aviso, setAviso] = useState("");
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  // Fecha o menu (celular) ao navegar.
+  const [rotaAnterior, setRotaAnterior] = useState(location.pathname);
+  if (rotaAnterior !== location.pathname) {
+    setRotaAnterior(location.pathname);
+    setMenuAberto(false);
+  }
+
+  // Pede permissão de notificação uma vez (só depois de um clique).
+  useEffect(() => {
+    const pedir = () => {
+      if ("Notification" in window && Notification.permission === "default") Notification.requestPermission().catch(() => null);
+      window.removeEventListener("pointerdown", pedir);
+    };
+    window.addEventListener("pointerdown", pedir);
+    return () => window.removeEventListener("pointerdown", pedir);
+  }, []);
+
+  // Todos os nomes conhecidos (amigos, diretas, membros dos servidores).
+  const usuarios = useMemo(() => {
+    const mapa = {};
+    if (!estado) return mapa;
+    mapa[estado.eu.id] = estado.eu;
+    for (const a of estado.amizades) mapa[a.usuario.id] = a.usuario;
+    for (const d of estado.diretas) mapa[d.usuario.id] = d.usuario;
+    for (const s of Object.values(app.servidores)) for (const m of s.servidor.membros) mapa[m.id] = m;
+    return mapa;
+  }, [estado, app.servidores]);
+
+  const nomes = useMemo(() => Object.fromEntries(Object.entries(usuarios).map(([id, u]) => [id, u.nome])), [usuarios]);
+
+  async function ligar(sala) {
+    setAviso("");
+    try {
+      await entrarNaChamada(sala);
+    } catch (error) {
+      setAviso(mensagemErro(error));
+    }
+  }
+
+  async function ligarPara(usuarioId) {
+    try {
+      const { chave } = await lobby.abrirDireta(usuarioId);
+      navigate(`/lobby/dm/${chave.slice(1)}`);
+      await ligar(chave);
+    } catch (error) {
+      setAviso(mensagemErro(error));
+    }
+  }
+
+  if (erro && !estado) {
+    return (
+      <div className="lb-raiz lb-centro" role="alert">
+        <p>Não foi possível abrir o Lobby: {erro}</p>
+        <Link className="lb-botao" to="/">Voltar ao ARENA</Link>
+      </div>
+    );
+  }
+
+  if (!estado) {
+    return (
+      <div className="lb-raiz lb-centro" role="status">
+        <img src="/icone-192.png" alt="" width="72" height="72" className="lb-pulso" />
+        <p>Conectando…</p>
+      </div>
+    );
+  }
+
+  const quemLiga = tocando ? usuarios[tocando.de] : null;
+
+  return (
+    <div className="lb-raiz" data-menu={menuAberto || undefined}>
+      <a className="lb-pular" href="#lb-principal">Pular para a conversa</a>
+
+      <Trilho app={app} onAdicionar={() => setModal({ tipo: "servidor" })} />
+
+      <aside className="lb-lateral" aria-label="Canais e conversas">
+        <Routes>
+          <Route path="s/:servidorId/*" element={<LateralServidor app={app} onModal={setModal} onLigar={ligar} usuarios={usuarios} />} />
+          <Route path="*" element={<LateralInicio app={app} />} />
+        </Routes>
+        <PainelUsuario app={app} onSair={sairDaChamada} onAviso={setAviso} />
+      </aside>
+
+      <main className="lb-principal" id="lb-principal">
+        <button type="button" className="lb-menu" onClick={() => setMenuAberto((v) => !v)} aria-expanded={menuAberto} aria-label="Menu do Lobby">
+          {menuAberto ? "✕" : "☰"}
+        </button>
+
+        {conexao === "reconectando" && <p className="lb-faixa" role="status">Reconectando…</p>}
+        {aviso && (
+          <p className="lb-faixa lb-faixa-erro" role="alert">
+            {aviso}
+            <button type="button" onClick={() => setAviso("")} aria-label="Fechar aviso">×</button>
+          </p>
+        )}
+
+        <Routes>
+          <Route index element={<Amigos app={app} onLigar={ligarPara} />} />
+          <Route path="dm/:id" element={<VistaDireta app={app} nomes={nomes} usuarios={usuarios} onLigar={ligar} onAviso={setAviso} />} />
+          <Route path="s/:servidorId" element={<VistaServidor app={app} nomes={nomes} usuarios={usuarios} onLigar={ligar} onAviso={setAviso} />} />
+          <Route path="s/:servidorId/:canalId" element={<VistaServidor app={app} nomes={nomes} usuarios={usuarios} onLigar={ligar} onAviso={setAviso} />} />
+          <Route path="convite/:codigo" element={<TelaConvite app={app} />} />
+          <Route path="*" element={<Navigate to="/lobby" replace />} />
+        </Routes>
+      </main>
+
+      {modal && <Modal modal={modal} app={app} onFechar={() => setModal(null)} />}
+
+      {tocando && (
+        <div className="lb-tocando" role="alertdialog" aria-labelledby="lb-tocando-titulo">
+          <Avatar usuario={quemLiga ?? { id: tocando.de, nome: "?" }} tamanho={64} />
+          <p id="lb-tocando-titulo">
+            <strong>{quemLiga?.nome ?? "Alguém"}</strong> está te ligando
+          </p>
+          <div>
+            <button
+              type="button"
+              className="lb-botao lb-ok"
+              onClick={() => {
+                navigate(`/lobby/dm/${tocando.sala.slice(1)}`);
+                ligar(tocando.sala);
+              }}
+            >
+              Atender
+            </button>
+            <button type="button" className="lb-botao lb-perigo" onClick={() => setTocando(null)}>Recusar</button>
+          </div>
+        </div>
+      )}
+
+      {chamada && <span className="sr-only" role="status">Você está em uma chamada.</span>}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------
+// Barra de servidores (esquerda)
+// ------------------------------------------------------------------
+function Trilho({ app, onAdicionar }) {
+  const { estado, naoLidasTotais } = app;
+  const { pathname } = useLocation();
+  const naInicio = !pathname.startsWith("/lobby/s/");
+
+  return (
+    <nav className="lb-trilho" aria-label="Servidores">
+      <Link to="/" className="lb-trilho-arena" title="Voltar ao ARENA" aria-label="Voltar ao ARENA">
+        <img src="/favicon.svg" alt="" width="48" height="48" />
+      </Link>
+      <NavLink
+        to="/lobby"
+        end={false}
+        className={() => `lb-trilho-item lb-trilho-inicio${naInicio ? " ativo" : ""}`}
+        title="Mensagens diretas"
+        aria-label={`Mensagens diretas${naoLidasTotais.diretas ? `, ${naoLidasTotais.diretas} não lidas` : ""}`}
+        aria-current={naInicio ? "page" : undefined}
+      >
+        <span aria-hidden="true">💬</span>
+        {naoLidasTotais.diretas > 0 && <span className="lb-emblema">{naoLidasTotais.diretas}</span>}
+      </NavLink>
+      <span className="lb-trilho-separador" aria-hidden="true" />
+      <ul>
+        {estado.servidores.map((s) => {
+          const ativo = pathname.startsWith(`/lobby/s/${s.id}`);
+          return (
+            <li key={s.id}>
+              <Link
+                to={`/lobby/s/${s.id}`}
+                className={`lb-trilho-item${ativo ? " ativo" : ""}`}
+                style={{ "--lb-cor": s.cor }}
+                title={s.nome}
+                aria-current={ativo ? "page" : undefined}
+              >
+                <span aria-hidden="true">{iniciais(s.nome)}</span>
+                <span className="sr-only">{`${s.nome}${s.naoLidas ? `, ${s.naoLidas} mensagens não lidas` : ""}`}</span>
+                {s.naoLidas > 0 && <span className="lb-bolinha" aria-hidden="true" />}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <button type="button" className="lb-trilho-item lb-trilho-mais" onClick={onAdicionar} title="Adicionar um servidor" aria-label="Adicionar um servidor">
+        +
+      </button>
+    </nav>
+  );
+}
+
+// ------------------------------------------------------------------
+// Barra lateral: início (amigos e conversas) ou servidor (canais)
+// ------------------------------------------------------------------
+function LateralInicio({ app }) {
+  const { estado } = app;
+  const { pathname } = useLocation();
+  const pendentes = estado.amizades.filter((a) => a.status === "pendente" && !a.enviada).length;
+
+  return (
+    <div className="lb-lateral-conteudo">
+      <header className="lb-lateral-topo">
+        <strong>ARENA Lobby</strong>
+      </header>
+      <nav aria-label="Conversas">
+        <Link to="/lobby" className={`lb-canal${pathname === "/lobby" ? " ativo" : ""}`} aria-current={pathname === "/lobby" ? "page" : undefined}>
+          <span aria-hidden="true">👥</span> Amigos
+          {pendentes > 0 && <span className="lb-contador">{pendentes}</span>}
+        </Link>
+        <h2 className="lb-secao">Mensagens diretas</h2>
+        {estado.diretas.length === 0 && <p className="lb-dica lb-lateral-dica">Abra uma conversa pela lista de amigos.</p>}
+        <ul>
+          {estado.diretas.map((d) => {
+            const ativo = pathname === `/lobby/dm/${d.id}`;
+            const naChamada = (estado.voz[d.chave] ?? []).length > 0;
+            return (
+              <li key={d.id}>
+                <Link to={`/lobby/dm/${d.id}`} className={`lb-direta${ativo ? " ativo" : ""}${d.naoLidas ? " nao-lida" : ""}`} aria-current={ativo ? "page" : undefined}>
+                  <Avatar usuario={d.usuario} tamanho={32} presenca={estado.presencas[d.usuario.id] ?? "offline"} />
+                  <span className="lb-direta-nome">
+                    {d.usuario.nome}
+                    {d.ultimaMensagem && <small>{d.ultimaMensagem.texto}</small>}
+                  </span>
+                  {naChamada && <span title="Em chamada" aria-label="em chamada">🔊</span>}
+                  {d.naoLidas > 0 && <span className="lb-contador">{d.naoLidas}</span>}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </div>
+  );
+}
+
+function LateralServidor({ app, onModal, onLigar, usuarios }) {
+  const { servidorId } = useParams();
+  const { pathname } = useLocation();
+  const id = Number(servidorId);
+  const { servidores, carregarServidor, estado, chamada } = app;
+  const dados = servidores[id];
+  const [menu, setMenu] = useState(false);
+
+  useEffect(() => {
+    if (id) carregarServidor(id);
+  }, [id, carregarServidor]);
+
+  if (!dados) return <div className="lb-lateral-conteudo"><p className="lb-dica lb-lateral-dica">Carregando…</p></div>;
+
+  const s = dados.servidor;
+  const moderacao = s.papel === "dono" || s.papel === "moderador";
+  const texto = s.canais.filter((c) => c.tipo === "texto");
+  const voz = s.canais.filter((c) => c.tipo === "voz");
+
+  return (
+    <div className="lb-lateral-conteudo">
+      <header className="lb-lateral-topo">
+        <button type="button" className="lb-servidor-nome" onClick={() => setMenu((v) => !v)} aria-expanded={menu} aria-haspopup="menu">
+          <strong>{s.nome}</strong> <span aria-hidden="true">{menu ? "✕" : "⌄"}</span>
+        </button>
+        {menu && (
+          <div className="lb-menu-servidor" role="menu">
+            <button type="button" role="menuitem" onClick={() => { setMenu(false); onModal({ tipo: "convite", servidor: s }); }}>Convidar pessoas</button>
+            {moderacao && <button type="button" role="menuitem" onClick={() => { setMenu(false); onModal({ tipo: "canal", servidor: s }); }}>Criar canal</button>}
+            {moderacao && <button type="button" role="menuitem" onClick={() => { setMenu(false); onModal({ tipo: "config", servidor: s }); }}>Configurações do servidor</button>}
+            {s.papel === "dono" ? (
+              <button type="button" role="menuitem" className="lb-perigo" onClick={() => { setMenu(false); onModal({ tipo: "excluir", servidor: s }); }}>Excluir servidor</button>
+            ) : (
+              <button type="button" role="menuitem" className="lb-perigo" onClick={() => { setMenu(false); onModal({ tipo: "sair", servidor: s }); }}>Sair do servidor</button>
+            )}
+          </div>
+        )}
+      </header>
+
+      <nav aria-label={`Canais de ${s.nome}`}>
+        <h2 className="lb-secao">Canais de texto</h2>
+        <ul>
+          {texto.map((c) => {
+            const ativo = pathname === `/lobby/s/${id}/${c.id}` || (pathname === `/lobby/s/${id}` && c === texto[0]);
+            return (
+              <li key={c.id}>
+                <Link to={`/lobby/s/${id}/${c.id}`} className={`lb-canal${ativo ? " ativo" : ""}${c.naoLidas ? " nao-lida" : ""}`} aria-current={ativo ? "page" : undefined}>
+                  <span aria-hidden="true">#</span> {c.nome}
+                  {c.naoLidas > 0 && <span className="lb-contador">{c.naoLidas}</span>}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+
+        <h2 className="lb-secao">Canais de voz</h2>
+        <ul>
+          {voz.map((c) => {
+            const dentro = estado.voz[c.chave] ?? [];
+            const ativo = pathname === `/lobby/s/${id}/${c.id}`;
+            const conectado = chamada?.sala === c.chave;
+            return (
+              <li key={c.id}>
+                <Link
+                  to={`/lobby/s/${id}/${c.id}`}
+                  className={`lb-canal${ativo ? " ativo" : ""}${conectado ? " conectado" : ""}`}
+                  onClick={() => !conectado && onLigar(c.chave)}
+                  aria-current={ativo ? "page" : undefined}
+                  aria-label={`${c.nome}, canal de voz, ${dentro.length} pessoa(s)${conectado ? ", você está conectado" : ""}`}
+                >
+                  <span aria-hidden="true">🔊</span> {c.nome}
+                </Link>
+                {dentro.length > 0 && (
+                  <ul className="lb-na-voz">
+                    {dentro.map((p) => (
+                      <li key={p.usuarioId}>
+                        <Avatar usuario={usuarios[p.usuarioId] ?? { id: p.usuarioId, nome: "?" }} tamanho={22} falando={chamada?.sala === c.chave && chamada.falando.has(p.usuarioId)} />
+                        <span>{usuarios[p.usuarioId]?.nome ?? `#${p.usuarioId}`}</span>
+                        {p.tela && <span className="lb-ao-vivo">AO VIVO</span>}
+                        {p.mudo && <span aria-label="microfone desligado">🔇</span>}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </div>
+  );
+}
+
+function PainelUsuario({ app, onSair, onAviso }) {
+  const { estado, setEstado, chamada, servidores } = app;
+  const [menu, setMenu] = useState(false);
+  const eu = estado.eu;
+
+  async function mudarStatus(status) {
+    setMenu(false);
+    try {
+      await lobby.status(status);
+      setEstado((e) => ({ ...e, status }));
+    } catch (error) {
+      onAviso(mensagemErro(error));
+    }
+  }
+
+  const nomeSala = useMemo(() => {
+    if (!chamada) return "";
+    if (chamada.sala.startsWith("d")) {
+      const d = estado.diretas.find((x) => x.chave === chamada.sala);
+      return d ? `Chamada com ${d.usuario.nome}` : "Chamada";
+    }
+    for (const s of Object.values(servidores)) {
+      const c = s.servidor.canais.find((x) => x.chave === chamada.sala);
+      if (c) return `${c.nome} / ${s.servidor.nome}`;
+    }
+    return "Canal de voz";
+  }, [chamada, estado.diretas, servidores]);
+
+  return (
+    <div className="lb-usuario">
+      {chamada && (
+        <div className="lb-voz-conectada">
+          <div>
+            <strong>Voz conectada</strong>
+            <small>{nomeSala}</small>
+          </div>
+          <ControlesChamada chamada={chamada} onSair={onSair} onAviso={onAviso} />
+        </div>
+      )}
+      <div className="lb-usuario-linha">
+        <button type="button" className="lb-usuario-botao" onClick={() => setMenu((v) => !v)} aria-expanded={menu} aria-haspopup="menu">
+          <span className="sr-only">Mudar status. </span>
+          <Avatar usuario={eu} tamanho={34} presenca={estado.status === "invisivel" ? "offline" : estado.status} />
+          <span className="lb-usuario-nome">
+            <strong>{eu.nome}</strong>
+            <small>{NOME_STATUS[estado.status]} · #{eu.id}</small>
+          </span>
+        </button>
+        <Link to="/perfil" className="lb-icone" title="Perfil no ARENA" aria-label="Perfil no ARENA">⚙️</Link>
+      </div>
+      {menu && (
+        <div className="lb-menu-status" role="menu">
+          {["online", "ausente", "ocupado", "invisivel"].map((s) => (
+            <button key={s} type="button" role="menuitemradio" aria-checked={estado.status === s} onClick={() => mudarStatus(s)}>
+              <span className="lb-presenca" data-status={s === "invisivel" ? "offline" : s} aria-hidden="true" /> {NOME_STATUS[s]}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------
+// Vistas principais
+// ------------------------------------------------------------------
+function VistaDireta({ app, nomes, usuarios, onLigar, onAviso }) {
+  const { id } = useParams();
+  const { estado, chamada, sairDaChamada } = app;
+  const chave = `d${id}`;
+  const direta = estado.diretas.find((d) => d.chave === chave);
+  const participantes = estado.voz[chave] ?? [];
+  const naChamada = chamada?.sala === chave;
+
+  if (!direta) return <p className="lb-vazio">Conversa não encontrada.</p>;
+
+  return (
+    <div className="lb-vista">
+      {(naChamada || participantes.length > 0) && (
+        <div className="lb-chamada-topo">
+          <PainelChamada chamada={naChamada ? chamada : null} participantes={participantes} usuarios={usuarios} eu={estado.eu} compacto />
+          {naChamada ? (
+            <ControlesChamada chamada={chamada} onSair={sairDaChamada} onAviso={onAviso} />
+          ) : (
+            <button type="button" className="lb-botao lb-ok" onClick={() => onLigar(chave)}>Entrar na chamada</button>
+          )}
+        </div>
+      )}
+      <Conversa
+        key={chave}
+        chave={chave}
+        titulo={direta.usuario.nome}
+        icone={<Avatar usuario={direta.usuario} tamanho={28} presenca={estado.presencas[direta.usuario.id] ?? "offline"} />}
+        topico={NOME_STATUS[estado.presencas[direta.usuario.id] ?? "offline"]}
+        app={app}
+        nomes={nomes}
+        acoesCabecalho={
+          !naChamada && (
+            <button type="button" className="lb-icone" onClick={() => onLigar(chave)} title="Iniciar chamada de voz" aria-label={`Ligar para ${direta.usuario.nome}`}>
+              📞
+            </button>
+          )
+        }
+      />
+    </div>
+  );
+}
+
+function VistaServidor({ app, nomes, usuarios, onLigar, onAviso }) {
+  const { servidorId, canalId } = useParams();
+  const id = Number(servidorId);
+  const { servidores, estado, chamada, sairDaChamada } = app;
+  const dados = servidores[id];
+  const [membrosVisiveis, setMembrosVisiveis] = useState(() => window.innerWidth > 1100);
+
+  if (!dados) return <p className="lb-vazio" role="status">Carregando servidor…</p>;
+
+  const s = dados.servidor;
+  const canal = canalId ? s.canais.find((c) => c.id === Number(canalId)) : s.canais.find((c) => c.tipo === "texto");
+  if (!canal) return <Navigate to={`/lobby/s/${id}`} replace />;
+  const moderacao = s.papel === "dono" || s.papel === "moderador";
+
+  const botaoMembros = (
+    <button type="button" className="lb-icone" onClick={() => setMembrosVisiveis((v) => !v)} aria-pressed={membrosVisiveis} title="Lista de membros" aria-label="Mostrar membros">
+      👥
+    </button>
+  );
+
+  return (
+    <div className="lb-vista lb-vista-servidor">
+      {canal.tipo === "voz" ? (
+        <section className="lb-conversa" aria-label={`Canal de voz ${canal.nome}`}>
+          <header className="lb-topo">
+            <span className="lb-topo-icone" aria-hidden="true">🔊</span>
+            <h1>{canal.nome}</h1>
+            {canal.topico && <p className="lb-topo-topico">{canal.topico}</p>}
+            <div className="lb-topo-acoes">{botaoMembros}</div>
+          </header>
+          <div className="lb-sala-voz">
+            {(estado.voz[canal.chave] ?? []).length > 0 ? (
+              <PainelChamada
+                chamada={chamada?.sala === canal.chave ? chamada : null}
+                participantes={estado.voz[canal.chave]}
+                usuarios={usuarios}
+                eu={estado.eu}
+              />
+            ) : (
+              <div className="lb-vazio-grande">
+                <span className="lb-inicio-icone" aria-hidden="true">🔊</span>
+                <p>Ninguém por aqui ainda.</p>
+              </div>
+            )}
+            <div className="lb-sala-acoes">
+              {chamada?.sala === canal.chave ? (
+                <ControlesChamada chamada={chamada} onSair={sairDaChamada} onAviso={onAviso} />
+              ) : (
+                <button type="button" className="lb-botao lb-ok" onClick={() => onLigar(canal.chave)}>Entrar no canal de voz</button>
+              )}
+              <p className="lb-dica">Voz, câmera e transmissão de tela vão direto entre os participantes (até 10 por sala).</p>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <Conversa
+          key={canal.chave}
+          chave={canal.chave}
+          titulo={canal.nome}
+          icone="#"
+          topico={canal.topico}
+          app={app}
+          nomes={nomes}
+          podeModerar={moderacao}
+          acoesCabecalho={botaoMembros}
+        />
+      )}
+      {membrosVisiveis && <ListaMembros dados={dados} />}
+    </div>
+  );
+}
+
+function ListaMembros({ dados }) {
+  const s = dados.servidor;
+  const presenca = (id) => dados.presencas[id] ?? "offline";
+  const online = s.membros.filter((m) => presenca(m.id) !== "offline");
+  const offline = s.membros.filter((m) => presenca(m.id) === "offline");
+
+  const grupo = (titulo, lista) =>
+    lista.length > 0 && (
+      <>
+        <h2 className="lb-secao">{titulo} — {lista.length}</h2>
+        <ul>
+          {lista.map((m) => (
+            <li key={m.id} className="lb-membro" data-offline={presenca(m.id) === "offline" || undefined}>
+              <Avatar usuario={m} tamanho={32} presenca={presenca(m.id)} />
+              <span>{m.nome}</span>
+              {m.papel === "dono" && <span title="Dono do servidor" aria-label="dono">👑</span>}
+              {m.papel === "moderador" && <span title="Moderador" aria-label="moderador">🛡️</span>}
+            </li>
+          ))}
+        </ul>
+      </>
+    );
+
+  return (
+    <aside className="lb-membros" aria-label="Membros do servidor">
+      {grupo("Disponível", online)}
+      {grupo("Offline", offline)}
+    </aside>
+  );
+}
+
+function TelaConvite({ app }) {
+  const { codigo } = useParams();
+  const navigate = useNavigate();
+  const [convite, setConvite] = useState(null);
+  const [erro, setErro] = useState("");
+
+  useEffect(() => {
+    const controle = new AbortController();
+    lobby
+      .verConvite(codigo, controle.signal)
+      .then(setConvite)
+      .catch((error) => !controle.signal.aborted && setErro(mensagemErro(error)));
+    return () => controle.abort();
+  }, [codigo]);
+
+  async function entrar() {
+    try {
+      const resposta = await lobby.entrarConvite(codigo);
+      await app.recarregar();
+      navigate(`/lobby/s/${resposta.id}`);
+    } catch (error) {
+      setErro(mensagemErro(error));
+    }
+  }
+
+  return (
+    <div className="lb-centro lb-convite">
+      {erro && <p role="alert">{erro}</p>}
+      {!convite && !erro && <p role="status">Abrindo convite…</p>}
+      {convite && (
+        <div className="lb-cartao">
+          <span className="lb-trilho-item grande" style={{ "--lb-cor": convite.cor }} aria-hidden="true">{iniciais(convite.nome)}</span>
+          <p>Você foi convidado para</p>
+          <h1>{convite.nome}</h1>
+          <p className="lb-dica">{convite.membros} membro(s)</p>
+          {convite.jaMembro ? (
+            <Link className="lb-botao" to={`/lobby/s/${convite.id}`}>Abrir servidor</Link>
+          ) : (
+            <button type="button" className="lb-botao" onClick={entrar}>Aceitar convite</button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------
+// Janelas (criar/entrar em servidor, convite, canal, configurações)
+// ------------------------------------------------------------------
+function Modal({ modal, app, onFechar }) {
+  const navigate = useNavigate();
+  const [nome, setNome] = useState(modal.servidor?.nome ?? "");
+  const [cor, setCor] = useState(modal.servidor?.cor ?? "#7c5cff");
+  const [tipoCanal, setTipoCanal] = useState("texto");
+  const [codigo, setCodigo] = useState("");
+  const [convite, setConvite] = useState(modal.servidor?.convite ?? "");
+  const [erro, setErro] = useState("");
+  const [copiado, setCopiado] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const primeiroRef = useRef(null);
+
+  useEffect(() => {
+    const anterior = document.activeElement;
+    primeiroRef.current?.focus();
+    const tecla = (e) => e.key === "Escape" && onFechar();
+    document.addEventListener("keydown", tecla);
+    return () => {
+      document.removeEventListener("keydown", tecla);
+      if (anterior instanceof HTMLElement) anterior.focus();
+    };
+  }, [onFechar]);
+
+  async function executar(fn) {
+    setErro("");
+    setOcupado(true);
+    try {
+      await fn();
+    } catch (error) {
+      setErro(mensagemErro(error));
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const link = convite ? `${window.location.origin}/lobby/convite/${convite}` : "";
+  const s = modal.servidor;
+
+  let titulo = "";
+  let corpo = null;
+
+  if (modal.tipo === "servidor") {
+    titulo = "Adicionar um servidor";
+    corpo = (
+      <>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            executar(async () => {
+              const r = await lobby.criarServidor(nome.trim(), cor);
+              await app.recarregar();
+              onFechar();
+              navigate(`/lobby/s/${r.id}`);
+            });
+          }}
+        >
+          <h3>Criar o meu servidor</h3>
+          <p className="lb-dica">Vem com #geral, #jogadas, uma sala de voz e uma de transmissões.</p>
+          <label htmlFor="lb-nome-servidor">Nome do servidor</label>
+          <input id="lb-nome-servidor" ref={primeiroRef} value={nome} onChange={(e) => setNome(e.target.value)} minLength={2} maxLength={50} required placeholder="Ex.: Time Fênix" />
+          <label htmlFor="lb-cor-servidor">Cor</label>
+          <input id="lb-cor-servidor" type="color" value={cor} onChange={(e) => setCor(e.target.value)} />
+          <button type="submit" className="lb-botao" disabled={ocupado}>Criar servidor</button>
+        </form>
+        <hr />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const limpo = codigo.trim().split("/").pop();
+            if (!limpo) return;
+            onFechar();
+            navigate(`/lobby/convite/${encodeURIComponent(limpo)}`);
+          }}
+        >
+          <h3>Entrar com um convite</h3>
+          <label htmlFor="lb-codigo">Link ou código do convite</label>
+          <input id="lb-codigo" value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="https://…/lobby/convite/abc123" />
+          <button type="submit" className="lb-botao lb-botao-secundario">Entrar</button>
+        </form>
+      </>
+    );
+  } else if (modal.tipo === "convite") {
+    titulo = `Convidar para ${s.nome}`;
+    corpo = (
+      <>
+        <label htmlFor="lb-link-convite">Envie este link para os amigos</label>
+        <div className="lb-copiar">
+          <input id="lb-link-convite" ref={primeiroRef} readOnly value={link} onFocus={(e) => e.target.select()} />
+          <button
+            type="button"
+            className="lb-botao"
+            onClick={() =>
+              navigator.clipboard
+                ?.writeText(link)
+                .then(() => setCopiado(true))
+                .catch(() => setErro("Copie o link manualmente."))
+            }
+          >
+            {copiado ? "Copiado!" : "Copiar"}
+          </button>
+        </div>
+        {(s.papel === "dono" || s.papel === "moderador") && (
+          <button
+            type="button"
+            className="lb-link"
+            onClick={() =>
+              executar(async () => {
+                const r = await lobby.novoConvite(s.id);
+                setConvite(r.convite);
+                setCopiado(false);
+                app.carregarServidor(s.id);
+              })
+            }
+          >
+            Gerar um link novo (o antigo deixa de valer)
+          </button>
+        )}
+      </>
+    );
+  } else if (modal.tipo === "canal") {
+    titulo = "Criar canal";
+    corpo = (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          executar(async () => {
+            const r = await lobby.criarCanal(s.id, nome.trim(), tipoCanal);
+            await app.carregarServidor(s.id);
+            onFechar();
+            navigate(`/lobby/s/${s.id}/${r.id}`);
+          });
+        }}
+      >
+        <fieldset className="lb-tipo-canal">
+          <legend>Tipo de canal</legend>
+          <label><input type="radio" name="tipo" checked={tipoCanal === "texto"} onChange={() => setTipoCanal("texto")} /> # Texto</label>
+          <label><input type="radio" name="tipo" checked={tipoCanal === "voz"} onChange={() => setTipoCanal("voz")} /> 🔊 Voz e transmissão</label>
+        </fieldset>
+        <label htmlFor="lb-nome-canal">Nome do canal</label>
+        <input id="lb-nome-canal" ref={primeiroRef} value={nome === s.nome ? "" : nome} onChange={(e) => setNome(e.target.value)} maxLength={40} required placeholder={tipoCanal === "texto" ? "novo-canal" : "Sala 2"} />
+        <button type="submit" className="lb-botao" disabled={ocupado}>Criar canal</button>
+      </form>
+    );
+  } else if (modal.tipo === "config") {
+    titulo = "Configurações do servidor";
+    corpo = (
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          executar(async () => {
+            await lobby.editarServidor(s.id, nome.trim(), cor);
+            await Promise.all([app.carregarServidor(s.id), app.recarregar()]);
+            onFechar();
+          });
+        }}
+      >
+        <label htmlFor="lb-config-nome">Nome</label>
+        <input id="lb-config-nome" ref={primeiroRef} value={nome} onChange={(e) => setNome(e.target.value)} minLength={2} maxLength={50} required />
+        <label htmlFor="lb-config-cor">Cor</label>
+        <input id="lb-config-cor" type="color" value={cor} onChange={(e) => setCor(e.target.value)} />
+        <p className="lb-dica">Canais podem ser excluídos aqui:</p>
+        <ul className="lb-lista-canais">
+          {s.canais.map((c) => (
+            <li key={c.id}>
+              {c.tipo === "voz" ? "🔊" : "#"} {c.nome}
+              <button type="button" className="lb-link lb-perigo" onClick={() => executar(async () => { await lobby.excluirCanal(c.id); await app.carregarServidor(s.id); })}>
+                Excluir<span className="sr-only"> {c.nome}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="submit" className="lb-botao" disabled={ocupado}>Salvar</button>
+      </form>
+    );
+  } else if (modal.tipo === "sair" || modal.tipo === "excluir") {
+    const excluir = modal.tipo === "excluir";
+    titulo = excluir ? `Excluir ${s.nome}?` : `Sair de ${s.nome}?`;
+    corpo = (
+      <>
+        <p>{excluir ? "Todos os canais e mensagens serão apagados. Não dá para desfazer." : "Você pode voltar depois com um convite."}</p>
+        <div className="lb-entrar-acoes">
+          <button
+            type="button"
+            ref={primeiroRef}
+            className="lb-botao lb-perigo"
+            disabled={ocupado}
+            onClick={() =>
+              executar(async () => {
+                await (excluir ? lobby.excluirServidor(s.id) : lobby.sairServidor(s.id));
+                await app.recarregar();
+                onFechar();
+                navigate("/lobby");
+              })
+            }
+          >
+            {excluir ? "Excluir servidor" : "Sair do servidor"}
+          </button>
+          <button type="button" className="lb-botao lb-botao-secundario" onClick={onFechar}>Cancelar</button>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <div className="lb-modal-fundo" onPointerDown={(e) => e.target === e.currentTarget && onFechar()}>
+      <div className="lb-modal" role="dialog" aria-modal="true" aria-labelledby="lb-modal-titulo">
+        <header>
+          <h2 id="lb-modal-titulo">{titulo}</h2>
+          <button type="button" className="lb-icone" onClick={onFechar} aria-label="Fechar">✕</button>
+        </header>
+        {corpo}
+        {erro && <p className="lb-aviso-inline" role="alert">{erro}</p>}
+      </div>
+    </div>
+  );
+}

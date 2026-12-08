@@ -107,6 +107,15 @@ O TFT segue as mesmas seções do LoL em **Torneios**:
   Riot ID, lobbies de até 8 (1ª rodada sorteada, as seguintes em serpentina pela classificação),
   pontos 8→1 por colocação e desempate por top 4, vitórias e última partida. Ranking geral de TFT.
 
+## ARENA Lobby
+
+Bate-papo entre amigos em `/lobby`, com layout próprio (inspirado no Discord) e o
+ícone do ARENA para voltar ao site: amigos, mensagens diretas, servidores com
+canais de texto e de voz, convites, reações, respostas, "digitando…" e status.
+Chamadas de voz, câmera e transmissão de tela usam WebRTC direto entre as pessoas
+(até 10 por sala); o backend só repassa a sinalização pelo canal de eventos (SSE).
+Redes muito restritas (sem conexão direta) podem precisar de um servidor TURN.
+
 Detalhes em [`docs/DEPLOY.md`](docs/DEPLOY.md) e [`database/README.md`](database/README.md).
 
 ---

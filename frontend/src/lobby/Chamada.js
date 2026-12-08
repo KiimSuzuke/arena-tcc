@@ -1,0 +1,312 @@
+import { lobby } from "./LobbyService";
+
+// Chamada de voz com transmissão de tela e câmera (WebRTC em malha: cada
+// pessoa conecta direto com as outras; até 10 por sala). O servidor do
+// ARENA só repassa a sinalização (ofertas, respostas e candidatos ICE).
+//
+// Negociação "perfeita" (padrão do W3C): os dois lados podem renegociar a
+// qualquer momento (ex.: começar a transmitir a tela) sem conflito.
+
+const ICE = [
+  { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
+  { urls: "stun:stun.cloudflare.com:3478" },
+];
+
+class Par {
+  constructor(chamada, outroId) {
+    this.chamada = chamada;
+    this.outroId = outroId;
+    this.educado = chamada.eu < outroId;
+    this.fazendoOferta = false;
+    this.ignorarOferta = false;
+    this.audio = null;
+    this.video = null;
+    this.remetenteVideo = null;
+
+    const pc = new RTCPeerConnection({ iceServers: ICE });
+    this.pc = pc;
+
+    pc.ontrack = ({ track, streams }) => {
+      const stream = streams[0] ?? new MediaStream([track]);
+      if (track.kind === "audio") {
+        this.audio = stream;
+      } else {
+        this.video = stream;
+        stream.onremovetrack = () => {
+          if (stream.getVideoTracks().length === 0) this.video = null;
+          chamada.notificar();
+        };
+        track.onended = () => {
+          this.video = null;
+          chamada.notificar();
+        };
+      }
+      chamada.monitorarFala(outroId, this.audio);
+      chamada.notificar();
+    };
+
+    pc.onicecandidate = ({ candidate }) => {
+      if (candidate) this.enviar({ tipo: "ice", candidato: candidate.toJSON() });
+    };
+
+    pc.onnegotiationneeded = async () => {
+      try {
+        this.fazendoOferta = true;
+        await pc.setLocalDescription();
+        this.enviar({ tipo: "descricao", sdp: pc.localDescription.toJSON() });
+      } catch {
+        // tenta de novo na próxima mudança
+      } finally {
+        this.fazendoOferta = false;
+      }
+    };
+
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === "failed") pc.restartIce();
+      chamada.notificar();
+    };
+
+    // Áudio local (ou só recebimento, se não houver microfone).
+    const faixas = chamada.local?.getAudioTracks() ?? [];
+    if (faixas.length) faixas.forEach((t) => pc.addTrack(t, chamada.local));
+    else pc.addTransceiver("audio", { direction: "recvonly" });
+
+    if (chamada.videoLocal) this.adicionarVideo(chamada.videoLocal);
+  }
+
+  enviar(dados) {
+    lobby.sinal(this.outroId, this.chamada.sala, dados).catch(() => null);
+  }
+
+  adicionarVideo(stream) {
+    const faixa = stream.getVideoTracks()[0];
+    if (!faixa) return;
+    if (this.remetenteVideo) this.pc.removeTrack(this.remetenteVideo);
+    this.remetenteVideo = this.pc.addTrack(faixa, stream);
+  }
+
+  removerVideo() {
+    if (!this.remetenteVideo) return;
+    try {
+      this.pc.removeTrack(this.remetenteVideo);
+    } catch {
+      // conexão já fechada
+    }
+    this.remetenteVideo = null;
+  }
+
+  async receber({ tipo, sdp, candidato }) {
+    const pc = this.pc;
+    if (tipo === "descricao") {
+      const colisao = sdp.type === "offer" && (this.fazendoOferta || pc.signalingState !== "stable");
+      this.ignorarOferta = !this.educado && colisao;
+      if (this.ignorarOferta) return;
+      await pc.setRemoteDescription(sdp);
+      if (sdp.type === "offer") {
+        await pc.setLocalDescription();
+        this.enviar({ tipo: "descricao", sdp: pc.localDescription.toJSON() });
+      }
+    } else if (tipo === "ice" && candidato) {
+      try {
+        await pc.addIceCandidate(candidato);
+      } catch (erro) {
+        if (!this.ignorarOferta) throw erro;
+      }
+    }
+  }
+
+  fechar() {
+    this.pc.ontrack = null;
+    this.pc.onicecandidate = null;
+    this.pc.onnegotiationneeded = null;
+    this.pc.close();
+  }
+}
+
+export class Chamada {
+  constructor({ sala, eu, aoMudar }) {
+    this.sala = sala;
+    this.eu = eu;
+    this.aoMudar = aoMudar;
+    this.pares = new Map();
+    this.local = null;
+    this.videoLocal = null;
+    this.tipoVideo = null; // "tela" | "camera"
+    this.mudo = false;
+    this.surdo = false;
+    this.falando = new Set();
+    this.semMicrofone = false;
+    this.encerrada = false;
+    this.analisadores = new Map();
+    this.contextoAudio = null;
+    this.relogioFala = null;
+  }
+
+  notificar() {
+    if (!this.encerrada) this.aoMudar?.();
+  }
+
+  async entrar() {
+    try {
+      this.local = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false,
+      });
+      this.monitorarFala(this.eu, this.local);
+    } catch {
+      // Sem microfone (ou permissão negada): entra só para ouvir/assistir.
+      this.local = new MediaStream();
+      this.semMicrofone = true;
+      this.mudo = true;
+    }
+
+    const resposta = await lobby.entrarVoz(this.sala);
+    this.atualizarParticipantes(resposta.participantes);
+    await this.publicarEstado();
+    this.iniciarRelogioFala();
+    this.notificar();
+  }
+
+  atualizarParticipantes(participantes) {
+    if (this.encerrada) return;
+    const ids = new Set(participantes.map((p) => p.usuarioId));
+    for (const id of ids) {
+      if (id !== this.eu && !this.pares.has(id)) this.pares.set(id, new Par(this, id));
+    }
+    for (const [id, par] of this.pares) {
+      if (!ids.has(id)) {
+        par.fechar();
+        this.pares.delete(id);
+        this.analisadores.delete(id);
+      }
+    }
+    this.notificar();
+  }
+
+  async receberSinal(de, dados) {
+    if (this.encerrada) return;
+    let par = this.pares.get(de);
+    if (!par) {
+      par = new Par(this, de);
+      this.pares.set(de, par);
+    }
+    try {
+      await par.receber(dados);
+    } catch {
+      // sinal fora de ordem: a renegociação seguinte corrige
+    }
+  }
+
+  async publicarEstado() {
+    await lobby
+      .estadoVoz(this.sala, {
+        mudo: this.mudo,
+        surdo: this.surdo,
+        tela: this.tipoVideo === "tela",
+        camera: this.tipoVideo === "camera",
+      })
+      .catch(() => null);
+  }
+
+  alternarMudo() {
+    if (this.semMicrofone) return;
+    this.mudo = !this.mudo;
+    if (!this.mudo && this.surdo) this.surdo = false;
+    this.local?.getAudioTracks().forEach((t) => (t.enabled = !this.mudo));
+    this.publicarEstado();
+    this.notificar();
+  }
+
+  alternarSurdo() {
+    this.surdo = !this.surdo;
+    // Ensurdecer também silencia o microfone (como no Discord).
+    if (this.surdo && !this.semMicrofone) {
+      this.mudo = true;
+      this.local?.getAudioTracks().forEach((t) => (t.enabled = false));
+    }
+    this.publicarEstado();
+    this.notificar();
+  }
+
+  async compartilharTela() {
+    const stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: { ideal: 30, max: 60 } },
+      audio: false,
+    });
+    this.definirVideo(stream, "tela");
+    stream.getVideoTracks()[0].onended = () => {
+      if (this.tipoVideo === "tela") this.pararVideo();
+    };
+  }
+
+  async ligarCamera() {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 }, audio: false });
+    this.definirVideo(stream, "camera");
+  }
+
+  definirVideo(stream, tipo) {
+    this.videoLocal?.getTracks().forEach((t) => t.stop());
+    this.videoLocal = stream;
+    this.tipoVideo = tipo;
+    for (const par of this.pares.values()) par.adicionarVideo(stream);
+    this.publicarEstado();
+    this.notificar();
+  }
+
+  pararVideo() {
+    this.videoLocal?.getTracks().forEach((t) => t.stop());
+    this.videoLocal = null;
+    this.tipoVideo = null;
+    for (const par of this.pares.values()) par.removerVideo();
+    this.publicarEstado();
+    this.notificar();
+  }
+
+  // Quem está falando (anel verde): mede o volume de cada áudio.
+  monitorarFala(id, stream) {
+    if (!stream || stream.getAudioTracks().length === 0) return;
+    try {
+      this.contextoAudio ??= new AudioContext();
+      const fonte = this.contextoAudio.createMediaStreamSource(stream);
+      const analisador = this.contextoAudio.createAnalyser();
+      analisador.fftSize = 512;
+      fonte.connect(analisador);
+      this.analisadores.set(id, analisador);
+    } catch {
+      // sem Web Audio: segue sem o indicador
+    }
+  }
+
+  iniciarRelogioFala() {
+    const dados = new Uint8Array(256);
+    this.relogioFala = window.setInterval(() => {
+      const agora = new Set();
+      for (const [id, analisador] of this.analisadores) {
+        if (id === this.eu && this.mudo) continue;
+        analisador.getByteTimeDomainData(dados);
+        let soma = 0;
+        for (const v of dados) soma += (v - 128) * (v - 128);
+        if (Math.sqrt(soma / dados.length) > 6) agora.add(id);
+      }
+      const mudou = agora.size !== this.falando.size || [...agora].some((id) => !this.falando.has(id));
+      this.falando = agora;
+      if (mudou) this.notificar();
+    }, 200);
+  }
+
+  conectado(id) {
+    const estado = this.pares.get(id)?.pc.connectionState;
+    return estado === "connected";
+  }
+
+  async sair() {
+    this.encerrada = true;
+    window.clearInterval(this.relogioFala);
+    for (const par of this.pares.values()) par.fechar();
+    this.pares.clear();
+    this.local?.getTracks().forEach((t) => t.stop());
+    this.videoLocal?.getTracks().forEach((t) => t.stop());
+    this.contextoAudio?.close().catch(() => null);
+    await lobby.sairVoz(this.sala).catch(() => null);
+  }
+}

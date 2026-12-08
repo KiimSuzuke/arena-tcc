@@ -9,6 +9,9 @@ export default function Login() {
   const navigate = useNavigate();
   const [parametros] = useSearchParams();
   const erroExterno = parametros.get("erro");
+  // Volta para a página de origem (ex.: /lobby) só se for um caminho interno.
+  const pedido = parametros.get("voltar") ?? "";
+  const voltar = pedido.startsWith("/") && !pedido.startsWith("//") ? pedido : "/";
 
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -40,7 +43,7 @@ export default function Login() {
 
       setSenha("");
       setUsuario(usuario);
-      navigate("/", { replace: true });
+      navigate(voltar, { replace: true });
     } catch (error) {
       setErro(
         error instanceof TypeError

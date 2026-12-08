@@ -37,6 +37,7 @@ ROTAS_FIXAS = [
     "/admin?aba=suporte", "/admin?aba=seguranca", "/admin?aba=banco",
     "/tft", "/tft?aba=tracos", "/tft?aba=itens", "/tft/montador",
     "/torneios/tft/classificacao", "/torneios/tft/inscricao", "/campeonatos/novo?jogo=tft",
+    "/lobby",
 ]
 ROTAS_LOGADO = {"/time", "/perfil", "/admin", "/campeonatos/novo", "/equipes/nova"}
 IGNORAR_CONSOLE = re.compile(

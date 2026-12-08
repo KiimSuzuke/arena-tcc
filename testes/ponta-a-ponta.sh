@@ -348,6 +348,68 @@ checar "excluir composição" '[[ $(post /tft/composicoes/$COMP_ID/excluir) == 2
 checar "prévia do link do torneio de TFT" '[[ $(curl -s "$SITE/campeonatos/$TORNEIO") == *"<title>Copa TFT CI · ARENA</title>"* ]]'
 post /logout > /dev/null
 
+echo "20. ARENA Lobby (amigos, conversas, servidores e chamadas)"
+COOKIES="$ADMIN_COOKIES"
+post /login "{\"email\":\"admin.ci@arena.test\",\"senha\":\"$SENHA\"}" > /dev/null
+EU=$(get /lobby/estado | jq ".eu.id")
+checar "estado do Lobby" '[[ $EU -gt 0 && $(get /lobby/estado | jq ".servidores | length") -ge 0 ]]'
+T1=$(get "/lobby/usuarios?q=TFT%201" | jq ".[0].id")
+checar "busca de pessoas por nome" '[[ $T1 -gt 0 ]]'
+checar "busca por Nome#id" '[[ $(get "/lobby/usuarios?q=x%23$T1" | jq ".[0].id") -eq $T1 ]]'
+checar "conversa direta exige amizade" '[[ $(post /lobby/diretas/$T1) == 403 ]]'
+checar "pedido de amizade" '[[ $(post /lobby/amigos/$T1) == 200 && $(jq -r ".status" /tmp/resposta) == "pendente" ]]'
+T1_COOKIES="$(mktemp)"; COOKIES="$T1_COOKIES"
+post /login "{\"email\":\"tft1.ci@arena.test\",\"senha\":\"$SENHA\"}" > /dev/null
+checar "pedido aparece para quem recebeu" '[[ $(get /lobby/estado | jq "[.amizades[] | select(.usuario.id == $EU and .status == \"pendente\" and .enviada == false)] | length") -eq 1 ]]'
+checar "aceitar amizade" '[[ $(post /lobby/amigos/$EU/aceitar) == 200 ]]'
+COOKIES="$ADMIN_COOKIES"
+checar "abrir conversa direta" '[[ $(post /lobby/diretas/$T1) == 200 ]]'
+DM=$(jq -r ".chave" /tmp/resposta)
+checar "mensagem direta" '[[ $(post /lobby/conversas/$DM/mensagens "{\"texto\":\"Bora jogar? @TFT 1\"}") == 200 ]]'
+MSG=$(jq ".id" /tmp/resposta)
+checar "resposta citando a mensagem" '[[ $(post /lobby/conversas/$DM/mensagens "{\"texto\":\"bora!\",\"respondeA\":$MSG}") == 200 && $(jq ".respondeA.id" /tmp/resposta) -eq $MSG ]]'
+COOKIES="$T1_COOKIES"
+checar "não lidas na conversa direta" '[[ $(get /lobby/estado | jq "[.diretas[] | select(.chave == \"$DM\")][0].naoLidas") -eq 2 ]]'
+checar "ler mensagens e marcar como lida" '[[ $(get /lobby/conversas/$DM/mensagens | jq "length") -eq 2 && $(post /lobby/conversas/$DM/lida) == 204 && $(get /lobby/estado | jq "[.diretas[] | select(.chave == \"$DM\")][0].naoLidas") -eq 0 ]]'
+checar "reagir com emoji (liga e desliga)" '[[ $(post /lobby/mensagens/$MSG/reacoes "{\"emoji\":\"🔥\"}") == 200 && $(jq ".reacoes[0].usuarios | length" /tmp/resposta) -eq 1 && $(post /lobby/mensagens/$MSG/reacoes "{\"emoji\":\"🔥\"}") == 200 && $(jq ".reacoes | length" /tmp/resposta) -eq 0 ]]'
+checar "não edita nem apaga mensagem dos outros" '[[ $(post /lobby/mensagens/$MSG/editar "{\"texto\":\"x\"}") == 404 && $(post /lobby/mensagens/$MSG/excluir) == 404 ]]'
+COOKIES="$ADMIN_COOKIES"
+checar "editar a própria mensagem" '[[ $(post /lobby/mensagens/$MSG/editar "{\"texto\":\"Bora jogar hoje?\"}") == 200 && $(jq -r ".editadaEm" /tmp/resposta) != null ]]'
+checar "criar servidor com canais padrão" '[[ $(post /lobby/servidores "{\"nome\":\"Time CI\"}") == 200 ]]'
+SV=$(jq ".id" /tmp/resposta)
+SVJ=$(get /lobby/servidores/$SV)
+CONVITE=$(echo "$SVJ" | jq -r ".servidor.convite")
+GERAL=$(echo "$SVJ" | jq -r "[.servidor.canais[] | select(.tipo == \"texto\")][0].chave")
+VOZ=$(echo "$SVJ" | jq -r "[.servidor.canais[] | select(.tipo == \"voz\")][0].chave")
+checar "servidor com 2 canais de texto e 2 de voz" '[[ $(echo "$SVJ" | jq "[.servidor.canais[] | select(.tipo == \"texto\")] | length") -eq 2 && $(echo "$SVJ" | jq "[.servidor.canais[] | select(.tipo == \"voz\")] | length") -eq 2 ]]'
+COOKIES="$JOGADOR_COOKIES"
+checar "quem não é membro não vê o canal" '[[ $(curl -s -o /dev/null -w "%{http_code}" -b "$COOKIES" "$API/lobby/conversas/$GERAL/mensagens") == 404 && $(get /lobby/convites/$CONVITE | jq -r ".nome") == "Time CI" ]]'
+checar "entrar pelo convite" '[[ $(post /lobby/convites/$CONVITE) == 200 && $(get /lobby/servidores/$SV | jq ".servidor.membros | length") -eq 2 ]]'
+checar "membro manda mensagem no #geral" '[[ $(post /lobby/conversas/$GERAL/mensagens "{\"texto\":\"Cheguei!\"}") == 200 ]]'
+checar "membro comum não cria canal nem apaga o servidor" '[[ $(post /lobby/servidores/$SV/canais "{\"nome\":\"x\"}") == 403 && $(post /lobby/servidores/$SV/excluir) == 403 ]]'
+checar "não manda mensagem em canal de voz" '[[ $(post /lobby/conversas/$VOZ/mensagens "{\"texto\":\"oi\"}") == 404 ]]'
+COOKIES="$ADMIN_COOKIES"
+checar "não lidas do servidor" '[[ $(get /lobby/estado | jq "[.servidores[] | select(.id == $SV)][0].naoLidas") -eq 1 ]]'
+checar "moderação cria canal" '[[ $(post /lobby/servidores/$SV/canais "{\"nome\":\"Estratégias LoL\",\"tipo\":\"texto\"}") == 200 && $(get /lobby/servidores/$SV | jq -r ".servidor.canais[-1].nome") == "estratégias-lol" ]]'
+checar "chamada exige estar conectado ao Lobby" '[[ $(post /lobby/voz/$VOZ/entrar) == 409 ]]'
+curl -s -N -b "$COOKIES" "$API/lobby/eventos" > /tmp/lobby_eventos.txt &
+SSE=$!
+sleep 1
+checar "entrar no canal de voz" '[[ $(post /lobby/voz/$VOZ/entrar) == 200 && $(jq ".participantes | length" /tmp/resposta) -eq 1 ]]'
+checar "sala aparece no estado" '[[ $(get /lobby/estado | jq ".voz[\"$VOZ\"] | length") -eq 1 ]]'
+checar "estado de microfone e tela" '[[ $(post /lobby/voz/$VOZ/estado "{\"mudo\":true,\"surdo\":false,\"tela\":true,\"camera\":false}") == 204 && $(get /lobby/estado | jq ".voz[\"$VOZ\"][0].tela") == true ]]'
+checar "sinal só para quem está na sala" '[[ $(post /lobby/voz/sinal "{\"para\":$T1,\"sala\":\"$VOZ\",\"dados\":{\"tipo\":\"oferta\"}}") == 409 ]]'
+checar "status ocupado" '[[ $(post /lobby/status "{\"status\":\"ocupado\"}") == 200 && $(get /lobby/estado | jq -r ".status") == "ocupado" ]]'
+checar "sair do canal de voz" '[[ $(post /lobby/voz/$VOZ/sair) == 204 && $(get /lobby/estado | jq ".voz | length") -eq 0 ]]'
+sleep 1
+kill $SSE 2>/dev/null; wait $SSE 2>/dev/null
+checar "eventos em tempo real chegaram (presença e voz)" '[[ $(grep -c "\"tipo\":\"voz\"" /tmp/lobby_eventos.txt) -ge 2 ]]'
+checar "dono exclui o servidor" '[[ $(post /lobby/servidores/$SV/excluir) == 200 && $(get /lobby/estado | jq "[.servidores[] | select(.id == $SV)] | length") -eq 0 ]]'
+checar "desfazer amizade" '[[ $(post /lobby/amigos/$T1/remover) == 200 ]]'
+checar "Lobby exige login" '[[ $(curl -s -o /dev/null -w "%{http_code}" "$API/lobby/estado") == 401 ]]'
+checar "página do Lobby" '[[ $(curl -s -o /dev/null -w "%{http_code}" "${API%/api}/lobby") == 200 ]]'
+post /logout > /dev/null
+
 rm -f "$COOKIES"
 echo
 if [[ $FALHAS -eq 0 ]]; then echo "Todos os testes passaram."; else echo "$FALHAS teste(s) falharam."; exit 1; fi

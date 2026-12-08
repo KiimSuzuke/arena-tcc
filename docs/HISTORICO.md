@@ -152,3 +152,26 @@ e, se o site não estiver em `http://localhost:5173`, `Arena:FrontendUrl`.
   Montador de composições, torneios individuais com lobbies de 8 e pontuação 8→1,
   ranking geral, prévia dos links e página do torneio com gestão das rodadas.
   Backend: `Servicos/ConjuntoTft.cs`, `Endpoints/TftEndpoints.cs`, migração 12.
+
+## E-mails, ícone e ARENA Lobby (8/12/2026)
+
+- **E-mails no formato de chamado** (como o suporte da Riot): número do
+  chamado (#100123), "Ei, {nome},", aviso de atualização com link, a conversa
+  com avatar, nome e data de cada mensagem e a assinatura "Guardião Nº". O
+  link abre a página do chamado (`/suporte/chamado/:numero`), onde a pessoa
+  responde sem login (chave válida por 30 dias, migração 13).
+  `Infraestrutura/ModeloEmail.cs`.
+- **Ícone do ARENA** (hexágono com o "A" em degradê): favicon, ícones do
+  aplicativo (192, 512, maskable, Apple) e avatares dos e-mails.
+- **ARENA Lobby** (`/lobby`): bate-papo entre amigos, separado do site e
+  inspirado no Discord. O ícone do ARENA no topo da barra volta ao site.
+  - Amigos (pedido por nome ou `Nome#id`), mensagens diretas e servidores com
+    canais de texto e de voz, convites por link, cargos (dono, moderador,
+    membro), status (disponível, ausente, não perturbe, invisível).
+  - Mensagens com respostas, reações, edição, exclusão, "digitando…", não
+    lidas, menções e notificações; tudo em tempo real (SSE).
+  - Chamadas de voz, câmera e **transmissão de tela** por WebRTC (até 10 por
+    sala), com quem está falando destacado e tela cheia. O servidor só repassa
+    a sinalização; voz e vídeo vão direto entre as pessoas.
+  - Backend: `Endpoints/LobbyEndpoints.cs`, `Servicos/CanalLobby.cs`,
+    migração 14. Teste: etapa 20 de `testes/ponta-a-ponta.sh`.

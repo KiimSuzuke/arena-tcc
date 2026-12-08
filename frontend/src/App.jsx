@@ -3,6 +3,7 @@ import {
   BrowserRouter,
   Route,
   Routes,
+  useLocation,
 } from "react-router";
 
 import Inicio from "./pages/inicio/Inicio";
@@ -55,6 +56,7 @@ const Analise = lazy(() => import("./pages/competitivo/Analise"));
 const VerificarEmail = lazy(() => import("./pages/conta/VerificarEmail"));
 const DraftRapido = lazy(() => import("./pages/draft/DraftRapido"));
 const SalaDraft = lazy(() => import("./pages/draft/DraftRapido").then((m) => ({ default: m.SalaDraft })));
+const LobbyApp = lazy(() => import("./lobby/LobbyApp"));
 const BibliotecaTft = lazy(() => import("./pages/tft/BibliotecaTft"));
 const MontadorTft = lazy(() => import("./pages/tft/MontadorTft"));
 const ClassificacaoTft = lazy(() => import("./pages/tft/TorneiosTft"));
@@ -73,13 +75,16 @@ export default function App() {
   return (
     <BrowserRouter>
       <ContaProvider>
-        <Cabecalho />
-        <AvisoVerificacao />
+        <ForaDoLobby>
+          <Cabecalho />
+          <AvisoVerificacao />
+        </ForaDoLobby>
 
         <LimiteDeErro>
         <Suspense fallback={<CarregandoPagina />}>
         <Routes>
           <Route path="/" element={<Inicio />} />
+          <Route path="/lobby/*" element={<LobbyApp />} />
 
           <Route
             path="/dashboard"
@@ -225,12 +230,21 @@ export default function App() {
         </Suspense>
         </LimiteDeErro>
 
-        <RodapeArena />
-        <ChatSuporte />
+        <ForaDoLobby>
+          <RodapeArena />
+          <ChatSuporte />
+        </ForaDoLobby>
       </ContaProvider>
     </BrowserRouter>
   );
 }
+// O Lobby tem layout próprio (estilo Discord): sem o cabeçalho, o rodapé e
+// o chat de suporte do site.
+function ForaDoLobby({ children }) {
+  const { pathname } = useLocation();
+  return pathname === "/lobby" || pathname.startsWith("/lobby/") ? null : children;
+}
+
 function CarregandoPagina() {
   return (
     <main className="conteudo ar-carregando-pagina" aria-busy="true">
