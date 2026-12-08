@@ -17,3 +17,13 @@ if (linhas) manifesto = manifesto.replace("</manifest>", `${linhas}\n    <uses-f
 
 writeFileSync(arquivo, manifesto);
 console.log("Permissões adicionadas:", faltando.join(", ") || "nenhuma (já existiam)");
+
+// Só as arquiteturas dos celulares de verdade: o WebRTC nativo (transmissão
+// de tela) traz bibliotecas grandes e o emulador x86 não precisa ir no APK.
+const gradle = "android/app/build.gradle";
+let app = readFileSync(gradle, "utf8");
+if (!app.includes("abiFilters")) {
+  app = app.replace(/defaultConfig\s*\{/, (inicio) => `${inicio}\n        ndk { abiFilters "arm64-v8a", "armeabi-v7a" }`);
+  writeFileSync(gradle, app);
+  console.log("APK só com arm64-v8a e armeabi-v7a");
+}

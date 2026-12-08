@@ -8,7 +8,8 @@
   },
   "dependencies": {
     "@capacitor/android": "9.1.1",
-    "@capacitor/core": "9.1.1"
+    "@capacitor/core": "9.1.1",
+    "arena-tela-nativa": "file:./plugins/tela-nativa"
   },
   "devDependencies": {
     "@capacitor/assets": "4.0.0",

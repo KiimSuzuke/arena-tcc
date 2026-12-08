@@ -1,0 +1,12 @@
+{
+  "name": "arena-tela-nativa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Transmissão de tela no app Android do ARENA (MediaProjection + WebRTC nativo)",
+  "license": "UNLICENSED",
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}
