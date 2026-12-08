@@ -2008,3 +2008,22 @@ html.lb-html body {
 .lb-raiz select {
   font: inherit;
 }
+
+/* Transmitindo pelo app Android (a própria tela não aparece na telinha) */
+.lb-telinha-nativa {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px;
+  text-align: center;
+}
+
+.lb-telinha-nativa span {
+  font-size: 2rem;
+}
+
+.lb-telinha-nativa small {
+  color: var(--lb-texto-2);
+}

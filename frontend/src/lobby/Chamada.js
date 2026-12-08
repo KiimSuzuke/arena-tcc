@@ -15,19 +15,41 @@ const ICE = [
 // Taxa de bits inicial alta para o vídeo já começar em Full HD (sem isso o
 // navegador começa em ~300 kbit/s e leva muitos segundos para subir).
 function sdpAltaQualidade(sdp) {
-  const tipos = [...sdp.matchAll(/^a=rtpmap:(\d+) (VP8|VP9|H264|AV1)\/90000/gm)].map((m) => m[1]);
+  const tipos = [
+    ...sdp.matchAll(/^a=rtpmap:(\d+) (VP8|VP9|H264|AV1)\/90000/gm),
+  ].map((m) => m[1]);
   let saida = sdp;
   for (const pt of tipos) {
-    const extra = "x-google-start-bitrate=6000;x-google-min-bitrate=2500;x-google-max-bitrate=8000";
+    const extra =
+      "x-google-start-bitrate=6000;x-google-min-bitrate=2500;x-google-max-bitrate=8000";
     const linha = new RegExp(`^a=fmtp:${pt} (.*)$`, "m");
     if (linha.test(saida)) {
-      saida = saida.replace(linha, (l, p) => (p.includes("x-google-start-bitrate") ? l : `a=fmtp:${pt} ${p};${extra}`));
+      saida = saida.replace(linha, (l, p) =>
+        p.includes("x-google-start-bitrate") ? l : `a=fmtp:${pt} ${p};${extra}`,
+      );
     } else {
-      saida = saida.replace(new RegExp(`^(a=rtpmap:${pt} .*)$`, "m"), `$1\r\na=fmtp:${pt} ${extra}`);
+      saida = saida.replace(
+        new RegExp(`^(a=rtpmap:${pt} .*)$`, "m"),
+        `$1\r\na=fmtp:${pt} ${extra}`,
+      );
     }
   }
   return saida;
 }
+
+// App Android do ARENA: o WebView não tem getDisplayMedia(); o app traz a
+// captura de tela nativa (plugin "TelaNativa": MediaProjection + WebRTC
+// nativo). Quem assiste recebe por uma conexão própria só para a tela.
+function pluginTela() {
+  const cap = typeof window === "undefined" ? null : window.Capacitor;
+  if (!cap?.isNativePlatform?.() || cap.getPlatform?.() !== "android")
+    return null;
+  return cap.Plugins?.TelaNativa ?? null;
+}
+
+export const telaNativaDisponivel = () => Boolean(pluginTela());
+export const podeTransmitirTela = () =>
+  Boolean(navigator.mediaDevices?.getDisplayMedia) || telaNativaDisponivel();
 
 class Par {
   constructor(chamada, outroId) {
@@ -39,6 +61,10 @@ class Par {
     this.audio = null;
     this.video = null;
     this.remetenteVideo = null;
+    // Transmissão nativa (app Android) recebida desta pessoa.
+    this.telaRecebida = null;
+    this.videoTela = null;
+    this.filaTela = Promise.resolve();
 
     const pc = new RTCPeerConnection({ iceServers: ICE });
     this.pc = pc;
@@ -63,7 +89,8 @@ class Par {
     };
 
     pc.onicecandidate = ({ candidate }) => {
-      if (candidate) this.enviar({ tipo: "ice", candidato: candidate.toJSON() });
+      if (candidate)
+        this.enviar({ tipo: "ice", candidato: candidate.toJSON() });
     };
 
     pc.onnegotiationneeded = async () => {
@@ -71,7 +98,10 @@ class Par {
         this.fazendoOferta = true;
         const oferta = await pc.createOffer();
         if (pc.signalingState !== "stable") return; // outra negociação começou
-        await pc.setLocalDescription({ type: "offer", sdp: sdpAltaQualidade(oferta.sdp) });
+        await pc.setLocalDescription({
+          type: "offer",
+          sdp: sdpAltaQualidade(oferta.sdp),
+        });
         this.enviar({ tipo: "descricao", sdp: pc.localDescription.toJSON() });
       } catch {
         // tenta de novo na próxima mudança
@@ -115,7 +145,9 @@ class Par {
     const remetente = this.remetenteVideo;
     if (!remetente) return;
     const outros = Math.max(1, this.chamada.pares.size);
-    const maxBitrate = Math.round(Math.max(2_500_000, Math.min(8_000_000, 16_000_000 / outros)));
+    const maxBitrate = Math.round(
+      Math.max(2_500_000, Math.min(8_000_000, 16_000_000 / outros)),
+    );
     const parametros = remetente.getParameters();
     // Antes da negociação ainda não há codificação: ajusta quando estabilizar.
     if (!parametros.encodings?.length) return;
@@ -125,7 +157,8 @@ class Par {
       codificacao.scaleResolutionDownBy = 1;
     }
     // Transmissão: mantém 1920×1080; a taxa alta segura os 60 fps.
-    parametros.degradationPreference = this.chamada.tipoVideo === "tela" ? "maintain-resolution" : "balanced";
+    parametros.degradationPreference =
+      this.chamada.tipoVideo === "tela" ? "maintain-resolution" : "balanced";
     remetente.setParameters(parametros).catch(() => null);
   }
 
@@ -142,13 +175,18 @@ class Par {
   async receber({ tipo, sdp, candidato }) {
     const pc = this.pc;
     if (tipo === "descricao") {
-      const colisao = sdp.type === "offer" && (this.fazendoOferta || pc.signalingState !== "stable");
+      const colisao =
+        sdp.type === "offer" &&
+        (this.fazendoOferta || pc.signalingState !== "stable");
       this.ignorarOferta = !this.educado && colisao;
       if (this.ignorarOferta) return;
       await pc.setRemoteDescription(sdp);
       if (sdp.type === "offer") {
         const resposta = await pc.createAnswer();
-        await pc.setLocalDescription({ type: "answer", sdp: sdpAltaQualidade(resposta.sdp) });
+        await pc.setLocalDescription({
+          type: "answer",
+          sdp: sdpAltaQualidade(resposta.sdp),
+        });
         this.enviar({ tipo: "descricao", sdp: pc.localDescription.toJSON() });
       }
     } else if (tipo === "ice" && candidato) {
@@ -160,7 +198,71 @@ class Par {
     }
   }
 
+  // Mensagens da transmissão nativa, sempre em ordem (oferta antes dos ICE).
+  receberTela(dados) {
+    this.filaTela = this.filaTela
+      .then(() => this.tratarTela(dados))
+      .catch(() => null);
+    return this.filaTela;
+  }
+
+  async tratarTela({ tipo, sdp, candidato }) {
+    if (tipo === "tela-oferta") {
+      // Esta pessoa transmite pelo app Android: conexão só de recebimento.
+      this.encerrarTelaRecebida();
+      const pc = new RTCPeerConnection({ iceServers: ICE });
+      this.telaRecebida = pc;
+      pc.addTransceiver("video", { direction: "recvonly" });
+      pc.ontrack = ({ track, streams }) => {
+        this.videoTela = streams[0] ?? new MediaStream([track]);
+        track.onended = () => {
+          if (this.telaRecebida === pc) this.videoTela = null;
+          this.chamada.notificar();
+        };
+        this.chamada.notificar();
+      };
+      pc.onicecandidate = ({ candidate }) => {
+        if (candidate)
+          this.enviar({ tipo: "tela-ice-r", candidato: candidate.toJSON() });
+      };
+      pc.onconnectionstatechange = () => this.chamada.notificar();
+      await pc.setRemoteDescription(sdp);
+      const resposta = await pc.createAnswer();
+      await pc.setLocalDescription({
+        type: "answer",
+        sdp: sdpAltaQualidade(resposta.sdp),
+      });
+      this.enviar({ tipo: "tela-resposta", sdp: pc.localDescription.toJSON() });
+    } else if (tipo === "tela-ice-e" && candidato) {
+      await this.telaRecebida?.addIceCandidate(candidato);
+    } else if (tipo === "tela-fim") {
+      this.encerrarTelaRecebida();
+      this.chamada.notificar();
+    } else if (tipo === "tela-resposta" && this.chamada.telaNativa) {
+      // Sou eu quem transmite pelo app: entrega a resposta ao módulo nativo.
+      await pluginTela()?.definirResposta({
+        par: String(this.outroId),
+        sdp: sdp.sdp,
+      });
+    } else if (tipo === "tela-ice-r" && candidato && this.chamada.telaNativa) {
+      await pluginTela()?.adicionarCandidato({
+        par: String(this.outroId),
+        candidato,
+      });
+    }
+  }
+
+  encerrarTelaRecebida() {
+    if (!this.telaRecebida) return;
+    this.telaRecebida.ontrack = null;
+    this.telaRecebida.onicecandidate = null;
+    this.telaRecebida.close();
+    this.telaRecebida = null;
+    this.videoTela = null;
+  }
+
   fechar() {
+    this.encerrarTelaRecebida();
     this.pc.ontrack = null;
     this.pc.onsignalingstatechange = null;
     this.pc.onicecandidate = null;
@@ -178,6 +280,8 @@ export class Chamada {
     this.local = null;
     this.videoLocal = null;
     this.tipoVideo = null; // "tela" | "camera"
+    this.telaNativa = false; // transmitindo pelo app Android
+    this.ouvintesNativos = [];
     this.mudo = false;
     this.surdo = false;
     this.falando = new Set();
@@ -195,7 +299,11 @@ export class Chamada {
   async entrar() {
     try {
       this.local = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
         video: false,
       });
       this.monitorarFala(this.eu, this.local);
@@ -217,26 +325,35 @@ export class Chamada {
     if (this.encerrada) return;
     const ids = new Set(participantes.map((p) => p.usuarioId));
     for (const id of ids) {
-      if (id !== this.eu && !this.pares.has(id)) this.pares.set(id, new Par(this, id));
+      if (id !== this.eu && !this.pares.has(id)) this.novoPar(id);
     }
     for (const [id, par] of this.pares) {
       if (!ids.has(id)) {
         par.fechar();
         this.pares.delete(id);
         this.analisadores.delete(id);
+        if (this.telaNativa)
+          pluginTela()
+            ?.fecharPar({ par: String(id) })
+            .catch(() => null);
       }
     }
     for (const par of this.pares.values()) par.ajustarQualidade();
     this.notificar();
   }
 
+  novoPar(id) {
+    const par = new Par(this, id);
+    this.pares.set(id, par);
+    if (this.telaNativa) this.ofertarTelaNativa(id);
+    return par;
+  }
+
   async receberSinal(de, dados) {
     if (this.encerrada) return;
-    let par = this.pares.get(de);
-    if (!par) {
-      par = new Par(this, de);
-      this.pares.set(de, par);
-    }
+    const par = this.pares.get(de) ?? this.novoPar(de);
+    if (typeof dados?.tipo === "string" && dados.tipo.startsWith("tela-"))
+      return par.receberTela(dados);
     try {
       await par.receber(dados);
     } catch {
@@ -276,6 +393,10 @@ export class Chamada {
   }
 
   async compartilharTela() {
+    if (!navigator.mediaDevices?.getDisplayMedia) {
+      if (pluginTela()) return this.compartilharTelaNativa();
+      throw new Error("Este navegador não permite transmitir a tela.");
+    }
     const stream = await navigator.mediaDevices.getDisplayMedia({
       video: {
         width: { ideal: 1920, max: 1920 },
@@ -287,16 +408,66 @@ export class Chamada {
     const faixa = stream.getVideoTracks()[0];
     // Jogo: prioriza a fluidez (60 fps) em vez da nitidez de texto parado.
     if (faixa && "contentHint" in faixa) faixa.contentHint = "motion";
-    await faixa?.applyConstraints({ width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } }).catch(() => null);
+    await faixa
+      ?.applyConstraints({
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+        frameRate: { ideal: 60 },
+      })
+      .catch(() => null);
     this.definirVideo(stream, "tela");
     stream.getVideoTracks()[0].onended = () => {
       if (this.tipoVideo === "tela") this.pararVideo();
     };
   }
 
+  // App Android: captura nativa, enviada a cada pessoa por uma conexão própria.
+  async compartilharTelaNativa() {
+    const tela = pluginTela();
+    if (this.videoLocal || this.telaNativa) this.pararVideo();
+    if (this.ouvintesNativos.length === 0) {
+      this.ouvintesNativos.push(
+        await tela.addListener("candidato", ({ par, candidato }) => {
+          this.pares
+            .get(Number(par))
+            ?.enviar({ tipo: "tela-ice-e", candidato });
+        }),
+        await tela.addListener("parou", () => {
+          if (this.telaNativa) this.pararVideo({ nativoJaParou: true });
+        }),
+      );
+    }
+    await tela.iniciar({ iceServers: ICE, fps: 60, maxBitrate: 8_000_000 });
+    if (this.encerrada) {
+      tela.parar().catch(() => null);
+      return;
+    }
+    this.telaNativa = true;
+    this.tipoVideo = "tela";
+    for (const id of this.pares.keys()) this.ofertarTelaNativa(id);
+    this.publicarEstado();
+    this.notificar();
+  }
+
+  async ofertarTelaNativa(id) {
+    try {
+      const { sdp } = await pluginTela().criarOferta({ par: String(id) });
+      this.pares
+        .get(id)
+        ?.enviar({ tipo: "tela-oferta", sdp: { type: "offer", sdp } });
+    } catch {
+      // a pessoa saiu ou a transmissão parou
+    }
+  }
+
   async ligarCamera() {
+    if (this.telaNativa) this.pararVideo();
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60 } },
+      video: {
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+        frameRate: { ideal: 60 },
+      },
       audio: false,
     });
     this.definirVideo(stream, "camera");
@@ -311,7 +482,15 @@ export class Chamada {
     this.notificar();
   }
 
-  pararVideo() {
+  pararVideo({ nativoJaParou = false } = {}) {
+    if (this.telaNativa) {
+      this.telaNativa = false;
+      if (!nativoJaParou)
+        pluginTela()
+          ?.parar()
+          .catch(() => null);
+      for (const par of this.pares.values()) par.enviar({ tipo: "tela-fim" });
+    }
     this.videoLocal?.getTracks().forEach((t) => t.stop());
     this.videoLocal = null;
     this.tipoVideo = null;
@@ -346,10 +525,18 @@ export class Chamada {
         for (const v of dados) soma += (v - 128) * (v - 128);
         if (Math.sqrt(soma / dados.length) > 6) agora.add(id);
       }
-      const mudou = agora.size !== this.falando.size || [...agora].some((id) => !this.falando.has(id));
+      const mudou =
+        agora.size !== this.falando.size ||
+        [...agora].some((id) => !this.falando.has(id));
       this.falando = agora;
       if (mudou) this.notificar();
     }, 200);
+  }
+
+  // Vídeo que esta pessoa mostra (transmissão nativa tem prioridade).
+  videoDe(id) {
+    const par = this.pares.get(id);
+    return par?.videoTela ?? par?.video ?? null;
   }
 
   conectado(id) {
@@ -360,6 +547,15 @@ export class Chamada {
   async sair() {
     this.encerrada = true;
     window.clearInterval(this.relogioFala);
+    if (this.telaNativa) {
+      this.telaNativa = false;
+      pluginTela()
+        ?.parar()
+        .catch(() => null);
+    }
+    for (const ouvinte of this.ouvintesNativos)
+      Promise.resolve(ouvinte?.remove?.()).catch(() => null);
+    this.ouvintesNativos = [];
     for (const par of this.pares.values()) par.fechar();
     this.pares.clear();
     this.local?.getTracks().forEach((t) => t.stop());
@@ -368,3 +564,9 @@ export class Chamada {
     await lobby.sairVoz(this.sala).catch(() => null);
   }
 }
+
+// A página recarregou no meio de uma transmissão pelo app: encerra a captura
+// que ficou ativa no Android (ninguém mais estaria recebendo).
+pluginTela()
+  ?.parar?.()
+  ?.catch?.(() => null);
