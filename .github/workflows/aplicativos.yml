@@ -185,6 +185,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          # O app do PC envia dist/ e dist-lobby/; junta tudo numa pasta só.
+          find arquivos -mindepth 2 -type f -exec mv -t arquivos {} +
           ls -l arquivos
           if ! gh release view aplicativos > /dev/null 2>&1; then
             gh release create aplicativos --title "Aplicativos do ARENA" --target "$GITHUB_SHA" \
