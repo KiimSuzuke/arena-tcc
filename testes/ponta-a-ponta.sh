@@ -389,7 +389,7 @@ checar "membro manda mensagem no #geral" '[[ $(post /lobby/conversas/$GERAL/mens
 checar "membro comum não cria canal nem apaga o servidor" '[[ $(post /lobby/servidores/$SV/canais "{\"nome\":\"x\"}") == 403 && $(post /lobby/servidores/$SV/excluir) == 403 ]]'
 checar "canal de voz tem bate-papo (como no Discord)" '[[ $(post /lobby/conversas/$VOZ/mensagens "{\"texto\":\"oi da call\"}") == 200 && $(get /lobby/conversas/$VOZ/mensagens | jq -r ".[-1].texto") == "oi da call" ]]'
 COOKIES="$ADMIN_COOKIES"
-checar "não lidas do servidor" '[[ $(get /lobby/estado | jq "[.servidores[] | select(.id == $SV)][0].naoLidas") -eq 1 ]]'
+checar "não lidas do servidor (texto e bate-papo da voz)" '[[ $(get /lobby/estado | jq "[.servidores[] | select(.id == $SV)][0].naoLidas") -eq 2 && $(get /lobby/servidores/$SV | jq "[.servidor.canais[] | select(.chave == \"$VOZ\")][0].naoLidas") -eq 1 ]]'
 checar "moderação cria canal" '[[ $(post /lobby/servidores/$SV/canais "{\"nome\":\"Estratégias LoL\",\"tipo\":\"texto\"}") == 200 && $(get /lobby/servidores/$SV | jq -r ".servidor.canais[-1].nome") == "estratégias-lol" ]]'
 checar "chamada exige estar conectado ao Lobby" '[[ $(post /lobby/voz/$VOZ/entrar) == 409 ]]'
 curl -s -N -b "$COOKIES" "$API/lobby/eventos" > /tmp/lobby_eventos.txt &
