@@ -48,18 +48,27 @@ export function sincronizarCampeoes() {
 }
 
 // Detalhes oficiais (habilidades e história) direto do Data Dragon.
+// Detalhes e habilidades vêm direto do Data Dragon da Riot (não da API do ARENA).
 export async function detalharCampeao(versao, campeaoId, signal) {
-  const resposta = await fetch(
-    `https://ddragon.leagueoflegends.com/cdn/${versao}/data/pt_BR/champion/${encodeURIComponent(campeaoId)}.json`,
-    { signal }
-  );
+  let resposta;
+  try {
+    resposta = await fetch(
+      `https://ddragon.leagueoflegends.com/cdn/${versao}/data/pt_BR/champion/${encodeURIComponent(campeaoId)}.json`,
+      { signal }
+    );
+  } catch (erro) {
+    if (signal?.aborted) throw erro;
+    throw new Error("Não foi possível carregar as habilidades do campeão no Data Dragon da Riot. Tente de novo em instantes.", { cause: erro });
+  }
 
   if (!resposta.ok) {
     throw new Error("Não foi possível carregar os detalhes do campeão.");
   }
 
   const dados = await resposta.json();
-  return dados.data[campeaoId];
+  const detalhe = dados.data?.[campeaoId] ?? Object.values(dados.data ?? {})[0];
+  if (!detalhe) throw new Error("Não foi possível carregar os detalhes do campeão.");
+  return detalhe;
 }
 
 export const POSICOES = [

@@ -85,7 +85,8 @@ public static class Seguranca
                     "style-src 'self' 'unsafe-inline'; " +
                     "img-src 'self' data: blob: https:; " +
                     "font-src 'self' data:; " +
-                    "connect-src 'self'; " +
+                    // Data Dragon da Riot: detalhes e habilidades dos campeões (dados públicos).
+                    "connect-src 'self' https://ddragon.leagueoflegends.com; " +
                     "frame-src https://player.twitch.tv https://www.youtube-nocookie.com https://www.youtube.com; " +
                     "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'";
             }
