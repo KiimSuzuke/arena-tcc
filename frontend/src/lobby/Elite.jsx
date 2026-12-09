@@ -3,16 +3,17 @@ import { useConta } from "../context/ContaContext";
 import { mensagemErro } from "../services/api";
 import { elite as apiElite } from "./LobbyService";
 import { SeloElite } from "./Perfil";
+import Icone from "./Icones";
 
 const VANTAGENS = [
-  { icone: "🖥️", titulo: "Transmissão em Full HD", texto: "1920×1080 a 60 fps (grátis: 1280×720 a 30 fps).", gratis: "720p 30 fps", elite: "1080p 60 fps" },
-  { icone: "😎", titulo: "Emojis em qualquer lugar", texto: "Use os emojis dos seus servidores em todas as conversas.", gratis: "Só no próprio servidor", elite: "Em qualquer conversa" },
-  { icone: "🖼️", titulo: "Imagens maiores", texto: "Envie imagens de até 10 MB.", gratis: "2 MB", elite: "10 MB" },
-  { icone: "✍️", titulo: "Mensagens maiores", texto: "Escreva até 4000 caracteres por mensagem.", gratis: "2000", elite: "4000" },
-  { icone: "🎨", titulo: "Perfil do seu jeito", texto: "Banner em degradê, cor de destaque e decoração animada no avatar.", gratis: "Bio e status", elite: "Banner, cor e decoração" },
-  { icone: "🌈", titulo: "Temas do app", texto: "Meia-noite, Aurora, Sakura, Oceano e Brasa.", gratis: "Padrão", elite: "6 temas" },
-  { icone: "🚀", titulo: "2 impulsos de servidor", texto: "Suba o nível dos seus servidores e libere mais vagas de emoji.", gratis: "—", elite: "2 impulsos" },
-  { icone: "◆", titulo: "Selo Elite", texto: "O selo aparece no seu nome, nas mensagens e no perfil.", gratis: "—", elite: "Selo no perfil" },
+  { icone: "tela", titulo: "Transmissão em Full HD", texto: "1920×1080 a 60 fps (grátis: 1280×720 a 30 fps).", gratis: "720p 30 fps", elite: "1080p 60 fps" },
+  { icone: "emoji", titulo: "Emojis em qualquer lugar", texto: "Use os emojis dos seus servidores em todas as conversas.", gratis: "Só no próprio servidor", elite: "Em qualquer conversa" },
+  { icone: "imagem", titulo: "Imagens maiores", texto: "Envie imagens de até 10 MB.", gratis: "2 MB", elite: "10 MB" },
+  { icone: "editar", titulo: "Mensagens maiores", texto: "Escreva até 4000 caracteres por mensagem.", gratis: "2000", elite: "4000" },
+  { icone: "pincel", titulo: "Perfil do seu jeito", texto: "Banner em degradê, cor de destaque e decoração animada no avatar.", gratis: "Bio e status", elite: "Banner, cor e decoração" },
+  { icone: "estrela", titulo: "Temas do app", texto: "Meia-noite, Aurora, Sakura, Oceano e Brasa.", gratis: "Padrão", elite: "6 temas" },
+  { icone: "foguete", titulo: "2 impulsos de servidor", texto: "Suba o nível dos seus servidores e libere mais vagas de emoji.", gratis: "—", elite: "2 impulsos" },
+  { icone: "diamante", titulo: "Selo Elite", texto: "O selo aparece no seu nome, nas mensagens e no perfil.", gratis: "—", elite: "Selo no perfil" },
 ];
 
 const data = (v) => (v ? new Date(v).toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" }) : "");
@@ -49,7 +50,7 @@ export default function Elite({ app }) {
     <div className="lb-elite">
       <section className="lb-elite-heroi">
         <span className="lb-elite-gema" aria-hidden="true">
-          ◆
+          <Icone nome="diamante" tamanho={44} />
         </span>
         <h1>ARENA Elite</h1>
         <p>Mais qualidade nas transmissões, emojis em qualquer conversa, perfil personalizado e impulsos para os seus servidores.</p>
@@ -86,7 +87,9 @@ export default function Elite({ app }) {
       </section>
 
       <section className="lb-elite-resgatar" aria-labelledby="lb-resgatar-titulo">
-        <h2 id="lb-resgatar-titulo">🎁 Tem um código de presente?</h2>
+        <h2 id="lb-resgatar-titulo">
+          <Icone nome="presente" tamanho={22} /> Tem um código de presente?
+        </h2>
         <form onSubmit={resgatar}>
           <label className="sr-only" htmlFor="lb-codigo-elite">
             Código de presente
@@ -123,7 +126,7 @@ export default function Elite({ app }) {
           {VANTAGENS.map((v) => (
             <li key={v.titulo}>
               <span className="lb-elite-icone" aria-hidden="true">
-                {v.icone}
+                <Icone nome={v.icone} tamanho={26} />
               </span>
               <strong>{v.titulo}</strong>
               <p>{v.texto}</p>

@@ -115,6 +115,9 @@ public static partial class LobbyEndpoints
     private static async Task<List<int>?> Participantes(
         NpgsqlDataSource banco, string chave, int usuarioId, CancellationToken ct, bool exigirTexto = false)
     {
+        // Canais de voz também têm bate-papo (como no Discord): exigirTexto
+        // ficou só por compatibilidade com quem chama.
+        _ = exigirTexto;
         var m = ChaveValida().Match(chave);
         if (!m.Success) return null;
         var id = int.Parse(m.Groups[2].Value);
@@ -124,7 +127,7 @@ public static partial class LobbyEndpoints
               SELECT lm.usuario_id
               FROM public.lobby_canais c
               JOIN public.lobby_membros lm ON lm.servidor_id = c.servidor_id
-              WHERE c.id = $1 {(exigirTexto ? "AND c.tipo = 'texto'" : "")}
+              WHERE c.id = $1
                 AND EXISTS (SELECT 1 FROM public.lobby_membros eu WHERE eu.servidor_id = c.servidor_id AND eu.usuario_id = $2)
               """
             : """
@@ -577,11 +580,11 @@ public static partial class LobbyEndpoints
                 'canais', COALESCE((
                     SELECT jsonb_agg(jsonb_build_object(
                         'id', c.id, 'chave', 'c' || c.id, 'nome', c.nome, 'tipo', c.tipo, 'topico', c.topico,
-                        'naoLidas', CASE WHEN c.tipo = 'texto' THEN (
+                        'naoLidas', (
                             SELECT COUNT(*) FROM public.lobby_mensagens m
                             WHERE m.canal_id = c.id AND m.autor_id <> $2
                               AND m.id > COALESCE((SELECT l.ultima_lida FROM public.lobby_leituras l
-                                                   WHERE l.usuario_id = $2 AND l.chave = 'c' || c.id), 0)) ELSE 0 END
+                                                   WHERE l.usuario_id = $2 AND l.chave = 'c' || c.id), 0))
                     ) ORDER BY c.posicao, c.id)
                     FROM public.lobby_canais c WHERE c.servidor_id = s.id
                 ), '[]'::jsonb),

@@ -4,9 +4,11 @@ import { mensagemErro } from "../services/api";
 import Avatar from "./Avatar";
 import { imagemAnexo, imagemEmoji, lobby } from "./LobbyService";
 import Enquete, { CriarEnquete } from "./Enquete";
+import Icone from "./Icones";
+import { abrirMenu, copiarTexto } from "./menuContexto";
 import TextoFormatado from "./Formatacao";
 import { NomeEstilizado, SeloElite } from "./Perfil";
-import { EMOJIS, EMOJIS_RAPIDOS, dataHora, hora, rotuloDia, textoSimples } from "./utils";
+import { EMOJIS, EMOJIS_RAPIDOS, dataCompleta, dataHora, hora, rotuloDia, textoSimples } from "./utils";
 
 const EMOJI_PROPRIO = /<:([a-z0-9_]{2,32}):(\d{1,9})>/g;
 
@@ -104,6 +106,16 @@ export default function Conversa({
   const [painel, setPainel] = useState(null); // "busca" | "fixadas"
   const [destaque, setDestaque] = useState(null);
   const [revelados, setRevelados] = useState(() => new Set());
+  const [longeDoFim, setLongeDoFim] = useState(false);
+  // Quantas mensagens não lidas havia ao abrir: marca onde começam as "novas".
+  const [naoLidasAoAbrir] = useState(() => {
+    if (chave.startsWith("d")) return estado.diretas.find((d) => d.chave === chave)?.naoLidas ?? 0;
+    for (const s of Object.values(app.servidores)) {
+      const c = s.servidor.canais.find((x) => x.chave === chave);
+      if (c) return c.naoLidas ?? 0;
+    }
+    return 0;
+  });
   const silenciado = app.estaSilenciado(chave, servidorId);
 
   useEffect(() => {
@@ -182,11 +194,35 @@ export default function Conversa({
   async function aoRolar() {
     const lista = listaRef.current;
     noFimRef.current = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 80;
+    const longe = lista.scrollHeight - lista.scrollTop - lista.clientHeight > lista.clientHeight * 1.5;
+    if (longe !== longeDoFim) setLongeDoFim(longe);
     if (lista.scrollTop < 60 && conversa && !conversa.fim && !conversa.carregando) {
       alturaAntes.current = lista.scrollHeight;
       await carregarAntigas(chave).catch(() => (alturaAntes.current = 0));
     }
   }
+
+  const primeiraNova = useMemo(() => {
+    if (!naoLidasAoAbrir) return null;
+    const lista = conversa?.lista ?? [];
+    let faltam = naoLidasAoAbrir;
+    for (let i = lista.length - 1; i >= 0; i--) {
+      if (lista[i].autor.id !== eu.id && --faltam === 0) return lista[i].id;
+    }
+    return null;
+  }, [conversa, naoLidasAoAbrir, eu.id]);
+
+  // Link direto para uma mensagem (#m123): vai até ela ao abrir a conversa.
+  useEffect(() => {
+    const achado = /^#m(\d+)$/.exec(window.location.hash);
+    if (!achado || !carregada) return undefined;
+    const t = window.setTimeout(() => {
+      window.history.replaceState(null, "", window.location.pathname);
+      irPara(Number(achado[1]));
+    }, 0);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [carregada]);
 
   const quemDigita = Object.keys(digitando[chave] ?? {})
     .map((id) => nomes[id])
@@ -233,34 +269,36 @@ export default function Conversa({
           <button
             type="button"
             className="lb-icone"
-            onClick={() => setPainel((p) => (p === "fixadas" ? null : "fixadas"))}
-            aria-pressed={painel === "fixadas"}
-            title="Mensagens fixadas"
-            aria-label="Mensagens fixadas"
-          >
-            📌
-          </button>
-          <button
-            type="button"
-            className="lb-icone"
             onClick={silenciar}
             aria-pressed={silenciado}
-            title={silenciado ? "Ativar notificações" : "Silenciar notificações"}
+            data-dica={silenciado ? "Ativar notificações" : "Silenciar notificações"}
+            data-dica-lado="baixo"
             aria-label={silenciado ? "Ativar notificações desta conversa" : "Silenciar notificações desta conversa"}
           >
-            {silenciado ? "🔕" : "🔔"}
+            <Icone nome={silenciado ? "sinoMudo" : "sino"} tamanho={22} />
           </button>
           <button
             type="button"
             className="lb-icone"
-            onClick={() => setPainel((p) => (p === "busca" ? null : "busca"))}
-            aria-pressed={painel === "busca"}
-            title="Buscar mensagens"
-            aria-label="Buscar mensagens"
+            onClick={() => setPainel((p) => (p === "fixadas" ? null : "fixadas"))}
+            aria-pressed={painel === "fixadas"}
+            data-dica="Mensagens fixadas"
+            data-dica-lado="baixo"
+            aria-label="Mensagens fixadas"
           >
-            🔍
+            <Icone nome="pin" tamanho={22} />
           </button>
           {acoesCabecalho}
+          <button
+            type="button"
+            className="lb-busca-topo"
+            onClick={() => setPainel((p) => (p === "busca" ? null : "busca"))}
+            aria-pressed={painel === "busca"}
+            aria-label="Buscar mensagens"
+          >
+            <span>Buscar</span>
+            <Icone nome="busca" tamanho={16} />
+          </button>
         </div>
       </header>
 
@@ -306,6 +344,11 @@ export default function Conversa({
                 <span>{rotuloDia(m.criadaEm)}</span>
               </div>
             )}
+            {m.id === primeiraNova && (
+              <div className="lb-novas" role="separator" aria-label="Mensagens novas">
+                <span>Novas</span>
+              </div>
+            )}
             <Mensagem
               mensagem={m}
               agrupada={agrupada}
@@ -330,11 +373,29 @@ export default function Conversa({
               onReagir={(emoji) => reagir(m, emoji)}
               onAviso={setAviso}
               onPerfil={onPerfil}
+              linkMensagem={`${window.location.origin}${window.location.pathname}#m${m.id}`}
               limite={app.eliteInfo?.limites?.texto ?? 2000}
             />
           </Fragment>
         ))}
       </div>
+
+      {longeDoFim && (
+        <div className="lb-presente">
+          <span>Você está vendo mensagens mais antigas</span>
+          <button
+            type="button"
+            onClick={() => {
+              const lista = listaRef.current;
+              lista?.scrollTo({ top: lista.scrollHeight, behavior: "smooth" });
+              noFimRef.current = true;
+              setLongeDoFim(false);
+            }}
+          >
+            Pular para o presente
+          </button>
+        </div>
+      )}
 
       <div className="lb-digitando" aria-live="polite">
         {quemDigita.length > 0 && (
@@ -370,12 +431,21 @@ export default function Conversa({
           noFimRef.current = true;
         }}
         onAviso={setAviso}
+        onEditarUltima={() => {
+          const minha = [...(conversa?.lista ?? [])].reverse().find((m) => m.autor.id === eu.id && m.texto);
+          if (!minha) return false;
+          setRespondendo(null);
+          setEditando(minha);
+          return true;
+        }}
       />
       )}
       {aviso && (
         <p className="lb-aviso" role="alert">
           {aviso}
-          <button type="button" onClick={() => setAviso("")} aria-label="Fechar aviso">×</button>
+          <button type="button" onClick={() => setAviso("")} aria-label="Fechar aviso">
+            <Icone nome="fechar" tamanho={16} />
+          </button>
         </p>
       )}
     </section>
@@ -401,6 +471,7 @@ function Mensagem({
   onAviso,
   onPerfil,
   limite,
+  linkMensagem,
 }) {
   const [paleta, setPaleta] = useState(false);
   const mencao = mensagem.texto.toLowerCase().includes(`@${eu.nome.toLowerCase()}`);
@@ -410,17 +481,35 @@ function Mensagem({
     return (
       <article className="lb-mensagem lb-mensagem-bloqueada" id={`lb-msg-${mensagem.id}`} aria-label="Mensagem de alguém que você bloqueou">
         <p>
-          <span aria-hidden="true">🚫</span> Mensagem de alguém que você bloqueou.{" "}
+          <Icone nome="bloquear" tamanho={16} /> Mensagem de alguém que você bloqueou.{" "}
           <button type="button" className="lb-link" onClick={onRevelar}>Mostrar</button>
         </p>
       </article>
     );
   }
 
+  // Menu do botão direito (e do botão "Mais"), como no Discord.
+  function menu(e) {
+    if (editando || window.getSelection()?.toString()) return;
+    abrirMenu(e, [
+      { rotulo: "Adicionar reação", icone: "reagir", acao: () => setPaleta(true) },
+      ...(minha && mensagem.texto ? [{ rotulo: "Editar mensagem", icone: "editar", acao: onEditar }] : []),
+      ...(podeFixar ? [{ rotulo: mensagem.fixada ? "Desafixar mensagem" : "Fixar mensagem", icone: "pin", acao: onFixar }] : []),
+      { rotulo: "Responder", icone: "responder", acao: onResponder },
+      { separador: true },
+      ...(mensagem.texto ? [{ rotulo: "Copiar texto", icone: "copiar", acao: () => copiarTexto(mensagem.texto) }] : []),
+      { rotulo: "Copiar link da mensagem", icone: "link", acao: () => copiarTexto(linkMensagem) },
+      ...(podeExcluir ? [{ separador: true }, { rotulo: "Excluir mensagem", icone: "lixeira", perigo: true, acao: onExcluir }] : []),
+      { separador: true },
+      { rotulo: "Copiar ID da mensagem", icone: "copiar", acao: () => copiarTexto(String(mensagem.id)) },
+    ]);
+  }
+
   return (
     <article
       className="lb-mensagem"
       id={`lb-msg-${mensagem.id}`}
+      onContextMenu={menu}
       data-agrupada={agrupada || undefined}
       data-mencao={mencao || undefined}
       data-destaque={destaque || undefined}
@@ -428,13 +517,16 @@ function Mensagem({
     >
       {mensagem.respondeA && (
         <p className="lb-citacao">
-          <span aria-hidden="true">↪</span> <strong>@{mensagem.respondeA.autor}</strong> {textoSimples(mensagem.respondeA.texto)}
+          <span className="lb-citacao-linha" aria-hidden="true" />
+          <strong>@{mensagem.respondeA.autor}</strong> <span className="lb-citacao-texto">{textoSimples(mensagem.respondeA.texto)}</span>
         </p>
       )}
 
       <div className="lb-mensagem-linha">
         {agrupada ? (
-          <time className="lb-hora-lateral" dateTime={mensagem.criadaEm}>{hora(mensagem.criadaEm)}</time>
+          <time className="lb-hora-lateral" dateTime={mensagem.criadaEm} data-dica={dataCompleta(mensagem.criadaEm)}>
+            {hora(mensagem.criadaEm)}
+          </time>
         ) : (
           <button type="button" className="lb-avatar-botao" onClick={() => onPerfil?.(mensagem.autor.id)}>
             <Avatar usuario={mensagem.autor} tamanho={40} />
@@ -449,11 +541,21 @@ function Mensagem({
                 <NomeEstilizado nome={mensagem.autor.nome} estilo={mensagem.autor.estiloNome} />
               </button>
               {mensagem.autor.elite && <SeloElite />}
-              <time dateTime={mensagem.criadaEm}>{dataHora(mensagem.criadaEm)}</time>
-              {mensagem.fixada && <span className="lb-fixada" title="Mensagem fixada">📌</span>}
+              <time dateTime={mensagem.criadaEm} data-dica={dataCompleta(mensagem.criadaEm)}>
+                {dataHora(mensagem.criadaEm)}
+              </time>
+              {mensagem.fixada && (
+                <span className="lb-fixada" data-dica="Mensagem fixada">
+                  <Icone nome="pin" tamanho={14} />
+                </span>
+              )}
             </p>
           )}
-          {agrupada && mensagem.fixada && <span className="lb-fixada lb-fixada-agrupada" title="Mensagem fixada">📌</span>}
+          {agrupada && mensagem.fixada && (
+            <span className="lb-fixada lb-fixada-agrupada" data-dica="Mensagem fixada">
+              <Icone nome="pin" tamanho={14} />
+            </span>
+          )}
 
           {editando ? (
             <EditarMensagem mensagem={mensagem} onFim={onCancelarEdicao} onAviso={onAviso} limite={limite} />
@@ -508,17 +610,25 @@ function Mensagem({
 
       <div className="lb-acoes-mensagem" role="toolbar" aria-label="Ações da mensagem">
         {EMOJIS_RAPIDOS.slice(0, 3).map((e) => (
-          <button key={e} type="button" onClick={() => onReagir(e)} aria-label={`Reagir com ${e}`}>{e}</button>
+          <button key={e} type="button" className="lb-acao-emoji" onClick={() => onReagir(e)} aria-label={`Reagir com ${e}`}>
+            {e}
+          </button>
         ))}
-        <button type="button" onClick={() => setPaleta((v) => !v)} aria-label="Mais reações" aria-expanded={paleta}>☺</button>
-        <button type="button" onClick={onResponder} aria-label="Responder">↩</button>
-        {podeFixar && (
-          <button type="button" onClick={onFixar} aria-label={mensagem.fixada ? "Desafixar" : "Fixar"} aria-pressed={mensagem.fixada}>
-            📌
+        <span className="lb-acoes-separador" aria-hidden="true" />
+        <button type="button" onClick={() => setPaleta((v) => !v)} aria-label="Adicionar reação" data-dica="Adicionar reação" aria-expanded={paleta}>
+          <Icone nome="reagir" tamanho={20} />
+        </button>
+        {minha && mensagem.texto && (
+          <button type="button" onClick={onEditar} aria-label="Editar" data-dica="Editar">
+            <Icone nome="editar" tamanho={20} />
           </button>
         )}
-        {minha && mensagem.texto && <button type="button" onClick={onEditar} aria-label="Editar">✎</button>}
-        {podeExcluir && <button type="button" onClick={onExcluir} aria-label="Excluir" className="lb-perigo">🗑</button>}
+        <button type="button" onClick={onResponder} aria-label="Responder" data-dica="Responder">
+          <Icone nome="responder" tamanho={20} />
+        </button>
+        <button type="button" onClick={menu} aria-label="Mais" data-dica="Mais" aria-haspopup="menu">
+          <Icone nome="pontos" tamanho={20} />
+        </button>
         {paleta && (
           <div className="lb-paleta">
             {EMOJIS_RAPIDOS.map((e) => (
@@ -543,7 +653,7 @@ function Mensagem({
 
 // Resumo de uma mensagem nas listas (fixadas e busca).
 function MensagemResumo({ m, local, termo }) {
-  const texto = textoSimples(m.texto) || (m.enquete ? `📊 ${m.enquete.pergunta}` : m.anexos?.length ? "🖼️ Imagem" : "");
+  const texto = textoSimples(m.texto) || (m.enquete ? `Enquete: ${m.enquete.pergunta}` : m.anexos?.length ? "Imagem" : "");
   return (
     <>
       <span className="lb-resumo-topo">
@@ -596,15 +706,19 @@ function PainelFixadas({ chave, versao, podeFixar, onIr, onFechar, onAviso }) {
   return (
     <aside className="lb-painel-conversa" aria-label="Mensagens fixadas">
       <header>
-        <h2>📌 Mensagens fixadas</h2>
-        <button type="button" className="lb-icone" onClick={onFechar} aria-label="Fechar mensagens fixadas">✕</button>
+        <h2>
+          <Icone nome="pin" tamanho={20} /> Mensagens fixadas
+        </h2>
+        <button type="button" className="lb-icone" onClick={onFechar} aria-label="Fechar mensagens fixadas">
+          <Icone nome="fechar" tamanho={18} />
+        </button>
       </header>
       {erro && <p className="lb-aviso-inline" role="alert">{erro}</p>}
       {!lista && !erro && <p className="lb-dica" role="status">Carregando…</p>}
       {lista?.length === 0 && (
         <p className="lb-dica">
           Nenhuma mensagem fixada.{" "}
-          {podeFixar ? "Passe o mouse numa mensagem e toque em 📌 para fixar." : "A moderação do servidor fixa as mensagens importantes."}
+          {podeFixar ? "Clique com o botão direito numa mensagem e escolha “Fixar mensagem”." : "A moderação do servidor fixa as mensagens importantes."}
         </p>
       )}
       <ul>
@@ -659,8 +773,12 @@ function PainelBusca({ chave, titulo, servidorId, onIr, onFechar }) {
   return (
     <aside className="lb-painel-conversa" aria-label="Buscar mensagens">
       <header>
-        <h2>🔍 Buscar</h2>
-        <button type="button" className="lb-icone" onClick={onFechar} aria-label="Fechar busca">✕</button>
+        <h2>
+          <Icone nome="busca" tamanho={20} /> Buscar
+        </h2>
+        <button type="button" className="lb-icone" onClick={onFechar} aria-label="Fechar busca">
+          <Icone nome="fechar" tamanho={18} />
+        </button>
       </header>
       <form className="lb-busca-form" role="search" onSubmit={(e) => e.preventDefault()}>
         <label className="sr-only" htmlFor={`lb-busca-${chave}`}>Buscar mensagens</label>
@@ -745,7 +863,7 @@ function EditarMensagem({ mensagem, onFim, onAviso, limite = 2000 }) {
   );
 }
 
-function Compositor({ app, servidorId, chave, destino, respondendo, onCancelarResposta, onEnviado, onAviso }) {
+function Compositor({ app, servidorId, chave, destino, respondendo, onCancelarResposta, onEnviado, onAviso, onEditarUltima }) {
   const [texto, setTexto] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [emojis, setEmojis] = useState(false);
@@ -891,8 +1009,12 @@ function Compositor({ app, servidorId, chave, destino, respondendo, onCancelarRe
     >
       {respondendo && (
         <div className="lb-respondendo">
-          Respondendo a <strong>{respondendo.autor.nome}</strong>
-          <button type="button" onClick={onCancelarResposta} aria-label="Cancelar resposta">×</button>
+          <span>
+            Respondendo a <strong>{respondendo.autor.nome}</strong>
+          </span>
+          <button type="button" onClick={onCancelarResposta} aria-label="Cancelar resposta">
+            <Icone nome="fechar" tamanho={16} />
+          </button>
         </div>
       )}
       {criandoEnquete && <CriarEnquete onCriar={publicarEnquete} onFechar={() => setCriandoEnquete(false)} />}
@@ -903,15 +1025,15 @@ function Compositor({ app, servidorId, chave, destino, respondendo, onCancelarRe
               <img src={a.previa} alt={a.nome} />
               {!a.id && <span className="lb-anexo-carregando" role="status">Enviando…</span>}
               <button type="button" onClick={() => removerAnexo(a.local)} aria-label={`Tirar ${a.nome}`}>
-                ×
+                <Icone nome="lixeira" tamanho={16} />
               </button>
             </li>
           ))}
         </ul>
       )}
       <div className="lb-caixa">
-        <button type="button" className="lb-botao-emoji lb-botao-anexo" onClick={() => arquivoRef.current?.click()} aria-label="Enviar imagem">
-          ＋
+        <button type="button" className="lb-botao-emoji lb-botao-anexo" onClick={() => arquivoRef.current?.click()} aria-label="Enviar imagem" data-dica="Enviar imagem">
+          <Icone nome="maisCirculo" tamanho={24} />
         </button>
         <input
           ref={arquivoRef}
@@ -946,6 +1068,8 @@ function Compositor({ app, servidorId, chave, destino, respondendo, onCancelarRe
               enviar();
             }
             if (e.key === "Escape") onCancelarResposta();
+            // ↑ com a caixa vazia edita a sua última mensagem (como no Discord).
+            if (e.key === "ArrowUp" && !texto && onEditarUltima?.()) e.preventDefault();
           }}
         />
         {restantes < 200 && (
@@ -959,12 +1083,12 @@ function Compositor({ app, servidorId, chave, destino, respondendo, onCancelarRe
           onClick={() => setCriandoEnquete((v) => !v)}
           aria-label="Criar enquete"
           aria-expanded={criandoEnquete}
-          title="Criar enquete"
+          data-dica="Criar enquete"
         >
-          📊
+          <Icone nome="enquete" tamanho={22} />
         </button>
-        <button type="button" className="lb-botao-emoji" onClick={abrirEmojis} aria-label="Emojis" aria-expanded={emojis}>
-          😊
+        <button type="button" className="lb-botao-emoji" onClick={abrirEmojis} aria-label="Emojis" aria-expanded={emojis} data-dica="Escolher emoji">
+          <Icone nome="emoji" tamanho={22} />
         </button>
         <button
           type="button"
@@ -972,8 +1096,9 @@ function Compositor({ app, servidorId, chave, destino, respondendo, onCancelarRe
           onClick={enviar}
           disabled={(!texto.trim() && prontos.length === 0) || enviando || enviandoAnexo}
           aria-label="Enviar"
+          data-dica="Enviar"
         >
-          ➤
+          <Icone nome="enviar" tamanho={20} />
         </button>
         {emojis && (
           <div className="lb-seletor-emoji" role="dialog" aria-label="Escolher emoji">
@@ -983,7 +1108,11 @@ function Compositor({ app, servidorId, chave, destino, respondendo, onCancelarRe
                 <section key={id} className="lb-emojis-grupo" aria-label={`Emojis de ${grupo.nome}`}>
                   <h3>
                     {grupo.nome}
-                    {!liberado && <span title="Use emojis de outros servidores com o ARENA Elite"> ◆ Elite</span>}
+                    {!liberado && (
+                      <span className="lb-emoji-bloqueado" data-dica="Use emojis de outros servidores com o ARENA Elite">
+                        <Icone nome="cadeado" tamanho={12} /> Elite
+                      </span>
+                    )}
                   </h3>
                   <div className="lb-emojis-grade">
                     {grupo.lista.map((e) => (

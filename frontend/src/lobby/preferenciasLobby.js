@@ -18,6 +18,9 @@ export const PADRAO_LOBBY = {
   supressaoRuido: true,
   cancelamentoEco: true,
   ganhoAutomatico: true,
+  mudoAoEntrar: false, // microfone e áudio do painel do usuário (como no Discord)
+  surdoAoEntrar: false,
+  categoriasFechadas: [], // categorias de canais recolhidas ("s1-texto")
 };
 
 let cache = null;

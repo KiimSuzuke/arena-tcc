@@ -13,6 +13,7 @@ import { elite as apiElite, lobby, novaVersaoFoto } from "./LobbyService";
 import { EfeitoPerfil, NomeEstilizado, SeloElite, SeloEquipe } from "./Perfil";
 import { audioDoMicrofone, salvarPreferenciasLobby, usePreferenciasLobby } from "./preferenciasLobby";
 import { DECORACOES, EFEITOS, ESTILOS_NOME, NOME_STATUS, TEMAS, fundoBanner } from "./utils";
+import Icone from "./Icones";
 
 // Configurações do usuário no estilo do Discord: menu de seções à esquerda,
 // conteúdo à direita, busca, fechar com Esc e aviso de alterações não salvas.
@@ -21,28 +22,28 @@ const GRUPOS = [
   {
     nome: "Configurações de usuário",
     itens: [
-      { id: "conta", nome: "Minha conta", icone: "👤", busca: "conta e-mail email senha foto nome excluir dados segurança" },
-      { id: "perfis", nome: "Perfis", icone: "🪪", busca: "perfil bio sobre mim status pronomes banner decoração estilo nome efeito tema" },
-      { id: "privacidade", nome: "Privacidade e segurança", icone: "🛡️", busca: "privacidade mensagens diretas pedidos amizade bloqueados" },
-      { id: "conexoes", nome: "Conexões", icone: "🔗", busca: "conexões google riot vincular login" },
+      { id: "conta", nome: "Minha conta", icone: "amigos", busca: "conta e-mail email senha foto nome excluir dados segurança" },
+      { id: "perfis", nome: "Perfis", icone: "cartao", busca: "perfil bio sobre mim status pronomes banner decoração estilo nome efeito tema" },
+      { id: "privacidade", nome: "Privacidade e segurança", icone: "escudo", busca: "privacidade mensagens diretas pedidos amizade bloqueados" },
+      { id: "conexoes", nome: "Conexões", icone: "link", busca: "conexões google riot vincular login" },
     ],
   },
   {
     nome: "Cobrança",
     itens: [
-      { id: "elite", nome: "ARENA Elite", icone: "◆", busca: "elite nitro assinatura plano premium" },
-      { id: "impulsos", nome: "Impulso de servidor", icone: "🚀", busca: "impulso boost servidor nível" },
-      { id: "presentes", nome: "Inventário de presentes", icone: "🎁", busca: "presente código resgatar gift" },
+      { id: "elite", nome: "ARENA Elite", icone: "diamante", busca: "elite nitro assinatura plano premium" },
+      { id: "impulsos", nome: "Impulso de servidor", icone: "foguete", busca: "impulso boost servidor nível" },
+      { id: "presentes", nome: "Inventário de presentes", icone: "presente", busca: "presente código resgatar gift" },
     ],
   },
   {
     nome: "Configurações do aplicativo",
     itens: [
-      { id: "aparencia", nome: "Aparência", icone: "🎨", busca: "aparência tema densidade fonte compacta cores" },
-      { id: "acessibilidade", nome: "Acessibilidade", icone: "♿", busca: "acessibilidade contraste movimento animações texto links leitura" },
-      { id: "voz", nome: "Voz e vídeo", icone: "🎙️", busca: "voz vídeo microfone câmera alto-falante saída ruído eco ganho teste" },
-      { id: "notificacoes", nome: "Notificações", icone: "🔔", busca: "notificações som área de trabalho desktop menções chamada" },
-      { id: "atalhos", nome: "Atalhos de teclado", icone: "⌨️", busca: "atalhos teclado enter esc" },
+      { id: "aparencia", nome: "Aparência", icone: "pincel", busca: "aparência tema densidade fonte compacta cores" },
+      { id: "acessibilidade", nome: "Acessibilidade", icone: "acessibilidade", busca: "acessibilidade contraste movimento animações texto links leitura" },
+      { id: "voz", nome: "Voz e vídeo", icone: "microfone", busca: "voz vídeo microfone câmera alto-falante saída ruído eco ganho teste" },
+      { id: "notificacoes", nome: "Notificações", icone: "sino", busca: "notificações som área de trabalho desktop menções chamada" },
+      { id: "atalhos", nome: "Atalhos de teclado", icone: "teclado", busca: "atalhos teclado enter esc" },
     ],
   },
 ];
@@ -115,14 +116,14 @@ export default function Configuracoes({ app, secaoInicial = "conta", onFechar })
           <div className="lb-config-menu-topo">
             <h2>Configurações</h2>
             <button type="button" className="lb-icone" onClick={fechar} aria-label="Fechar configurações">
-              ✕
+              <Icone nome="fechar" tamanho={20} />
             </button>
           </div>
           <button type="button" className="lb-config-eu" onClick={() => ir("perfis")}>
             <Avatar usuario={eu} tamanho={40} decoracao={app.ehElite ? app.meuPerfil?.decoracao : undefined} />
             <span>
               <strong>{eu.nome}</strong>
-              <small>Editar perfis ✏️</small>
+              <small>Editar perfis</small>
             </span>
           </button>
           <label className="sr-only" htmlFor="lb-config-busca">
@@ -146,7 +147,7 @@ export default function Configuracoes({ app, secaoInicial = "conta", onFechar })
                 {g.itens.map((i) => (
                   <li key={i.id}>
                     <button type="button" aria-current={secao === i.id && !noMenu ? "page" : undefined} data-ativo={secao === i.id || undefined} onClick={() => ir(i.id)}>
-                      <span aria-hidden="true">{i.icone}</span> {i.nome}
+                      <Icone nome={i.icone} tamanho={18} /> {i.nome}
                       {i.id === "elite" && app.ehElite && <SeloElite />}
                     </button>
                   </li>
@@ -173,7 +174,9 @@ export default function Configuracoes({ app, secaoInicial = "conta", onFechar })
           </button>
           <h2 id="lb-config-titulo">{atual.nome}</h2>
           <button type="button" className="lb-config-fechar" onClick={fechar}>
-            <span aria-hidden="true">✕</span>
+            <span aria-hidden="true">
+              <Icone nome="fechar" tamanho={18} />
+            </span>
             <small aria-hidden="true">ESC</small>
             <span className="sr-only">Fechar configurações</span>
           </button>
@@ -489,7 +492,9 @@ function SecaoConta({ app, usuario, onIr }) {
       <section className="lb-config-bloco" aria-labelledby="lb-config-status">
         <h3 id="lb-config-status">Status da conta</h3>
         <div className="lb-config-status">
-          <span aria-hidden="true">✅</span>
+          <span className="lb-config-status-icone" aria-hidden="true">
+            <Icone nome="check" tamanho={20} />
+          </span>
           <div>
             <strong>Conta ativa</strong>
             <p>
@@ -928,7 +933,7 @@ function SecaoImpulsos({ app, onIr }) {
     <>
       <section className="lb-config-bloco lb-config-impulsos">
         <div className="lb-config-impulsos-topo">
-          <span aria-hidden="true">🚀</span>
+          <Icone nome="foguete" tamanho={34} />
           <div>
             <strong>
               {usados} de {total} impulsos em uso
@@ -950,7 +955,7 @@ function SecaoImpulsos({ app, onIr }) {
             {meus.map((s, i) => (
               <li key={`${s.servidorId}-${i}`}>
                 <span className="lb-config-icone-servidor" aria-hidden="true">
-                  🚀
+                  <Icone nome="foguete" tamanho={16} />
                 </span>
                 <div className="lb-amigo-info">
                   <strong>{s.nome}</strong>
@@ -1297,7 +1302,7 @@ function SecaoVoz({ app }) {
           ))}
         </select>
         <div className="lb-config-video">
-          {cameraTeste ? <video ref={video} autoPlay playsInline muted aria-label="Prévia da câmera" /> : <span aria-hidden="true">📷</span>}
+          {cameraTeste ? <video ref={video} autoPlay playsInline muted aria-label="Prévia da câmera" /> : <Icone nome="video" tamanho={40} />}
         </div>
         <button type="button" className="lb-botao lb-botao-secundario" onClick={testarCamera}>
           {cameraTeste ? "Parar a prévia" : "Testar vídeo"}
@@ -1383,11 +1388,14 @@ function SecaoNotificacoes() {
 }
 
 const ATALHOS = [
+  ["Ctrl + K", "Troca rápida: ir para qualquer conversa, canal ou servidor"],
+  ["↑", "Editar a sua última mensagem (com a caixa vazia)"],
   ["Enter", "Enviar a mensagem"],
   ["Shift + Enter", "Pular linha na mensagem"],
   ["Esc", "Cancelar resposta, edição, enquete ou fechar janelas"],
   ["Enter (editando)", "Salvar a mensagem editada"],
   ["Ctrl + V", "Colar uma imagem para enviar"],
+  ["Shift + F10", "Abrir o menu de opções do item focado (como o botão direito)"],
   ["Tab / Shift + Tab", "Andar pelos botões e campos"],
 ];
 

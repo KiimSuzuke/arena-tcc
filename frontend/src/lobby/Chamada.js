@@ -1,5 +1,5 @@
 import { lobby } from "./LobbyService";
-import { audioDoMicrofone, lerPreferenciasLobby } from "./preferenciasLobby";
+import { audioDoMicrofone, lerPreferenciasLobby, salvarPreferenciasLobby } from "./preferenciasLobby";
 
 // Chamada de voz com transmissão de tela e câmera (WebRTC em malha: cada
 // pessoa conecta direto com as outras; até 10 por sala). O servidor do
@@ -351,6 +351,12 @@ export class Chamada {
       this.mudo = true;
     }
 
+    // Microfone e áudio desligados no painel do usuário continuam assim na chamada.
+    const { mudoAoEntrar, surdoAoEntrar } = lerPreferenciasLobby();
+    if (surdoAoEntrar) this.surdo = true;
+    if (surdoAoEntrar || mudoAoEntrar) this.mudo = true;
+    this.local.getAudioTracks().forEach((t) => (t.enabled = !this.mudo));
+
     const resposta = await lobby.entrarVoz(this.sala);
     this.atualizarParticipantes(resposta.participantes);
     await this.publicarEstado();
@@ -414,6 +420,7 @@ export class Chamada {
     this.mudo = !this.mudo;
     if (!this.mudo && this.surdo) this.surdo = false;
     this.local?.getAudioTracks().forEach((t) => (t.enabled = !this.mudo));
+    salvarPreferenciasLobby({ mudoAoEntrar: this.mudo, surdoAoEntrar: this.surdo });
     this.publicarEstado();
     this.notificar();
   }
@@ -425,6 +432,7 @@ export class Chamada {
       this.mudo = true;
       this.local?.getAudioTracks().forEach((t) => (t.enabled = false));
     }
+    salvarPreferenciasLobby({ mudoAoEntrar: this.mudo, surdoAoEntrar: this.surdo });
     this.publicarEstado();
     this.notificar();
   }

@@ -264,3 +264,21 @@ Migração `2026-12-08_17_lobby_configuracoes.sql`; testes na etapa 23 do `teste
 - **Nota pessoal** no perfil de outra pessoa (só quem escreveu vê).
 - **Equipe ARENA:** administradores ganham ARENA Elite vitalício e o selo ⚡ no perfil.
   O painel do Elite também concede Elite vitalício a qualquer conta.
+
+## Lobby com o visual do Discord e chamadas sem queda (8/12/2026)
+
+- **Correção importante:** o site recriava o Lobby inteiro a cada troca de
+  endereço (o `LimiteDeErro` usava o caminho como chave). Por isso era preciso
+  clicar duas vezes no canal de voz, e trocar de canal durante uma chamada ou
+  transmissão derrubava a chamada da tela. Agora o Lobby fica montado: um clique
+  entra na voz e dá para conversar em qualquer canal com a chamada ligada.
+- **Bate-papo no canal de voz**, ao lado da chamada (como no Discord).
+- **Visual:** paleta e tipografia do Discord, ícones em SVG (sem emojis como
+  ícones), barra de servidores com indicador lateral, categorias recolhíveis,
+  barra de ações flutuante nas mensagens, linha curva nas respostas, separador
+  "Novas", "Pular para o presente", painel do usuário com microfone e áudio.
+- **Novos atalhos e menus:** dicas ao passar o mouse, menu do botão direito em
+  mensagens, canais, conversas, servidores e membros, troca rápida (Ctrl+K),
+  ↑ para editar a última mensagem, link direto para uma mensagem.
+- **Formatação:** títulos (`#`, `##`, `###`), listas (`-`) e texto pequeno (`-#`).
+- Microfone e áudio desligados no painel continuam assim ao entrar numa chamada.

@@ -4,6 +4,7 @@ import { mensagemErro } from "../services/api";
 import Avatar from "./Avatar";
 import { lobby } from "./LobbyService";
 import { NOME_STATUS } from "./utils";
+import Icone from "./Icones";
 
 const ABAS = [
   { id: "online", nome: "Disponível" },
@@ -47,7 +48,9 @@ export default function Amigos({ app, onLigar }) {
   return (
     <section className="lb-conversa" aria-label="Amigos">
       <header className="lb-topo">
-        <span className="lb-topo-icone" aria-hidden="true">👥</span>
+        <span className="lb-topo-icone" aria-hidden="true">
+          <Icone nome="amigos" tamanho={24} />
+        </span>
         <h1>Amigos</h1>
         <div className="lb-abas" role="tablist" aria-label="Lista de amigos">
           {ABAS.map((a) => (
@@ -111,12 +114,12 @@ export default function Amigos({ app, onLigar }) {
                   </div>
                   <div className="lb-amigo-acoes">
                     {!a.enviada && (
-                      <button type="button" className="lb-ok" onClick={() => acao(() => lobby.aceitarAmizade(a.usuario.id))} aria-label={`Aceitar ${a.usuario.nome}`}>
-                        ✓
+                      <button type="button" className="lb-ok" onClick={() => acao(() => lobby.aceitarAmizade(a.usuario.id))} aria-label={`Aceitar ${a.usuario.nome}`} data-dica="Aceitar">
+                        <Icone nome="check" tamanho={20} />
                       </button>
                     )}
-                    <button type="button" className="lb-perigo" onClick={() => acao(() => lobby.removerAmizade(a.usuario.id), "Pedido removido.")} aria-label={`${a.enviada ? "Cancelar pedido para" : "Recusar"} ${a.usuario.nome}`}>
-                      ✕
+                    <button type="button" className="lb-perigo" onClick={() => acao(() => lobby.removerAmizade(a.usuario.id), "Pedido removido.")} aria-label={`${a.enviada ? "Cancelar pedido para" : "Recusar"} ${a.usuario.nome}`} data-dica={a.enviada ? "Cancelar" : "Recusar"}>
+                      <Icone nome="fechar" tamanho={20} />
                     </button>
                   </div>
                 </li>
@@ -146,14 +149,14 @@ export default function Amigos({ app, onLigar }) {
                     <small>{NOME_STATUS[presenca(a.usuario.id)]}</small>
                   </div>
                   <div className="lb-amigo-acoes">
-                    <button type="button" onClick={() => conversar(a.usuario.id)} aria-label={`Conversar com ${a.usuario.nome}`} title="Mensagem">
-                      💬
+                    <button type="button" onClick={() => conversar(a.usuario.id)} aria-label={`Conversar com ${a.usuario.nome}`} data-dica="Mensagem">
+                      <Icone nome="inicio" tamanho={20} />
                     </button>
-                    <button type="button" onClick={() => onLigar(a.usuario.id)} aria-label={`Ligar para ${a.usuario.nome}`} title="Chamada de voz">
-                      📞
+                    <button type="button" onClick={() => onLigar(a.usuario.id)} aria-label={`Ligar para ${a.usuario.nome}`} data-dica="Chamada de voz">
+                      <Icone nome="telefone" tamanho={20} />
                     </button>
-                    <button type="button" className="lb-perigo" onClick={() => acao(() => lobby.removerAmizade(a.usuario.id), "Amizade desfeita.")} aria-label={`Desfazer amizade com ${a.usuario.nome}`} title="Desfazer amizade">
-                      ✕
+                    <button type="button" className="lb-perigo" onClick={() => acao(() => lobby.removerAmizade(a.usuario.id), "Amizade desfeita.")} aria-label={`Desfazer amizade com ${a.usuario.nome}`} data-dica="Desfazer amizade">
+                      <Icone nome="fechar" tamanho={20} />
                     </button>
                   </div>
                 </li>

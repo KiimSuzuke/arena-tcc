@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import Avatar from "./Avatar";
 import { podeTransmitirTela } from "./Chamada";
 import { usePreferenciasLobby } from "./preferenciasLobby";
+import Icone from "./Icones";
 
 function Midia({ stream, tipo = "video", mudo = false, className, rotulo }) {
   const ref = useRef(null);
@@ -101,8 +102,7 @@ export default function PainelChamada({
             rotulo={`Transmissão de ${focada.usuario.nome}`}
           />
           <div className="lb-telinha-rotulo">
-            {focada.tela ? "🖥️ " : "📷 "}
-            {focada.usuario.nome}
+            <Icone nome={focada.tela ? "tela" : "video"} tamanho={14} /> {focada.usuario.nome}
           </div>
           <div className="lb-destaque-acoes">
             <button
@@ -138,7 +138,7 @@ export default function PainelChamada({
               </button>
             ) : p.telaNativa ? (
               <div className="lb-telinha-nativa">
-                <span aria-hidden="true">📱</span>
+                <Icone nome="celular" tamanho={32} />
                 <strong>Você está transmitindo a tela</strong>
                 <small>Os outros veem o que aparece no seu celular.</small>
               </div>
@@ -156,17 +156,10 @@ export default function PainelChamada({
                 {p.ehEu ? " (você)" : ""}
               </span>
               {p.mudo && (
-                <span
-                  aria-label="microfone desligado"
-                  title="Microfone desligado"
-                >
-                  🔇
-                </span>
+                <Icone nome="microfoneMudo" tamanho={14} titulo="microfone desligado" />
               )}
               {p.surdo && (
-                <span aria-label="áudio desligado" title="Áudio desligado">
-                  🙉
-                </span>
+                <Icone nome="foneMudo" tamanho={14} titulo="áudio desligado" />
               )}
               {p.conectando && (
                 <span className="lb-conectando">conectando…</span>
@@ -179,7 +172,7 @@ export default function PainelChamada({
                 onClick={() => telaCheia(p.usuarioId)}
                 aria-label={`Tela cheia: ${p.usuario.nome}`}
               >
-                ⛶
+                <Icone nome="tela_cheia" tamanho={18} />
               </button>
             )}
           </li>
@@ -236,7 +229,7 @@ export function ControlesChamada({ chamada, onSair, onAviso }) {
         aria-pressed={chamada.mudo}
         onClick={() => chamada.alternarMudo()}
         disabled={chamada.semMicrofone}
-        title={
+        data-dica={
           chamada.semMicrofone
             ? "Sem microfone"
             : chamada.mudo
@@ -244,7 +237,7 @@ export function ControlesChamada({ chamada, onSair, onAviso }) {
               : "Desligar microfone"
         }
       >
-        {chamada.mudo ? "🔇" : "🎙️"}
+        <Icone nome={chamada.mudo ? "microfoneMudo" : "microfone"} tamanho={20} />
         <span className="sr-only">
           {chamada.mudo ? "Ligar microfone" : "Desligar microfone"}
         </span>
@@ -253,9 +246,9 @@ export function ControlesChamada({ chamada, onSair, onAviso }) {
         type="button"
         aria-pressed={chamada.surdo}
         onClick={() => chamada.alternarSurdo()}
-        title={chamada.surdo ? "Ligar áudio" : "Desligar áudio"}
+        data-dica={chamada.surdo ? "Ligar áudio" : "Desligar áudio"}
       >
-        {chamada.surdo ? "🙉" : "🎧"}
+        <Icone nome={chamada.surdo ? "foneMudo" : "fone"} tamanho={20} />
         <span className="sr-only">
           {chamada.surdo ? "Ligar áudio" : "Desligar áudio"}
         </span>
@@ -264,9 +257,9 @@ export function ControlesChamada({ chamada, onSair, onAviso }) {
         type="button"
         aria-pressed={chamada.tipoVideo === "tela"}
         onClick={alternarTela}
-        title="Transmitir a tela"
+        data-dica={chamada.tipoVideo === "tela" ? "Parar transmissão" : "Transmitir a tela"}
       >
-        🖥️
+        <Icone nome="tela" tamanho={20} />
         <span className="sr-only">
           {chamada.tipoVideo === "tela"
             ? "Parar transmissão"
@@ -277,9 +270,9 @@ export function ControlesChamada({ chamada, onSair, onAviso }) {
         type="button"
         aria-pressed={chamada.tipoVideo === "camera"}
         onClick={alternarCamera}
-        title="Câmera"
+        data-dica={chamada.tipoVideo === "camera" ? "Desligar câmera" : "Ligar câmera"}
       >
-        📷
+        <Icone nome={chamada.tipoVideo === "camera" ? "video" : "videoDesligado"} tamanho={20} />
         <span className="sr-only">
           {chamada.tipoVideo === "camera" ? "Desligar câmera" : "Ligar câmera"}
         </span>
@@ -288,9 +281,10 @@ export function ControlesChamada({ chamada, onSair, onAviso }) {
         type="button"
         className="lb-sair-chamada"
         onClick={onSair}
-        title="Sair da chamada"
+        data-dica="Desconectar"
       >
-        📞<span className="sr-only">Sair da chamada</span>
+        <Icone nome="desligar" tamanho={20} />
+        <span className="sr-only">Sair da chamada</span>
       </button>
     </div>
   );

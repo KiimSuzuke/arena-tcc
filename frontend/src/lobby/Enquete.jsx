@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { mensagemErro } from "../services/api";
 import { lobby } from "./LobbyService";
+import Icone from "./Icones";
 
 const DURACOES = [
   { horas: 1, nome: "1 hora" },
@@ -86,7 +87,9 @@ export default function Enquete({ mensagem, eu, onAviso }) {
                 disabled={encerrada || enviando}
                 onClick={() => escolher(i)}
               >
-                <span className="lb-enquete-marca" aria-hidden="true">{marcada ? (e.multipla ? "☑" : "◉") : e.multipla ? "☐" : "○"}</span>
+                <span className="lb-enquete-marca" data-multipla={e.multipla || undefined} data-marcada={marcada || undefined} aria-hidden="true">
+                  {marcada && <Icone nome="check" tamanho={14} />}
+                </span>
                 <span className="lb-enquete-texto">{o.texto}</span>
                 <span className="lb-enquete-votos" aria-hidden="true">
                   {total} · {pct}%
@@ -153,9 +156,11 @@ export function CriarEnquete({ onCriar, onFechar }) {
       onKeyDown={(e) => e.key === "Escape" && onFechar()}
     >
       <div className="lb-criar-enquete-topo">
-        <h3>📊 Nova enquete</h3>
+        <h3>
+          <Icone nome="enquete" tamanho={18} /> Nova enquete
+        </h3>
         <button type="button" className="lb-icone" onClick={onFechar} aria-label="Fechar enquete">
-          ✕
+          <Icone nome="fechar" tamanho={18} />
         </button>
       </div>
       <label>
@@ -176,7 +181,7 @@ export function CriarEnquete({ onCriar, onFechar }) {
             />
             {opcoes.length > 2 && (
               <button type="button" className="lb-icone" onClick={() => setOpcoes((lista) => lista.filter((_, j) => j !== i))} aria-label={`Tirar a opção ${i + 1}`}>
-                ✕
+                <Icone nome="fechar" tamanho={16} />
               </button>
             )}
           </div>

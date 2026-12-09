@@ -438,11 +438,15 @@ export default function useLobby(ativo) {
     if (atual) await atual.sair();
   }, []);
 
-  // Sai da chamada ao fechar a aba.
+  // Sai da chamada ao fechar a aba ou ao sair do Lobby (nada fica ligado escondido).
   useEffect(() => {
     const sair = () => chamadaRef.current?.sair();
     window.addEventListener("pagehide", sair);
-    return () => window.removeEventListener("pagehide", sair);
+    return () => {
+      window.removeEventListener("pagehide", sair);
+      sair();
+      chamadaRef.current = null;
+    };
   }, []);
 
   const naoLidasTotais = useMemo(() => {

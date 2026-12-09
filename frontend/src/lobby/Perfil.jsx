@@ -4,19 +4,20 @@ import { mensagemErro } from "../services/api";
 import Avatar from "./Avatar";
 import { lobby } from "./LobbyService";
 import { NOME_STATUS, fundoBanner } from "./utils";
+import Icone from "./Icones";
 
 export function SeloElite({ titulo = "ARENA Elite" }) {
   return (
-    <span className="lb-selo-elite" title={titulo} aria-label={titulo} role="img">
-      ◆
+    <span className="lb-selo-elite" data-dica={titulo} aria-label={titulo} role="img">
+      <Icone nome="diamante" tamanho={12} />
     </span>
   );
 }
 
 export function SeloEquipe() {
   return (
-    <span className="lb-selo-equipe" title="Equipe ARENA" aria-label="Equipe ARENA" role="img">
-      ⚡
+    <span className="lb-selo-equipe" data-dica="Equipe ARENA" aria-label="Equipe ARENA" role="img">
+      <Icone nome="escudo" tamanho={12} />
     </span>
   );
 }
@@ -133,7 +134,7 @@ export function CartaoPerfil({ usuarioId, app, onFechar, onMensagem, onLigar }) 
         <div className="lb-perfil-banner" style={{ background: fundoBanner(p) }} />
         {p?.elite && <EfeitoPerfil efeito={p.efeito} />}
         <button type="button" className="lb-icone lb-perfil-fechar" onClick={onFechar} aria-label="Fechar">
-          ✕
+          <Icone nome="fechar" tamanho={18} />
         </button>
         {!p && !erro && <p className="lb-vazio" role="status">Carregando perfil…</p>}
         {erro && <p className="lb-aviso-inline" role="alert">{erro}</p>}

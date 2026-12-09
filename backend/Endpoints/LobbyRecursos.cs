@@ -206,7 +206,7 @@ public static partial class LobbyEndpoints
         else if (servidor is { } s)
         {
             if (await Papel(banco, s, eu, ct) is null) return ArenaHttp.Erro("Servidor não encontrado.", 404);
-            onde = "m.canal_id IN (SELECT c.id FROM public.lobby_canais c WHERE c.servidor_id = $1 AND c.tipo = 'texto')";
+            onde = "m.canal_id IN (SELECT c.id FROM public.lobby_canais c WHERE c.servidor_id = $1)";
             alvo = s;
         }
         else

@@ -63,6 +63,8 @@ class Limite extends Component {
 export default function LimiteDeErro({ children }) {
   const { pathname } = useLocation();
 
-  // Trocar de página limpa o erro anterior.
-  return <Limite key={pathname}>{children}</Limite>;
+  // Trocar de página limpa o erro anterior. O Lobby é um app só (chamada de
+  // voz, transmissão e conexão ao vivo): trocar de canal não pode recriá-lo.
+  const chave = pathname === "/lobby" || pathname.startsWith("/lobby/") ? "lobby" : pathname;
+  return <Limite key={chave}>{children}</Limite>;
 }

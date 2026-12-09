@@ -34,8 +34,20 @@ export function rotuloDia(data) {
 
 export const hora = (data) => new Date(data).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
-export const dataHora = (data) =>
-  new Date(data).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+// Como o Discord: "Hoje às 21:30", "Ontem às 19:00" ou "07/12/2026 21:30".
+export function dataHora(data) {
+  const d = new Date(data);
+  const hoje = new Date();
+  const ontem = new Date();
+  ontem.setDate(hoje.getDate() - 1);
+  if (d.toDateString() === hoje.toDateString()) return `Hoje às ${hora(d)}`;
+  if (d.toDateString() === ontem.toDateString()) return `Ontem às ${hora(d)}`;
+  return `${d.toLocaleDateString("pt-BR")} ${hora(d)}`;
+}
+
+// Data por extenso, para a dica sobre o horário da mensagem.
+export const dataCompleta = (data) =>
+  new Date(data).toLocaleString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 export const EMOJIS_RAPIDOS = ["👍", "❤️", "😂", "🔥", "😮", "😢", "🎉", "👀"];
 
@@ -76,6 +88,8 @@ export function textoSimples(texto = "") {
     .replace(/\*([^*\n]+?)\*/g, "$1")
     .replace(/`([^`\n]+)`/g, "$1")
     .replace(/^> ?/gm, "")
+    .replace(/^(-#|#{1,3}) /gm, "")
+    .replace(/^\s*[-*] /gm, "• ")
     .replace(/\s+/g, " ")
     .trim();
 }
